@@ -4,6 +4,7 @@ import { DropZone } from "@/components/DropZone";
 import { JsonOutput } from "@/components/JsonOutput";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FileText, Zap, Lock } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type ProcessingStatus = "idle" | "processing" | "success" | "error";
 
@@ -11,10 +12,11 @@ const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
   const [extractedData, setExtractedData] = useState<object | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("");
+  const { t } = useLanguage();
 
   const handleFilesSelected = async (files: File[]) => {
     setStatus("processing");
-    setStatusMessage(`${files.length} Datei(en) werden verarbeitet...`);
+    setStatusMessage(`${files.length} ${t.status.processingFiles}`);
     setExtractedData(null);
 
     const formData = new FormData();
@@ -27,7 +29,7 @@ const Index = () => {
       });
 
       if (!response.ok) {
-        throw new Error(`Server-Fehler: ${response.status}`);
+        throw new Error(`${t.errors.serverError}: ${response.status}`);
       }
 
       const data = await response.json();
@@ -39,11 +41,11 @@ const Index = () => {
       
       setExtractedData(extractedResult);
       setStatus("success");
-      setStatusMessage("Extraktion erfolgreich abgeschlossen");
+      setStatusMessage(t.status.extractionSuccess);
     } catch (error) {
       console.error("Extraction error:", error);
       setStatus("error");
-      setStatusMessage(error instanceof Error ? error.message : "Fehler bei der Verarbeitung");
+      setStatusMessage(error instanceof Error ? error.message : t.errors.processingError);
     }
   };
 
@@ -55,11 +57,10 @@ const Index = () => {
         {/* Hero Section */}
         <div className="text-center mb-12">
           <h2 className="text-3xl font-semibold text-foreground mb-3">
-            KYC Dokument Extraktion
+            {t.hero.title}
           </h2>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            Laden Sie Ihre Dokumente hoch und extrahieren Sie strukturierte Daten 
-            automatisch mit KI-gestützter Analyse.
+            {t.hero.description}
           </p>
         </div>
 
@@ -86,18 +87,18 @@ const Index = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16">
           <FeatureCard 
             icon={Zap}
-            title="Schnelle Verarbeitung"
-            description="Dokumente werden in Sekunden analysiert und strukturierte Daten extrahiert."
+            title={t.features.fast.title}
+            description={t.features.fast.description}
           />
           <FeatureCard 
             icon={FileText}
-            title="Mehrere Formate"
-            description="Unterstützt PDF, Bilder und Office-Dokumente für maximale Flexibilität."
+            title={t.features.formats.title}
+            description={t.features.formats.description}
           />
           <FeatureCard 
             icon={Lock}
-            title="DSGVO-konform"
-            description="Ihre Daten werden sicher verarbeitet und nicht gespeichert."
+            title={t.features.gdpr.title}
+            description={t.features.gdpr.description}
           />
         </div>
       </main>
@@ -105,7 +106,7 @@ const Index = () => {
       {/* Footer */}
       <footer className="border-t border-border mt-24 py-8">
         <div className="container mx-auto px-6 text-center text-sm text-muted-foreground">
-          © 2024 KYClarity. Enterprise KYC Document Processing.
+          {t.footer}
         </div>
       </footer>
     </div>

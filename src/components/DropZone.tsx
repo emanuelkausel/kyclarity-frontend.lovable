@@ -1,6 +1,7 @@
 import { useState, useRef, DragEvent, ChangeEvent } from "react";
 import { Upload, FileCheck, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface DropZoneProps {
   onFilesSelected: (files: File[]) => void;
@@ -10,6 +11,7 @@ interface DropZoneProps {
 export const DropZone = ({ onFilesSelected, isProcessing }: DropZoneProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { t } = useLanguage();
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -82,13 +84,10 @@ export const DropZone = ({ onFilesSelected, isProcessing }: DropZoneProps) => {
         
         <div className="space-y-2">
           <p className="text-lg font-medium text-foreground">
-            {isProcessing ? "Verarbeite Dokumente..." : "Dokumente hochladen"}
+            {isProcessing ? t.dropzone.processing : t.dropzone.upload}
           </p>
           <p className="text-sm text-muted-foreground">
-            {isProcessing 
-              ? "Bitte warten Sie, während die Dokumente analysiert werden"
-              : "Dateien hierher ziehen oder klicken zum Auswählen"
-            }
+            {isProcessing ? t.dropzone.processingHint : t.dropzone.dragHint}
           </p>
         </div>
         
