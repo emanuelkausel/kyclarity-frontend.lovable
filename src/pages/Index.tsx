@@ -17,34 +17,27 @@ const Index = () => {
     setStatusMessage(`${files.length} Datei(en) werden verarbeitet...`);
     setExtractedData(null);
 
-    // Simulate API call - replace with actual backend integration
     const formData = new FormData();
     files.forEach((file) => formData.append("files", file));
 
     try {
-      // Simulated response for demo
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      
-      const mockData = {
-        documentType: "Personalausweis",
-        extractedFields: {
-          vorname: "Max",
-          nachname: "Mustermann",
-          geburtsdatum: "1990-01-15",
-          dokumentennummer: "L01X00T47",
-          gueltigBis: "2030-01-14",
-          staatsangehoerigkeit: "DEUTSCH",
-        },
-        confidence: 0.97,
-        processedAt: new Date().toISOString(),
-      };
+      const response = await fetch("https://kyclarity.ai/extract", {
+        method: "POST",
+        body: formData,
+      });
 
-      setExtractedData(mockData);
+      if (!response.ok) {
+        throw new Error(`Server-Fehler: ${response.status}`);
+      }
+
+      const data = await response.json();
+      setExtractedData(data);
       setStatus("success");
       setStatusMessage("Extraktion erfolgreich abgeschlossen");
     } catch (error) {
+      console.error("Extraction error:", error);
       setStatus("error");
-      setStatusMessage("Fehler bei der Verarbeitung");
+      setStatusMessage(error instanceof Error ? error.message : "Fehler bei der Verarbeitung");
     }
   };
 
