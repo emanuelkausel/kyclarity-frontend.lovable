@@ -2,6 +2,7 @@ import { Copy, Check, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface JsonOutputProps {
   data: object | null;
@@ -10,6 +11,7 @@ interface JsonOutputProps {
 
 export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
   const [copied, setCopied] = useState(false);
+  const { t } = useLanguage();
 
   const handleCopy = async () => {
     if (data) {
@@ -38,7 +40,7 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
           <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
             <span className="text-2xl font-mono">{"{}"}</span>
           </div>
-          <p className="text-sm">Extrahierte Daten erscheinen hier</p>
+          <p className="text-sm">{t.output.placeholder}</p>
         </div>
       </div>
     );
@@ -54,7 +56,7 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
             <div className="w-3 h-3 rounded-full bg-emerald-500/60" />
           </div>
           <span className="text-sm font-medium text-muted-foreground ml-2">
-            {isProcessing ? "Verarbeitung..." : "Extrahierte Daten"}
+            {isProcessing ? t.output.processing : t.output.extracted}
           </span>
         </div>
         
@@ -69,12 +71,12 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
               {copied ? (
                 <>
                   <Check className="w-4 h-4 text-emerald-500" />
-                  <span className="text-emerald-500">Kopiert</span>
+                  <span className="text-emerald-500">{t.output.copied}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4" />
-                  <span>Kopieren</span>
+                  <span>{t.output.copy}</span>
                 </>
               )}
             </Button>
@@ -85,7 +87,7 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
               className="h-8 px-3"
             >
               <Download className="w-4 h-4" />
-              <span>Download JSON</span>
+              <span>{t.output.download}</span>
             </Button>
           </div>
         )}
@@ -97,7 +99,7 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
       )}>
         <pre className="text-sm font-mono text-foreground whitespace-pre-wrap">
           {isProcessing 
-            ? "Dokumente werden analysiert..."
+            ? t.output.analyzing
             : JSON.stringify(data, null, 2)
           }
         </pre>
