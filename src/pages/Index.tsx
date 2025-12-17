@@ -31,7 +31,13 @@ const Index = () => {
       }
 
       const data = await response.json();
-      setExtractedData(data);
+      
+      // Unwrap if API returns { json: "<string>" } format
+      const extractedResult = typeof data?.json === "string" 
+        ? JSON.parse(data.json) 
+        : data;
+      
+      setExtractedData(extractedResult);
       setStatus("success");
       setStatusMessage("Extraktion erfolgreich abgeschlossen");
     } catch (error) {
