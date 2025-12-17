@@ -21,7 +21,7 @@ const Index = () => {
     files.forEach((file) => formData.append("files", file));
 
     try {
-      const response = await fetch("https://kyclarity.ai/extract", {
+      const response = await fetch("https://kyclarity-backend.onrender.com/extract", {
         method: "POST",
         body: formData,
       });
