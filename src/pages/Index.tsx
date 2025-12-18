@@ -4,8 +4,10 @@ import { DropZone } from "@/components/DropZone";
 import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
 import { StatusBadge } from "@/components/StatusBadge";
-import { FileText, Zap, Lock } from "lucide-react";
+import { FileText, Zap, Lock, Play } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { Button } from "@/components/ui/button";
+import sampleData from "@/data/sample-kyc-data.json";
 
 type ProcessingStatus = "idle" | "processing" | "success" | "error";
 
@@ -50,6 +52,12 @@ const Index = () => {
     }
   };
 
+  const handleLoadDemo = () => {
+    setExtractedData(sampleData);
+    setStatus("success");
+    setStatusMessage(t.status.extractionSuccess);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -76,6 +84,20 @@ const Index = () => {
             onFilesSelected={handleFilesSelected} 
             isProcessing={status === "processing"} 
           />
+          
+          {/* Demo Button */}
+          {!extractedData && (
+            <div className="mt-4 text-center">
+              <Button
+                variant="outline"
+                onClick={handleLoadDemo}
+                className="gap-2"
+              >
+                <Play className="w-4 h-4" />
+                {t.demo?.loadDemo || "Demo-Daten laden"}
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Org Chart */}
