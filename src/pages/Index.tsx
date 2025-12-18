@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Header } from "@/components/Header";
 import { DropZone } from "@/components/DropZone";
 import { JsonOutput } from "@/components/JsonOutput";
+import { OrgChart } from "@/components/OrgChart";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FileText, Zap, Lock } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -77,7 +78,14 @@ const Index = () => {
           />
         </div>
 
-        {/* Output */}
+        {/* Org Chart */}
+        {extractedData && (extractedData as any).entities && (
+          <div className="mb-8">
+            <OrgChart data={extractedData as any} />
+          </div>
+        )}
+
+        {/* JSON Output */}
         <JsonOutput 
           data={extractedData} 
           isProcessing={status === "processing"} 
