@@ -45,6 +45,18 @@ interface Translations {
     serverError: string;
     processingError: string;
   };
+  orgChart: {
+    title: string;
+    placeholder: string;
+    entities: string;
+    connections: string;
+    foundation: string;
+    company: string;
+    person: string;
+    subsidiary: string;
+    subsidiaries: string;
+    uboTitle: string;
+  };
 }
 
 const translations: Record<Language, Translations> = {
@@ -100,6 +112,18 @@ const translations: Record<Language, Translations> = {
       serverError: "Server error",
       processingError: "Error during processing",
     },
+    orgChart: {
+      title: "Corporate Structure",
+      placeholder: "Organizational chart will appear here",
+      entities: "Entities",
+      connections: "Connections",
+      foundation: "Foundation",
+      company: "Company",
+      person: "Person",
+      subsidiary: "subsidiary",
+      subsidiaries: "subsidiaries",
+      uboTitle: "Ultimate Beneficial Owners (UBOs)",
+    },
   },
   de: {
     header: {
@@ -152,6 +176,18 @@ const translations: Record<Language, Translations> = {
     errors: {
       serverError: "Server-Fehler",
       processingError: "Fehler bei der Verarbeitung",
+    },
+    orgChart: {
+      title: "Gesellschaftsstruktur",
+      placeholder: "Organigramm erscheint hier",
+      entities: "Entitäten",
+      connections: "Verbindungen",
+      foundation: "Stiftung",
+      company: "Gesellschaft",
+      person: "Person",
+      subsidiary: "Tochtergesellschaft",
+      subsidiaries: "Tochtergesellschaften",
+      uboTitle: "Wirtschaftlich Berechtigte (UBOs)",
     },
   },
 };
