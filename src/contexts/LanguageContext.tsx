@@ -62,6 +62,8 @@ interface Translations {
     expandAll: string;
     collapseAll: string;
     noStructure: string;
+    horizontal: string;
+    vertical: string;
   };
   demo: {
     loadDemo: string;
@@ -138,6 +140,8 @@ const translations: Record<Language, Translations> = {
       expandAll: "Expand All",
       collapseAll: "Collapse All",
       noStructure: "No ownership structure found",
+      horizontal: "Horizontal",
+      vertical: "Vertical",
     },
     demo: {
       loadDemo: "Load Demo Data",
@@ -212,6 +216,8 @@ const translations: Record<Language, Translations> = {
       expandAll: "Alle aufklappen",
       collapseAll: "Alle einklappen",
       noStructure: "Keine Eigentümerstruktur gefunden",
+      horizontal: "Horizontal",
+      vertical: "Vertikal",
     },
     demo: {
       loadDemo: "Demo-Daten laden",
