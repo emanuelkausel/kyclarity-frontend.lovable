@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2 } from "lucide-react";
+import { Building2, User, ChevronDown, ChevronUp, ChevronRight, ChevronLeft, Users, Landmark, Download, Maximize2, LayoutGrid, LayoutList } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -38,10 +38,13 @@ interface TreeNode {
   isUBO?: boolean;
 }
 
+type LayoutMode = "vertical" | "horizontal";
+
 export const OrgChart = ({ data }: OrgChartProps) => {
   const { t } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>("vertical");
   const chartRef = useRef<HTMLDivElement>(null);
 
   const { tree, ubos, allNodeIds } = useMemo(() => {
@@ -205,7 +208,123 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     );
   }
 
-  const renderNode = (
+  const renderNodeCard = (entity: Entity, isUBO: boolean, hasChildren: boolean, isExpanded: boolean, percentage?: number, isHorizontal: boolean = false) => {
+    const isPerson = entity.type === "person";
+    const isFoundation = entity.name.toLowerCase().includes("stiftung") || entity.type === "foundation";
+
+    return (
+      <div
+        className={cn(
+          "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
+          isPerson
+            ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
+            : isFoundation
+            ? "bg-gradient-to-br from-primary/10 to-card border-primary/30"
+            : "bg-card border-border hover:border-primary/50",
+          isUBO && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+          isHorizontal ? "min-w-[200px] max-w-[280px]" : ""
+        )}
+        onClick={() => hasChildren && toggleNode(entity.id)}
+      >
+        {/* Percentage badge for horizontal layout */}
+        {isHorizontal && percentage && (
+          <span className="absolute -left-8 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary bg-background px-1.5 py-0.5 rounded border border-border">
+            {percentage}%
+          </span>
+        )}
+
+        <div className="flex items-start gap-3">
+          {/* Icon */}
+          <div
+            className={cn(
+              "w-10 h-10 rounded-lg flex items-center justify-center shrink-0",
+              isPerson
+                ? "bg-secondary-foreground/10"
+                : isFoundation
+                ? "bg-primary/20"
+                : "bg-muted"
+            )}
+          >
+            {isPerson ? (
+              <User className="w-5 h-5 text-secondary-foreground" />
+            ) : isFoundation ? (
+              <Landmark className="w-5 h-5 text-primary" />
+            ) : (
+              <Building2 className="w-5 h-5 text-muted-foreground" />
+            )}
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <h4 className="font-semibold text-foreground text-sm leading-tight truncate">
+                {entity.name}
+              </h4>
+              {isUBO && (
+                <span className="shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-primary text-primary-foreground">
+                  UBO
+                </span>
+              )}
+            </div>
+
+            {/* Details */}
+            <div className="space-y-0.5">
+              {entity.registration && (
+                <p className="text-xs text-muted-foreground truncate">
+                  {entity.registration}
+                </p>
+              )}
+              {entity.address && (
+                <p className="text-xs text-muted-foreground truncate">
+                  {entity.address}
+                </p>
+              )}
+              {entity.addresses?.[0] && !entity.address && (
+                <p className="text-xs text-muted-foreground truncate">
+                  {entity.addresses[0]}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Expand button */}
+          {hasChildren && (
+            <div className="shrink-0 w-6 h-6 rounded-full bg-muted flex items-center justify-center">
+              {isHorizontal ? (
+                isExpanded ? (
+                  <ChevronLeft className="w-4 h-4 text-muted-foreground" />
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                )
+              ) : (
+                isExpanded ? (
+                  <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                )
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Children count badge */}
+        {hasChildren && !isExpanded && (
+          <div className={cn(
+            "absolute text-[10px] font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full border border-border",
+            isHorizontal 
+              ? "-right-2 top-1/2 -translate-y-1/2 translate-x-full"
+              : "-bottom-2 left-1/2 -translate-x-1/2"
+          )}>
+            {hasChildren ? (
+              <span>+{(hasChildren as any)}</span>
+            ) : null}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderVerticalNode = (
     treeNode: TreeNode,
     depth: number = 0,
     percentage?: number,
@@ -214,8 +333,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const { entity, children, isUBO } = treeNode;
     const hasChildren = children.length > 0;
     const isExpanded = expandedNodes.has(entity.id);
-    const isPerson = entity.type === "person";
-    const isFoundation = entity.name.toLowerCase().includes("stiftung") || entity.type === "foundation";
 
     return (
       <div key={entity.id} className="relative">
@@ -232,86 +349,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         )}
 
         {/* Node card */}
-        <div
-          className={cn(
-            "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
-            depth > 0 && "ml-12",
-            isPerson
-              ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
-              : isFoundation
-              ? "bg-gradient-to-br from-primary/10 to-card border-primary/30"
-              : "bg-card border-border hover:border-primary/50",
-            isUBO && "ring-2 ring-primary ring-offset-2 ring-offset-background"
-          )}
-          onClick={() => hasChildren && toggleNode(entity.id)}
-        >
-          <div className="flex items-start gap-3">
-            {/* Icon */}
-            <div
-              className={cn(
-                "w-10 h-10 rounded-lg flex items-center justify-center shrink-0",
-                isPerson
-                  ? "bg-secondary-foreground/10"
-                  : isFoundation
-                  ? "bg-primary/20"
-                  : "bg-muted"
-              )}
-            >
-              {isPerson ? (
-                <User className="w-5 h-5 text-secondary-foreground" />
-              ) : isFoundation ? (
-                <Landmark className="w-5 h-5 text-primary" />
-              ) : (
-                <Building2 className="w-5 h-5 text-muted-foreground" />
-              )}
-            </div>
-
-            {/* Content */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <h4 className="font-semibold text-foreground text-sm leading-tight truncate">
-                  {entity.name}
-                </h4>
-                {isUBO && (
-                  <span className="shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-primary text-primary-foreground">
-                    UBO
-                  </span>
-                )}
-              </div>
-
-              {/* Details */}
-              <div className="space-y-0.5">
-                {entity.registration && (
-                  <p className="text-xs text-muted-foreground truncate">
-                    {entity.registration}
-                  </p>
-                )}
-                {entity.address && (
-                  <p className="text-xs text-muted-foreground truncate">
-                    {entity.address}
-                  </p>
-                )}
-                {entity.addresses?.[0] && !entity.address && (
-                  <p className="text-xs text-muted-foreground truncate">
-                    {entity.addresses[0]}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Expand button */}
-            {hasChildren && (
-              <div className="shrink-0 w-6 h-6 rounded-full bg-muted flex items-center justify-center">
-                {isExpanded ? (
-                  <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Children count badge */}
+        <div className={cn(depth > 0 && "ml-12")}>
+          {renderNodeCard(entity, isUBO || false, hasChildren, isExpanded, undefined, false)}
+          
+          {/* Children count badge for vertical */}
           {hasChildren && !isExpanded && (
             <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full border border-border">
               {children.length} {children.length === 1 ? t.orgChart.subsidiary : t.orgChart.subsidiaries}
@@ -329,7 +370,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               <div key={child.node.entity.id} className="relative pl-6">
                 {/* Horizontal connector */}
                 <div className="absolute left-6 top-8 w-6 h-px bg-border" />
-                {renderNode(
+                {renderVerticalNode(
                   child.node,
                   depth + 1,
                   child.percentage,
@@ -337,6 +378,79 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 )}
               </div>
             ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderHorizontalNode = (
+    treeNode: TreeNode,
+    depth: number = 0,
+    percentage?: number
+  ) => {
+    const { entity, children, isUBO } = treeNode;
+    const hasChildren = children.length > 0;
+    const isExpanded = expandedNodes.has(entity.id);
+
+    return (
+      <div key={entity.id} className="flex items-center gap-2">
+        {/* Connection line from parent */}
+        {depth > 0 && (
+          <div className="flex items-center">
+            <div className="w-6 h-px bg-border" />
+            {percentage && (
+              <span className="absolute -top-5 left-0 text-xs font-semibold text-primary bg-background px-1.5 py-0.5 rounded border border-border whitespace-nowrap">
+                {percentage}%
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Node card */}
+        <div className="relative">
+          {renderNodeCard(entity, isUBO || false, hasChildren, isExpanded, depth > 0 ? percentage : undefined, true)}
+        </div>
+
+        {/* Children */}
+        {hasChildren && isExpanded && (
+          <div className="flex items-center gap-2">
+            {/* Horizontal connection line */}
+            <div className="w-6 h-px bg-border" />
+            
+            <div className="flex flex-col gap-3 relative">
+              {/* Vertical connection line for multiple children */}
+              {children.length > 1 && (
+                <div className="absolute -left-3 top-6 bottom-6 w-px bg-border" />
+              )}
+              
+              {children.map((child) => (
+                <div key={child.node.entity.id} className="relative flex items-center">
+                  {/* Connector to vertical line */}
+                  {children.length > 1 && (
+                    <div className="absolute -left-3 w-3 h-px bg-border" />
+                  )}
+                  {renderHorizontalNode(
+                    child.node,
+                    depth + 1,
+                    child.percentage
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Collapsed children indicator */}
+        {hasChildren && !isExpanded && (
+          <div className="flex items-center gap-1 ml-2">
+            <div className="w-4 h-px bg-border" />
+            <div 
+              className="text-[10px] font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full border border-border cursor-pointer hover:bg-muted/80"
+              onClick={() => toggleNode(entity.id)}
+            >
+              +{children.length}
+            </div>
           </div>
         )}
       </div>
@@ -360,6 +474,26 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Layout Toggle */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLayoutMode(layoutMode === "vertical" ? "horizontal" : "vertical")}
+            className="h-8"
+          >
+            {layoutMode === "vertical" ? (
+              <>
+                <LayoutList className="w-4 h-4 mr-1" />
+                {t.orgChart.horizontal || "Horizontal"}
+              </>
+            ) : (
+              <>
+                <LayoutGrid className="w-4 h-4 mr-1" />
+                {t.orgChart.vertical || "Vertikal"}
+              </>
+            )}
+          </Button>
+
           {/* Expand/Collapse All */}
           <Button
             variant="outline"
@@ -434,9 +568,15 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         ref={chartRef}
         className="rounded-xl border border-border bg-card p-6 overflow-x-auto"
       >
-        <div className="min-w-[400px] space-y-6">
-          {tree.map((rootNode) => renderNode(rootNode))}
-        </div>
+        {layoutMode === "vertical" ? (
+          <div className="min-w-[400px] space-y-6">
+            {tree.map((rootNode) => renderVerticalNode(rootNode))}
+          </div>
+        ) : (
+          <div className="min-w-[600px] space-y-6 py-4">
+            {tree.map((rootNode) => renderHorizontalNode(rootNode))}
+          </div>
+        )}
       </div>
     </div>
   );
