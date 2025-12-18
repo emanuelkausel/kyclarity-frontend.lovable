@@ -56,6 +56,15 @@ interface Translations {
     subsidiary: string;
     subsidiaries: string;
     uboTitle: string;
+    download: string;
+    downloadSuccess: string;
+    downloadError: string;
+    expandAll: string;
+    collapseAll: string;
+    noStructure: string;
+  };
+  demo: {
+    loadDemo: string;
   };
 }
 
@@ -123,6 +132,15 @@ const translations: Record<Language, Translations> = {
       subsidiary: "subsidiary",
       subsidiaries: "subsidiaries",
       uboTitle: "Ultimate Beneficial Owners (UBOs)",
+      download: "Download PNG",
+      downloadSuccess: "Download successful!",
+      downloadError: "Error during download",
+      expandAll: "Expand All",
+      collapseAll: "Collapse All",
+      noStructure: "No ownership structure found",
+    },
+    demo: {
+      loadDemo: "Load Demo Data",
     },
   },
   de: {
@@ -188,6 +206,15 @@ const translations: Record<Language, Translations> = {
       subsidiary: "Tochtergesellschaft",
       subsidiaries: "Tochtergesellschaften",
       uboTitle: "Wirtschaftlich Berechtigte (UBOs)",
+      download: "Download PNG",
+      downloadSuccess: "Download erfolgreich!",
+      downloadError: "Fehler beim Download",
+      expandAll: "Alle aufklappen",
+      collapseAll: "Alle einklappen",
+      noStructure: "Keine Eigentümerstruktur gefunden",
+    },
+    demo: {
+      loadDemo: "Demo-Daten laden",
     },
   },
 };

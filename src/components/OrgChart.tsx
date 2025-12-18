@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark } from "lucide-react";
+import { useMemo, useState, useRef, useEffect } from "react";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { Button } from "@/components/ui/button";
+import { toPng } from "html-to-image";
+import { toast } from "sonner";
 
 interface Entity {
   id: string;
@@ -38,9 +41,11 @@ interface TreeNode {
 export const OrgChart = ({ data }: OrgChartProps) => {
   const { t } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+  const [allExpanded, setAllExpanded] = useState(true);
+  const chartRef = useRef<HTMLDivElement>(null);
 
-  const { tree, ubos } = useMemo(() => {
-    if (!data) return { tree: null, ubos: [] };
+  const { tree, ubos, allNodeIds } = useMemo(() => {
+    if (!data) return { tree: null, ubos: [], allNodeIds: [] };
 
     const entityMap = new Map<string, Entity>();
     data.entities.forEach((e) => entityMap.set(e.id, e));
@@ -66,6 +71,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       (id) => !ownedCompanies.has(id)
     );
 
+    // Collect all node IDs for expand all functionality
+    const allNodeIds: string[] = [];
+
     // Build tree recursively
     const buildTree = (entityId: string, visited: Set<string>): TreeNode | null => {
       if (visited.has(entityId)) return null;
@@ -73,6 +81,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
       const entity = entityMap.get(entityId);
       if (!entity) return null;
+
+      allNodeIds.push(entityId);
 
       const childRels = ownershipRels.filter((r) => r.from === entityId);
       const children = childRels
@@ -100,8 +110,15 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       .map((id) => buildTree(id, new Set()))
       .filter(Boolean) as TreeNode[];
 
-    return { tree: trees, ubos };
+    return { tree: trees, ubos, allNodeIds };
   }, [data]);
+
+  // Auto-expand all nodes on initial load
+  useEffect(() => {
+    if (allNodeIds.length > 0 && expandedNodes.size === 0) {
+      setExpandedNodes(new Set(allNodeIds));
+    }
+  }, [allNodeIds]);
 
   const toggleNode = (nodeId: string) => {
     setExpandedNodes((prev) => {
@@ -115,6 +132,49 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     });
   };
 
+  const toggleExpandAll = () => {
+    if (allExpanded) {
+      setExpandedNodes(new Set());
+    } else {
+      setExpandedNodes(new Set(allNodeIds));
+    }
+    setAllExpanded(!allExpanded);
+  };
+
+  const handleDownload = async () => {
+    if (!chartRef.current) return;
+
+    try {
+      // Temporarily expand all nodes for complete screenshot
+      const previousExpanded = new Set(expandedNodes);
+      setExpandedNodes(new Set(allNodeIds));
+      
+      // Wait for render
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      const dataUrl = await toPng(chartRef.current, {
+        backgroundColor: "#ffffff",
+        pixelRatio: 2,
+        style: {
+          padding: "20px",
+        },
+      });
+
+      // Restore previous state
+      setExpandedNodes(previousExpanded);
+
+      const link = document.createElement("a");
+      link.download = "organigramm.png";
+      link.href = dataUrl;
+      link.click();
+
+      toast.success(t.orgChart.downloadSuccess || "Download erfolgreich!");
+    } catch (error) {
+      console.error("Error generating image:", error);
+      toast.error(t.orgChart.downloadError || "Fehler beim Download");
+    }
+  };
+
   if (!data) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center">
@@ -123,6 +183,23 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             <Building2 className="w-6 h-6" />
           </div>
           <p className="text-sm">{t.orgChart.placeholder}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Check if there are any trees to display
+  if (!tree || tree.length === 0) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-8 text-center">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+            <Building2 className="w-6 h-6" />
+          </div>
+          <p className="text-sm">{t.orgChart.noStructure || "Keine Eigentümerstruktur gefunden"}</p>
+          <p className="text-xs">
+            {data.entities.length} {t.orgChart.entities}, {data.relationships.filter(r => r.type === "ownership").length} {t.orgChart.connections}
+          </p>
         </div>
       </div>
     );
@@ -214,7 +291,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                     {entity.address}
                   </p>
                 )}
-                {entity.addresses?.[0] && (
+                {entity.addresses?.[0] && !entity.address && (
                   <p className="text-xs text-muted-foreground truncate">
                     {entity.addresses[0]}
                   </p>
@@ -269,7 +346,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
             <Building2 className="w-5 h-5 text-primary" />
@@ -282,20 +359,48 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           </div>
         </div>
 
-        {/* Legend */}
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <div className="w-3 h-3 rounded bg-primary/20 border border-primary/30" />
-            <span>{t.orgChart.foundation}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-3 h-3 rounded bg-card border-2 border-border" />
-            <span>{t.orgChart.company}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-3 h-3 rounded bg-secondary border border-secondary-foreground/20" />
-            <span>{t.orgChart.person}</span>
-          </div>
+        <div className="flex items-center gap-2">
+          {/* Expand/Collapse All */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={toggleExpandAll}
+            className="h-8"
+          >
+            <Maximize2 className="w-4 h-4 mr-1" />
+            {allExpanded ? (t.orgChart.collapseAll || "Einklappen") : (t.orgChart.expandAll || "Aufklappen")}
+          </Button>
+
+          {/* Download Button */}
+          <Button
+            variant="default"
+            size="sm"
+            onClick={handleDownload}
+            className="h-8"
+          >
+            <Download className="w-4 h-4 mr-1" />
+            {t.orgChart.download || "Download PNG"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Legend */}
+      <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <div className="w-3 h-3 rounded bg-primary/20 border border-primary/30" />
+          <span>{t.orgChart.foundation}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-3 h-3 rounded bg-card border-2 border-border" />
+          <span>{t.orgChart.company}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-3 h-3 rounded bg-secondary border border-secondary-foreground/20" />
+          <span>{t.orgChart.person}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-3 h-3 rounded ring-2 ring-primary ring-offset-1" />
+          <span>UBO</span>
         </div>
       </div>
 
@@ -325,9 +430,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       )}
 
       {/* Tree */}
-      <div className="rounded-xl border border-border bg-card p-6 overflow-x-auto">
+      <div 
+        ref={chartRef}
+        className="rounded-xl border border-border bg-card p-6 overflow-x-auto"
+      >
         <div className="min-w-[400px] space-y-6">
-          {tree?.map((rootNode) => renderNode(rootNode))}
+          {tree.map((rootNode) => renderNode(rootNode))}
         </div>
       </div>
     </div>
