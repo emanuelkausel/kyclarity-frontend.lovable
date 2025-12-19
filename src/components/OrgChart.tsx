@@ -483,14 +483,24 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     try {
       const previousExpanded = new Set(expandedNodes);
       setExpandedNodes(new Set(allNodeIds));
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 300));
 
-      // Temporarily set min-width to ensure proper layout
-      const originalStyle = chartRef.current.style.cssText;
-      const originalMinWidth = chartRef.current.style.minWidth;
-      chartRef.current.style.minWidth = `${Math.max(chartRef.current.scrollWidth, 1200)}px`;
-      
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      // Force position recalculation for arrows
+      const chartRect = chartRef.current.getBoundingClientRect();
+      const newPositions = new Map<string, { x: number; y: number; width: number; height: number }>();
+      entityRefs.current.forEach((el, id) => {
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          newPositions.set(id, {
+            x: rect.left - chartRect.left + rect.width / 2,
+            y: rect.top - chartRect.top + rect.height / 2,
+            width: rect.width,
+            height: rect.height,
+          });
+        }
+      });
+      setEntityPositions(newPositions);
+      await new Promise((resolve) => setTimeout(resolve, 150));
 
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
@@ -498,13 +508,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         style: { 
           padding: "30px",
         },
-        width: Math.max(chartRef.current.scrollWidth + 60, 1200),
-        height: chartRef.current.scrollHeight + 60,
       });
 
-      // Restore original style
-      chartRef.current.style.minWidth = originalMinWidth;
-      chartRef.current.style.cssText = originalStyle;
       setExpandedNodes(previousExpanded);
 
       const link = document.createElement("a");
@@ -525,13 +530,24 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     try {
       const previousExpanded = new Set(expandedNodes);
       setExpandedNodes(new Set(allNodeIds));
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 300));
 
-      // Temporarily set min-width to ensure proper layout
-      const originalMinWidth = chartRef.current.style.minWidth;
-      chartRef.current.style.minWidth = `${Math.max(chartRef.current.scrollWidth, 1200)}px`;
-      
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      // Force position recalculation for arrows
+      const chartRect = chartRef.current.getBoundingClientRect();
+      const newPositions = new Map<string, { x: number; y: number; width: number; height: number }>();
+      entityRefs.current.forEach((el, id) => {
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          newPositions.set(id, {
+            x: rect.left - chartRect.left + rect.width / 2,
+            y: rect.top - chartRect.top + rect.height / 2,
+            width: rect.width,
+            height: rect.height,
+          });
+        }
+      });
+      setEntityPositions(newPositions);
+      await new Promise((resolve) => setTimeout(resolve, 150));
 
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
@@ -540,12 +556,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           padding: "40px",
           background: "#ffffff",
         },
-        width: Math.max(chartRef.current.scrollWidth + 80, 1200),
-        height: chartRef.current.scrollHeight + 80,
       });
 
-      // Restore original style
-      chartRef.current.style.minWidth = originalMinWidth;
       setExpandedNodes(previousExpanded);
 
       const img = new Image();
@@ -815,7 +827,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         currentY += maxCardHeight + 0.4;
       });
 
-      // Add connectors (curved arrows) for ownership relationships
+      // Add connectors (vertical lines with arrows) for ownership relationships
       ownershipLinks.forEach((link) => {
         const fromPos = entityPosMap.get(link.fromId);
         const toPos = entityPosMap.get(link.toId);
@@ -826,44 +838,78 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           const toCenterX = toPos.x + toPos.w / 2;
           const toTopY = toPos.y;
 
-          // Draw simple straight line connector
-          const lineStartX = Math.min(fromCenterX, toCenterX);
-          const lineW = Math.abs(toCenterX - fromCenterX) || 0.01;
-          const lineH = Math.max(toTopY - fromBottomY, 0.01);
+          // Only draw if there's vertical space
+          if (toTopY > fromBottomY) {
+            // Draw vertical line from bottom of from-entity to top of to-entity
+            // Use a simple approach: vertical line down, then horizontal if needed, then vertical to target
+            
+            const midY = (fromBottomY + toTopY) / 2;
+            
+            if (Math.abs(fromCenterX - toCenterX) < 0.1) {
+              // Straight vertical line
+              slide.addShape("line", {
+                x: fromCenterX,
+                y: fromBottomY,
+                w: 0,
+                h: toTopY - fromBottomY - 0.1,
+                line: { color: "6366F1", width: 2, endArrowType: "triangle" },
+              });
+            } else {
+              // Elbow connector: vertical down, horizontal, vertical down
+              // First vertical segment
+              slide.addShape("line", {
+                x: fromCenterX,
+                y: fromBottomY,
+                w: 0,
+                h: midY - fromBottomY,
+                line: { color: "6366F1", width: 2 },
+              });
+              // Horizontal segment
+              slide.addShape("line", {
+                x: Math.min(fromCenterX, toCenterX),
+                y: midY,
+                w: Math.abs(toCenterX - fromCenterX),
+                h: 0,
+                line: { color: "6366F1", width: 2 },
+              });
+              // Second vertical segment with arrow
+              slide.addShape("line", {
+                x: toCenterX,
+                y: midY,
+                w: 0,
+                h: toTopY - midY - 0.1,
+                line: { color: "6366F1", width: 2, endArrowType: "triangle" },
+              });
+            }
 
-          slide.addShape("line", {
-            x: lineStartX,
-            y: fromBottomY,
-            w: lineW,
-            h: lineH,
-            line: { color: "94A3B8", width: 1.5, endArrowType: "triangle" },
-            flipH: fromCenterX > toCenterX,
-          });
+            // Add percentage label
+            if (link.percentage !== undefined) {
+              const labelX = (fromCenterX + toCenterX) / 2 - 0.35;
+              const labelY = midY - 0.14;
 
-          // Add percentage label if available
-          if (link.percentage !== undefined) {
-            const midX = (fromCenterX + toCenterX) / 2 - 0.3;
-            const midY = (fromBottomY + toTopY) / 2 - 0.12;
-
-            slide.addShape("roundRect", {
-              x: midX,
-              y: midY,
-              w: 0.6,
-              h: 0.24,
-              fill: { color: "6366F1" },
-              rectRadius: 0.08,
-            });
-            slide.addText(`${link.percentage}%`, {
-              x: midX,
-              y: midY,
-              w: 0.6,
-              h: 0.24,
-              fontSize: 8,
-              bold: true,
-              align: "center",
-              valign: "middle",
-              color: "FFFFFF",
-            });
+              slide.addShape("roundRect", {
+                x: labelX,
+                y: labelY,
+                w: 0.7,
+                h: 0.28,
+                fill: { color: "6366F1" },
+                rectRadius: 0.1,
+              });
+              const pctText = Number.isInteger(link.percentage) 
+                ? `${link.percentage}%` 
+                : `${link.percentage.toFixed(2)}%`;
+              slide.addText(pctText, {
+                x: labelX,
+                y: labelY,
+                w: 0.7,
+                h: 0.28,
+                fontSize: 9,
+                bold: true,
+                align: "center",
+                valign: "middle",
+                color: "FFFFFF",
+              });
+            }
           }
         }
       });
