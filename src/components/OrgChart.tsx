@@ -499,8 +499,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const hasRelationships = owners.length > 0 || owned.length > 0;
     const isExpanded = expandedNodes.has(entity.id);
 
-    // Compact card for many entities
-    const isCompact = entityMap.size > 8;
+    // Don't use compact mode anymore - show all info
+    const hasLotsOfInfo = Object.keys(info.rawAttributes).length > 3 || info.address || info.registration;
 
     return (
       <div
@@ -509,8 +509,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           if (el) entityRefs.current.set(entity.id, el);
         }}
         className={cn(
-          "relative rounded-lg border-2 p-3 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
-          isCompact ? "min-w-[200px] max-w-[260px]" : "min-w-[280px] max-w-[380px]",
+          "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
+          "min-w-[300px] max-w-[420px] w-fit",
           isPerson
             ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
             : isFoundation
@@ -520,11 +520,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         )}
         onClick={() => hasRelationships && toggleNode(entity.id)}
       >
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-3">
           <div
             className={cn(
-              "rounded-lg flex items-center justify-center shrink-0",
-              isCompact ? "w-8 h-8" : "w-10 h-10",
+              "rounded-lg flex items-center justify-center shrink-0 w-10 h-10",
               isPerson
                 ? "bg-secondary-foreground/10"
                 : isFoundation
@@ -533,20 +532,17 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             )}
           >
             {isPerson ? (
-              <User className={cn(isCompact ? "w-4 h-4" : "w-5 h-5", "text-secondary-foreground")} />
+              <User className="w-5 h-5 text-secondary-foreground" />
             ) : isFoundation ? (
-              <Landmark className={cn(isCompact ? "w-4 h-4" : "w-5 h-5", "text-primary")} />
+              <Landmark className="w-5 h-5 text-primary" />
             ) : (
-              <Building2 className={cn(isCompact ? "w-4 h-4" : "w-5 h-5", "text-muted-foreground")} />
+              <Building2 className="w-5 h-5 text-muted-foreground" />
             )}
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <h4 className={cn(
-                "font-semibold text-foreground leading-tight truncate",
-                isCompact ? "text-xs" : "text-sm"
-              )}>
+            <div className="flex items-center gap-2 mb-1.5">
+              <h4 className="font-semibold text-foreground leading-tight text-sm">
                 {entity.name}
               </h4>
               {isUBO && (
@@ -556,54 +552,52 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               )}
             </div>
 
-            <div className={cn("space-y-0.5 text-muted-foreground", isCompact ? "text-[10px]" : "text-xs")}>
+            <div className="space-y-1 text-muted-foreground text-xs">
               {/* Person: birthDate */}
               {info.birthDate && (
-                <p className="truncate">Geb.: {info.birthDate}</p>
+                <p>Geb.: {info.birthDate}</p>
               )}
               {/* Person: nationality */}
               {info.nationality && (
-                <p className="truncate">Nat.: {info.nationality}</p>
+                <p>Nat.: {info.nationality}</p>
               )}
-              {/* Person: roles - show max 2 in compact mode */}
+              {/* Person: roles */}
               {info.roles && info.roles.length > 0 && (
-                <p className="truncate">
-                  {isCompact ? info.roles.slice(0, 2).join(", ") : info.roles.join(", ")}
-                </p>
+                <p>{info.roles.join(", ")}</p>
               )}
               {/* Company: legalForm + seat */}
               {(info.legalForm || info.seat) && (
-                <p className="truncate">
+                <p>
                   {[info.legalForm, info.seat && `Sitz: ${info.seat}`].filter(Boolean).join(" • ")}
                 </p>
               )}
               {/* Company: registration */}
               {info.registration && (
-                <p className="truncate">Reg.: {info.registration}</p>
+                <p>Reg.: {info.registration}</p>
               )}
               {/* Company: shareCapital */}
               {info.shareCapital && (
-                <p className="truncate">
+                <p>
                   Stammkapital: {info.shareCapital.amount.toLocaleString("de-DE")} {info.shareCapital.currency}
                 </p>
               )}
               {/* Company: foundingDate */}
               {info.foundingDate && (
-                <p className="truncate">Gegründet: {info.foundingDate}</p>
+                <p>Gegründet: {info.foundingDate}</p>
               )}
               {/* Address */}
               {info.address && (
-                <p className="truncate">{info.address}</p>
+                <p>{info.address}</p>
               )}
               {/* Status */}
               {info.status && (
-                <p className="truncate">Status: {info.status}</p>
+                <p>Status: {info.status}</p>
               )}
               {/* Show raw attributes if they exist but no standard fields found */}
               {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && Object.keys(info.rawAttributes).length > 0 && (
-                <div className="space-y-0.5">
-                  {Object.entries(info.rawAttributes).slice(0, 4).map(([key, value]) => (
-                    <p key={key} className="truncate">
+                <div className="space-y-1">
+                  {Object.entries(info.rawAttributes).map(([key, value]) => (
+                    <p key={key}>
                       <span className="text-muted-foreground/70">{key}:</span> {String(value)}
                     </p>
                   ))}
@@ -613,14 +607,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           </div>
 
           {hasRelationships && (
-            <div className={cn(
-              "shrink-0 rounded-full bg-muted flex items-center justify-center",
-              isCompact ? "w-5 h-5" : "w-6 h-6"
-            )}>
+            <div className="shrink-0 rounded-full bg-muted flex items-center justify-center w-6 h-6">
               {isExpanded ? (
-                <ChevronUp className={cn(isCompact ? "w-3 h-3" : "w-4 h-4", "text-muted-foreground")} />
+                <ChevronUp className="w-4 h-4 text-muted-foreground" />
               ) : (
-                <ChevronDown className={cn(isCompact ? "w-3 h-3" : "w-4 h-4", "text-muted-foreground")} />
+                <ChevronDown className="w-4 h-4 text-muted-foreground" />
               )}
             </div>
           )}
