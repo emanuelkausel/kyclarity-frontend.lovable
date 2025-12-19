@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from "react";
-import { Building2, User, ChevronDown, ChevronUp, ChevronRight, ChevronLeft, Users, Landmark, Download, Maximize2, LayoutGrid, LayoutList } from "lucide-react";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -36,29 +36,29 @@ interface OrgChartProps {
   data: OrgChartData | null;
 }
 
-interface TreeNode {
-  entity: Entity;
-  children: { node: TreeNode; percentage?: number; relationshipType: string }[];
-  isUBO?: boolean;
+interface OwnershipLink {
+  fromId: string;
+  toId: string;
+  percentage?: number;
 }
 
-type LayoutMode = "vertical" | "horizontal";
+interface Level {
+  entityIds: string[];
+}
 
 export const OrgChart = ({ data }: OrgChartProps) => {
   const { t } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>("vertical");
   const chartRef = useRef<HTMLDivElement>(null);
 
-  const { tree, ubos, allNodeIds, ownershipConnectionCount } = useMemo(() => {
-    if (!data) return { tree: null, ubos: [], allNodeIds: [], ownershipConnectionCount: 0 };
+  const { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount } = useMemo(() => {
+    if (!data) return { levels: [], ownershipLinks: [], entityMap: new Map(), uboIds: new Set<string>(), ownershipConnectionCount: 0 };
 
     const entityMap = new Map<string, Entity>();
     data.entities.forEach((e) => entityMap.set(e.id, e));
 
-    // Find ownership relationships - be flexible with different JSON schemas.
-    // Supported examples: "ownership", "OWNS_SHARE_CAPITAL", "sole_shareholder_of", "shareholder_of", etc.
+    // Find ownership relationships
     const isOwnershipType = (type: string) => {
       const t = (type || "").toLowerCase();
       return (
@@ -74,15 +74,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       .map((r) => {
         const t = (r.type || "").toLowerCase();
         const inferredPct = t.includes("sole_shareholder") ? 100 : undefined;
-
         return {
           ...r,
-          // Normalize percentage from various locations / implied relationships
           percentage: r.percentage ?? r.attributes?.ownership_pct ?? inferredPct,
         };
       });
 
-    // Also merge in explicit ownership chains from ubo_analysis (if present)
+    // Merge ownership chains from ubo_analysis
     const dataWithAnalysis = data as OrgChartData & {
       ubo_analysis?: {
         ubo_list?: { entity_id?: string; ubo_entity_id?: string }[];
@@ -114,7 +112,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis];
 
-    // Create placeholder entities for any IDs referenced in ownership relationships but not in entities
+    // Create placeholder entities for missing IDs
     allOwnershipRels.forEach((rel) => {
       if (!entityMap.has(rel.from)) {
         entityMap.set(rel.from, {
@@ -132,72 +130,85 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       }
     });
 
-    // Find UBOs - check both ubo_of relationships and ubo_analysis
+    // Find UBOs
     const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
     const uboIds = new Set(uboRels.map((r) => r.from));
-
-    // Also check for ubo_analysis in data (if present)
     (dataWithAnalysis.ubo_analysis?.ubo_list || []).forEach((ubo) => {
       const id = (ubo.ubo_entity_id || ubo.entity_id || "").toString();
       if (id) uboIds.add(id);
     });
 
-    const ubos = Array.from(uboIds)
-      .map((id) => entityMap.get(id))
-      .filter(Boolean) as Entity[];
+    // Build ownership links (normalized)
+    const ownershipLinks: OwnershipLink[] = allOwnershipRels.map((r) => ({
+      fromId: r.from,
+      toId: r.to,
+      percentage: r.percentage,
+    }));
 
-    // Build tree: find entities that are owned (targets of ownership)
-    const ownedCompanies = new Set(allOwnershipRels.map((r) => r.to));
-    const owningEntities = new Set(allOwnershipRels.map((r) => r.from));
+    // Build DAG levels using topological sort
+    // Level 0 = entities that own others but are not owned by anyone
+    // Each subsequent level = entities owned by entities in previous levels
     
-    // Find entities that are owned but don't own anything else (leaf companies)
-    // OR find entities that own others but aren't owned (top-level owners)
-    const topLevelOwners = Array.from(owningEntities).filter(
-      (id) => !ownedCompanies.has(id)
-    );
+    const ownedBy = new Map<string, Set<string>>(); // toId -> Set of fromIds
+    const owns = new Map<string, Set<string>>(); // fromId -> Set of toIds
+    const allEntityIds = new Set<string>();
 
-    // Collect all node IDs for expand all functionality
-    const allNodeIds: string[] = [];
+    ownershipLinks.forEach((link) => {
+      allEntityIds.add(link.fromId);
+      allEntityIds.add(link.toId);
+      
+      if (!ownedBy.has(link.toId)) {
+        ownedBy.set(link.toId, new Set());
+      }
+      ownedBy.get(link.toId)!.add(link.fromId);
 
-    // Build tree recursively - owner at top, owned entities below
-    const buildTree = (entityId: string, visited: Set<string>): TreeNode | null => {
-      if (visited.has(entityId)) return null;
-      visited.add(entityId);
+      if (!owns.has(link.fromId)) {
+        owns.set(link.fromId, new Set());
+      }
+      owns.get(link.fromId)!.add(link.toId);
+    });
 
-      const entity = entityMap.get(entityId);
-      if (!entity) return null;
+    // Find root entities (not owned by anyone)
+    const rootEntities = Array.from(allEntityIds).filter((id) => !ownedBy.has(id) || ownedBy.get(id)!.size === 0);
 
-      allNodeIds.push(entityId);
+    // Build levels via BFS
+    const levels: Level[] = [];
+    const assigned = new Set<string>();
+    let currentLevel = rootEntities;
 
-      // Find what this entity owns
-      const childRels = allOwnershipRels.filter((r) => r.from === entityId);
-      const children = childRels
-        .map((rel) => {
-          const childNode = buildTree(rel.to, new Set(visited));
-          if (childNode) {
-            return {
-              node: childNode,
-              percentage: rel.percentage,
-              relationshipType: rel.type,
-            };
+    while (currentLevel.length > 0) {
+      levels.push({ entityIds: currentLevel });
+      currentLevel.forEach((id) => assigned.add(id));
+
+      const nextLevel: string[] = [];
+      currentLevel.forEach((id) => {
+        const children = owns.get(id) || new Set();
+        children.forEach((childId) => {
+          // Only add to next level if all owners are already assigned
+          const owners = ownedBy.get(childId) || new Set();
+          const allOwnersAssigned = Array.from(owners).every((ownerId) => assigned.has(ownerId));
+          if (allOwnersAssigned && !assigned.has(childId) && !nextLevel.includes(childId)) {
+            nextLevel.push(childId);
           }
-          return null;
-        })
-        .filter(Boolean) as { node: TreeNode; percentage?: number; relationshipType: string }[];
+        });
+      });
 
-      return {
-        entity,
-        children,
-        isUBO: uboIds.has(entityId),
-      };
-    };
+      currentLevel = nextLevel;
+    }
 
-    const trees = topLevelOwners
-      .map((id) => buildTree(id, new Set()))
-      .filter(Boolean) as TreeNode[];
+    // Handle any remaining entities (cycles or disconnected)
+    const remaining = Array.from(allEntityIds).filter((id) => !assigned.has(id));
+    if (remaining.length > 0) {
+      levels.push({ entityIds: remaining });
+    }
 
-    return { tree: trees, ubos, allNodeIds, ownershipConnectionCount: allOwnershipRels.length };
+    return { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount: allOwnershipRels.length };
   }, [data]);
+
+  // Get all node IDs for expand/collapse
+  const allNodeIds = useMemo(() => {
+    return levels.flatMap((level) => level.entityIds);
+  }, [levels]);
 
   // Auto-expand all nodes on initial load
   useEffect(() => {
@@ -231,22 +242,16 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     if (!chartRef.current) return;
 
     try {
-      // Temporarily expand all nodes for complete screenshot
       const previousExpanded = new Set(expandedNodes);
       setExpandedNodes(new Set(allNodeIds));
-      
-      // Wait for render
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
         pixelRatio: 2,
-        style: {
-          padding: "20px",
-        },
+        style: { padding: "20px" },
       });
 
-      // Restore previous state
       setExpandedNodes(previousExpanded);
 
       const link = document.createElement("a");
@@ -261,6 +266,47 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     }
   };
 
+  // Get entity positions for drawing arrows
+  const [entityPositions, setEntityPositions] = useState<Map<string, { x: number; y: number; width: number; height: number }>>(new Map());
+  const entityRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  useEffect(() => {
+    const updatePositions = () => {
+      if (!chartRef.current) return;
+      const chartRect = chartRef.current.getBoundingClientRect();
+      const newPositions = new Map<string, { x: number; y: number; width: number; height: number }>();
+      
+      entityRefs.current.forEach((el, id) => {
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          newPositions.set(id, {
+            x: rect.left - chartRect.left + rect.width / 2,
+            y: rect.top - chartRect.top + rect.height / 2,
+            width: rect.width,
+            height: rect.height,
+          });
+        }
+      });
+      
+      setEntityPositions(newPositions);
+    };
+
+    // Update positions after render
+    const timeout = setTimeout(updatePositions, 50);
+    window.addEventListener("resize", updatePositions);
+    
+    return () => {
+      clearTimeout(timeout);
+      window.removeEventListener("resize", updatePositions);
+    };
+  }, [levels, expandedNodes]);
+
+  const ubos = useMemo(() => {
+    return Array.from(uboIds)
+      .map((id) => entityMap.get(id))
+      .filter(Boolean) as Entity[];
+  }, [uboIds, entityMap]);
+
   if (!data) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center">
@@ -274,8 +320,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     );
   }
 
-  // Check if there are any trees to display
-  if (!tree || tree.length === 0) {
+  if (levels.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center">
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
@@ -291,34 +336,37 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     );
   }
 
-  const renderNodeCard = (entity: Entity, isUBO: boolean, hasChildren: boolean, isExpanded: boolean, percentage?: number, isHorizontal: boolean = false) => {
+  const renderEntityCard = (entity: Entity) => {
     const entityType = (entity.type || "").toLowerCase();
     const isPerson = entityType === "person";
     const isFoundation = entity.name.toLowerCase().includes("stiftung") || entityType === "foundation";
+    const isUBO = uboIds.has(entity.id);
+
+    // Find owners and owned entities
+    const owners = ownershipLinks.filter((l) => l.toId === entity.id);
+    const owned = ownershipLinks.filter((l) => l.fromId === entity.id);
+    const hasRelationships = owners.length > 0 || owned.length > 0;
+    const isExpanded = expandedNodes.has(entity.id);
 
     return (
       <div
+        key={entity.id}
+        ref={(el) => {
+          if (el) entityRefs.current.set(entity.id, el);
+        }}
         className={cn(
           "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
+          "min-w-[200px] max-w-[280px]",
           isPerson
             ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
             : isFoundation
             ? "bg-gradient-to-br from-primary/10 to-card border-primary/30"
             : "bg-card border-border hover:border-primary/50",
-          isUBO && "ring-2 ring-primary ring-offset-2 ring-offset-background",
-          isHorizontal ? "min-w-[200px] max-w-[280px]" : ""
+          isUBO && "ring-2 ring-primary ring-offset-2 ring-offset-background"
         )}
-        onClick={() => hasChildren && toggleNode(entity.id)}
+        onClick={() => hasRelationships && toggleNode(entity.id)}
       >
-        {/* Percentage badge for horizontal layout */}
-        {isHorizontal && percentage && (
-          <span className="absolute -left-8 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary bg-background px-1.5 py-0.5 rounded border border-border">
-            {percentage}%
-          </span>
-        )}
-
         <div className="flex items-start gap-3">
-          {/* Icon */}
           <div
             className={cn(
               "w-10 h-10 rounded-lg flex items-center justify-center shrink-0",
@@ -338,7 +386,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             )}
           </div>
 
-          {/* Content */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
               <h4 className="font-semibold text-foreground text-sm leading-tight truncate">
@@ -351,7 +398,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               )}
             </div>
 
-            {/* Details */}
             <div className="space-y-0.5">
               {entity.registration && (
                 <p className="text-xs text-muted-foreground truncate">
@@ -371,174 +417,80 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             </div>
           </div>
 
-          {/* Expand button */}
-          {hasChildren && (
+          {hasRelationships && (
             <div className="shrink-0 w-6 h-6 rounded-full bg-muted flex items-center justify-center">
-              {isHorizontal ? (
-                isExpanded ? (
-                  <ChevronLeft className="w-4 h-4 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                )
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4 text-muted-foreground" />
               ) : (
-                isExpanded ? (
-                  <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                )
+                <ChevronDown className="w-4 h-4 text-muted-foreground" />
               )}
             </div>
           )}
         </div>
-
-        {/* Children count badge */}
-        {hasChildren && !isExpanded && (
-          <div className={cn(
-            "absolute text-[10px] font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full border border-border",
-            isHorizontal 
-              ? "-right-2 top-1/2 -translate-y-1/2 translate-x-full"
-              : "-bottom-2 left-1/2 -translate-x-1/2"
-          )}>
-            {hasChildren ? (
-              <span>+{(hasChildren as any)}</span>
-            ) : null}
-          </div>
-        )}
       </div>
     );
   };
 
-  const renderVerticalNode = (
-    treeNode: TreeNode,
-    depth: number = 0,
-    percentage?: number,
-    isLast: boolean = true
-  ) => {
-    const { entity, children, isUBO } = treeNode;
-    const hasChildren = children.length > 0;
-    const isExpanded = expandedNodes.has(entity.id);
+  // Render SVG arrows between levels
+  const renderArrows = () => {
+    const arrows: JSX.Element[] = [];
+    
+    ownershipLinks.forEach((link, index) => {
+      const fromPos = entityPositions.get(link.fromId);
+      const toPos = entityPositions.get(link.toId);
+      
+      if (!fromPos || !toPos) return;
 
-    return (
-      <div key={entity.id} className="relative">
-        {/* Connection line from parent */}
-        {depth > 0 && (
-          <div className="absolute left-0 top-0 flex items-center">
-            <div className="w-8 h-px bg-border" />
-            {percentage && (
-              <span className="absolute -top-5 left-2 text-xs font-semibold text-primary bg-background px-1.5 py-0.5 rounded border border-border">
-                {percentage}%
-              </span>
-            )}
-          </div>
-        )}
+      // Arrow from bottom of owner to top of owned
+      const startX = fromPos.x;
+      const startY = fromPos.y + fromPos.height / 2;
+      const endX = toPos.x;
+      const endY = toPos.y - toPos.height / 2;
 
-        {/* Node card */}
-        <div className={cn(depth > 0 && "ml-12")}>
-          {renderNodeCard(entity, isUBO || false, hasChildren, isExpanded, undefined, false)}
-          
-          {/* Children count badge for vertical */}
-          {hasChildren && !isExpanded && (
-            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full border border-border">
-              {children.length} {children.length === 1 ? t.orgChart.subsidiary : t.orgChart.subsidiaries}
-            </div>
+      // Control points for curved line
+      const midY = (startY + endY) / 2;
+
+      arrows.push(
+        <g key={`arrow-${index}`}>
+          {/* Line */}
+          <path
+            d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
+            fill="none"
+            stroke="hsl(var(--primary))"
+            strokeWidth="2"
+            strokeOpacity="0.6"
+            markerEnd="url(#arrowhead)"
+          />
+          {/* Percentage label */}
+          {link.percentage !== undefined && (
+            <g>
+              <rect
+                x={(startX + endX) / 2 - 20}
+                y={midY - 10}
+                width="40"
+                height="20"
+                rx="4"
+                fill="hsl(var(--background))"
+                stroke="hsl(var(--border))"
+                strokeWidth="1"
+              />
+              <text
+                x={(startX + endX) / 2}
+                y={midY + 4}
+                textAnchor="middle"
+                fontSize="11"
+                fontWeight="600"
+                fill="hsl(var(--primary))"
+              >
+                {link.percentage}%
+              </text>
+            </g>
           )}
-        </div>
+        </g>
+      );
+    });
 
-        {/* Children */}
-        {hasChildren && isExpanded && (
-          <div className="mt-4 space-y-4 relative">
-            {/* Vertical connection line */}
-            <div className="absolute left-6 top-0 bottom-4 w-px bg-border" />
-            
-            {children.map((child, index) => (
-              <div key={child.node.entity.id} className="relative pl-6">
-                {/* Horizontal connector */}
-                <div className="absolute left-6 top-8 w-6 h-px bg-border" />
-                {renderVerticalNode(
-                  child.node,
-                  depth + 1,
-                  child.percentage,
-                  index === children.length - 1
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const renderHorizontalNode = (
-    treeNode: TreeNode,
-    depth: number = 0,
-    percentage?: number
-  ) => {
-    const { entity, children, isUBO } = treeNode;
-    const hasChildren = children.length > 0;
-    const isExpanded = expandedNodes.has(entity.id);
-
-    return (
-      <div key={entity.id} className="flex items-center gap-2">
-        {/* Connection line from parent */}
-        {depth > 0 && (
-          <div className="flex items-center">
-            <div className="w-6 h-px bg-border" />
-            {percentage && (
-              <span className="absolute -top-5 left-0 text-xs font-semibold text-primary bg-background px-1.5 py-0.5 rounded border border-border whitespace-nowrap">
-                {percentage}%
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Node card */}
-        <div className="relative">
-          {renderNodeCard(entity, isUBO || false, hasChildren, isExpanded, depth > 0 ? percentage : undefined, true)}
-        </div>
-
-        {/* Children */}
-        {hasChildren && isExpanded && (
-          <div className="flex items-center gap-2">
-            {/* Horizontal connection line */}
-            <div className="w-6 h-px bg-border" />
-            
-            <div className="flex flex-col gap-3 relative">
-              {/* Vertical connection line for multiple children */}
-              {children.length > 1 && (
-                <div className="absolute -left-3 top-6 bottom-6 w-px bg-border" />
-              )}
-              
-              {children.map((child) => (
-                <div key={child.node.entity.id} className="relative flex items-center">
-                  {/* Connector to vertical line */}
-                  {children.length > 1 && (
-                    <div className="absolute -left-3 w-3 h-px bg-border" />
-                  )}
-                  {renderHorizontalNode(
-                    child.node,
-                    depth + 1,
-                    child.percentage
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Collapsed children indicator */}
-        {hasChildren && !isExpanded && (
-          <div className="flex items-center gap-1 ml-2">
-            <div className="w-4 h-px bg-border" />
-            <div 
-              className="text-[10px] font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full border border-border cursor-pointer hover:bg-muted/80"
-              onClick={() => toggleNode(entity.id)}
-            >
-              +{children.length}
-            </div>
-          </div>
-        )}
-      </div>
-    );
+    return arrows;
   };
 
   return (
@@ -552,33 +504,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <div>
             <h3 className="font-semibold text-foreground">{t.orgChart.title}</h3>
             <p className="text-xs text-muted-foreground">
-              {data.entities.length} {t.orgChart.entities} • {data.relationships.filter(r => r.type === "ownership").length} {t.orgChart.connections}
+              {entityMap.size} {t.orgChart.entities} • {ownershipConnectionCount} {t.orgChart.connections}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Layout Toggle */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setLayoutMode(layoutMode === "vertical" ? "horizontal" : "vertical")}
-            className="h-8"
-          >
-            {layoutMode === "vertical" ? (
-              <>
-                <LayoutList className="w-4 h-4 mr-1" />
-                {t.orgChart.horizontal || "Horizontal"}
-              </>
-            ) : (
-              <>
-                <LayoutGrid className="w-4 h-4 mr-1" />
-                {t.orgChart.vertical || "Vertikal"}
-              </>
-            )}
-          </Button>
-
-          {/* Expand/Collapse All */}
           <Button
             variant="outline"
             size="sm"
@@ -589,7 +520,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             {allExpanded ? (t.orgChart.collapseAll || "Einklappen") : (t.orgChart.expandAll || "Aufklappen")}
           </Button>
 
-          {/* Download Button */}
           <Button
             variant="default"
             size="sm"
@@ -647,20 +577,50 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </div>
       )}
 
-      {/* Tree */}
-      <div 
+      {/* DAG Chart */}
+      <div
         ref={chartRef}
-        className="rounded-xl border border-border bg-card p-6 overflow-x-auto"
+        className="rounded-xl border border-border bg-card p-6 overflow-x-auto relative"
       >
-        {layoutMode === "vertical" ? (
-          <div className="min-w-[400px] space-y-6">
-            {tree.map((rootNode) => renderVerticalNode(rootNode))}
-          </div>
-        ) : (
-          <div className="min-w-[600px] space-y-6 py-4">
-            {tree.map((rootNode) => renderHorizontalNode(rootNode))}
-          </div>
-        )}
+        {/* SVG for arrows */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          style={{ zIndex: 0 }}
+        >
+          <defs>
+            <marker
+              id="arrowhead"
+              markerWidth="10"
+              markerHeight="7"
+              refX="9"
+              refY="3.5"
+              orient="auto"
+            >
+              <polygon
+                points="0 0, 10 3.5, 0 7"
+                fill="hsl(var(--primary))"
+                fillOpacity="0.6"
+              />
+            </marker>
+          </defs>
+          {renderArrows()}
+        </svg>
+
+        {/* Entity levels */}
+        <div className="relative z-10 flex flex-col items-center gap-16">
+          {levels.map((level, levelIndex) => (
+            <div
+              key={levelIndex}
+              className="flex flex-wrap justify-center gap-6"
+            >
+              {level.entityIds.map((entityId) => {
+                const entity = entityMap.get(entityId);
+                if (!entity) return null;
+                return renderEntityCard(entity);
+              })}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
