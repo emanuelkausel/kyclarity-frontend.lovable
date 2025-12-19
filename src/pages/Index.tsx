@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Header } from "@/components/Header";
 import { DropZone } from "@/components/DropZone";
 import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
 import { StatusBadge } from "@/components/StatusBadge";
-import { FileText, Zap, Lock } from "lucide-react";
+import { FileText, Zap, Lock, FileJson } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+
 type ProcessingStatus = "idle" | "processing" | "success" | "error";
 
 const Index = () => {
@@ -13,6 +16,7 @@ const Index = () => {
   const [extractedData, setExtractedData] = useState<object | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const { t } = useLanguage();
+  const jsonInputRef = useRef<HTMLInputElement>(null);
 
   const handleFilesSelected = async (files: File[]) => {
     setStatus("processing");
@@ -49,6 +53,32 @@ const Index = () => {
     }
   };
 
+  const handleJsonImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text);
+      
+      if (!json.entities || !json.relationships) {
+        throw new Error("JSON muss 'entities' und 'relationships' enthalten");
+      }
+      
+      setExtractedData(json);
+      setStatus("success");
+      setStatusMessage("JSON erfolgreich geladen");
+      toast.success("JSON-Datei erfolgreich importiert");
+    } catch (error) {
+      console.error("JSON import error:", error);
+      toast.error(error instanceof Error ? error.message : "Fehler beim Laden der JSON-Datei");
+    }
+    
+    // Reset input
+    if (jsonInputRef.current) {
+      jsonInputRef.current.value = "";
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -77,6 +107,24 @@ const Index = () => {
             isProcessing={status === "processing"} 
           />
           
+          {/* JSON Import Button */}
+          <div className="mt-4 text-center">
+            <input
+              ref={jsonInputRef}
+              type="file"
+              accept=".json"
+              onChange={handleJsonImport}
+              className="hidden"
+            />
+            <Button
+              variant="outline"
+              onClick={() => jsonInputRef.current?.click()}
+              className="gap-2"
+            >
+              <FileJson className="w-4 h-4" />
+              JSON importieren
+            </Button>
+          </div>
         </div>
 
         {/* Org Chart */}
