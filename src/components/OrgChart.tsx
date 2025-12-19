@@ -621,7 +621,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       <div
         ref={chartRef}
         className="rounded-xl border border-border bg-card p-6 overflow-x-auto relative"
-        style={{ minHeight: levels.length > 1 ? `${levels.length * 180}px` : "200px" }}
+        style={{ 
+          minHeight: levels.length > 1 
+            ? `${Math.max(300, levels.length * 200 + 100)}px` 
+            : "200px" 
+        }}
       >
         {/* SVG for arrows */}
         <svg
@@ -647,8 +651,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           {renderArrows()}
         </svg>
 
-        {/* Entity levels */}
-        <div className="relative z-10 flex flex-col items-center gap-40 py-8">
+        {/* Entity levels - dynamic gap based on entity count */}
+        <div 
+          className="relative z-10 flex flex-col items-center py-8"
+          style={{
+            gap: entityMap.size <= 3 ? "120px" : entityMap.size <= 6 ? "160px" : "200px"
+          }}
+        >
           {levels.map((level, levelIndex) => (
             <div
               key={levelIndex}
