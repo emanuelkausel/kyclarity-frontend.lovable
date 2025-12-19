@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, Filter } from "lucide-react";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, Filter, FileText, Presentation } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
+import jsPDF from "jspdf";
+import pptxgen from "pptxgenjs";
 
 // Info categories that can be filtered
 type InfoCategory = 
@@ -503,6 +505,82 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     }
   };
 
+  const handleExportPDF = async () => {
+    if (!chartRef.current) return;
+
+    try {
+      const previousExpanded = new Set(expandedNodes);
+      setExpandedNodes(new Set(allNodeIds));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      const dataUrl = await toPng(chartRef.current, {
+        backgroundColor: "#ffffff",
+        pixelRatio: 2,
+        style: { padding: "20px" },
+      });
+
+      setExpandedNodes(previousExpanded);
+
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise((resolve) => { img.onload = resolve; });
+
+      const pdf = new jsPDF({
+        orientation: img.width > img.height ? "landscape" : "portrait",
+        unit: "px",
+        format: [img.width / 2, img.height / 2],
+      });
+
+      pdf.addImage(dataUrl, "PNG", 0, 0, img.width / 2, img.height / 2);
+      pdf.save("organigramm.pdf");
+
+      toast.success(language === "de" ? "PDF exportiert!" : "PDF exported!");
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      toast.error(language === "de" ? "Fehler beim PDF-Export" : "Error exporting PDF");
+    }
+  };
+
+  const handleExportPPT = async () => {
+    if (!chartRef.current) return;
+
+    try {
+      const previousExpanded = new Set(expandedNodes);
+      setExpandedNodes(new Set(allNodeIds));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      const dataUrl = await toPng(chartRef.current, {
+        backgroundColor: "#ffffff",
+        pixelRatio: 2,
+        style: { padding: "20px" },
+      });
+
+      setExpandedNodes(previousExpanded);
+
+      const pptx = new pptxgen();
+      pptx.author = "Organigramm Generator";
+      pptx.title = "Organigramm";
+      pptx.subject = "Unternehmensstruktur";
+
+      const slide = pptx.addSlide();
+      slide.addImage({
+        data: dataUrl,
+        x: 0.5,
+        y: 0.5,
+        w: 9,
+        h: 6,
+        sizing: { type: "contain", w: 9, h: 6 },
+      });
+
+      await pptx.writeFile({ fileName: "organigramm.pptx" });
+
+      toast.success(language === "de" ? "PowerPoint exportiert!" : "PowerPoint exported!");
+    } catch (error) {
+      console.error("Error generating PowerPoint:", error);
+      toast.error(language === "de" ? "Fehler beim PowerPoint-Export" : "Error exporting PowerPoint");
+    }
+  };
+
   // Get entity positions for drawing arrows
   const [entityPositions, setEntityPositions] = useState<Map<string, { x: number; y: number; width: number; height: number }>>(new Map());
   const entityRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -878,13 +956,33 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           </Button>
 
           <Button
-            variant="default"
+            variant="outline"
             size="sm"
             onClick={handleDownload}
             className="h-8"
           >
             <Download className="w-4 h-4 mr-1" />
-            {t.orgChart.download || "Download PNG"}
+            PNG
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportPDF}
+            className="h-8"
+          >
+            <FileText className="w-4 h-4 mr-1" />
+            PDF
+          </Button>
+
+          <Button
+            variant="default"
+            size="sm"
+            onClick={handleExportPPT}
+            className="h-8"
+          >
+            <Presentation className="w-4 h-4 mr-1" />
+            PowerPoint
           </Button>
         </div>
       </div>
