@@ -19,7 +19,10 @@ type InfoCategory =
   | "shareCapital" 
   | "foundingDate" 
   | "address" 
-  | "status";
+  | "status"
+  | "purpose"
+  | "financialYearEnd"
+  | "identifiers";
 
 const INFO_CATEGORY_LABELS: Record<InfoCategory, { de: string; en: string }> = {
   birthDate: { de: "Geburtsdatum", en: "Birth Date" },
@@ -32,6 +35,9 @@ const INFO_CATEGORY_LABELS: Record<InfoCategory, { de: string; en: string }> = {
   foundingDate: { de: "Gründungsdatum", en: "Founding Date" },
   address: { de: "Adresse", en: "Address" },
   status: { de: "Status", en: "Status" },
+  purpose: { de: "Unternehmensgegenstand", en: "Business Purpose" },
+  financialYearEnd: { de: "Geschäftsjahresende", en: "Financial Year End" },
+  identifiers: { de: "Kennungen (EUID, etc.)", en: "Identifiers (EUID, etc.)" },
 };
 
 const ALL_INFO_CATEGORIES: InfoCategory[] = Object.keys(INFO_CATEGORY_LABELS) as InfoCategory[];
@@ -77,6 +83,10 @@ const getEntityInfo = (entity: Entity) => {
 
   // Try to extract nested address object
   const extractAddress = (): string | undefined => {
+    // First check for direct string fields
+    const directAddress = get(["business_address", "businessAddress", "geschaeftsadresse", "geschäftsadresse"]);
+    if (directAddress) return directAddress;
+    
     const addr = searchObj.address || searchObj.adresse || (searchObj.addresses as unknown[])?.[0];
     if (typeof addr === "string") return addr;
     if (addr && typeof addr === "object") {
@@ -95,6 +105,10 @@ const getEntityInfo = (entity: Entity) => {
 
   // Try to extract nested registration info
   const extractRegistration = (): string | undefined => {
+    // First check for direct registration number fields
+    const directReg = get(["company_register_number", "companyRegisterNumber", "firmenbuchnummer", "fn_number"]);
+    if (directReg) return directReg;
+    
     const reg = searchObj.registration || searchObj.registerInfo || searchObj.register_info;
     if (typeof reg === "string") return reg;
     if (reg && typeof reg === "object") {
@@ -107,6 +121,32 @@ const getEntityInfo = (entity: Entity) => {
     return get(["registernummer", "registerNumber", "register_number", "firmenbuchnummer", "handelsregister", "hrb", "fn", "registerNummer"]);
   };
 
+  // Extract identifiers like EUID, OENB number, etc.
+  const extractIdentifiers = (): Record<string, string> | undefined => {
+    const ids: Record<string, string> = {};
+    
+    // Check for specific identifier fields
+    const euid = get(["euid", "EUID", "lei"]);
+    if (euid) ids["EUID"] = euid;
+    
+    const oenbId = get(["oenb_identnumber", "oenbIdentnumber", "oenb_id", "oenbId"]);
+    if (oenbId) ids["OENB"] = oenbId;
+    
+    const lei = get(["lei", "LEI", "legalEntityIdentifier"]);
+    if (lei && !ids["EUID"]) ids["LEI"] = lei;
+    
+    const duns = get(["duns", "DUNS", "dunsNumber"]);
+    if (duns) ids["DUNS"] = duns;
+    
+    // Check for nested identifiers object
+    const nestedIds = searchObj.identifiers || searchObj.identifier || searchObj.ids;
+    if (nestedIds && typeof nestedIds === "object") {
+      Object.assign(ids, nestedIds as Record<string, string>);
+    }
+    
+    return Object.keys(ids).length > 0 ? ids : undefined;
+  };
+
   return {
     birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]),
     roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions", "Rollen", "Funktion"]),
@@ -115,6 +155,12 @@ const getEntityInfo = (entity: Entity) => {
     address: extractAddress(),
     registration: extractRegistration(),
     shareCapital: (() => {
+      // Check for share_capital_eur first (common format)
+      const shareCapEur = searchObj.share_capital_eur || searchObj.shareCapitalEur;
+      if (typeof shareCapEur === "number") {
+        return { amount: shareCapEur, currency: "EUR" };
+      }
+      
       const sc = searchObj.shareCapital || searchObj.share_capital || searchObj.stammkapital || searchObj.Stammkapital;
       if (sc && typeof sc === "object" && "amount" in (sc as object)) {
         const obj = sc as { amount: number; currency?: string };
@@ -135,17 +181,12 @@ const getEntityInfo = (entity: Entity) => {
       return undefined;
     })(),
     nationality: get(["nationality", "nationalität", "staatsangehörigkeit", "citizenship", "Nationalität", "Staatsangehörigkeit"]),
-    identifiers: (() => {
-      const ids = searchObj.identifiers || searchObj.identifier || searchObj.ids;
-      if (ids && typeof ids === "object") {
-        return ids as Record<string, string>;
-      }
-      return undefined;
-    })(),
+    identifiers: extractIdentifiers(),
     // Additional fields that might be in the data
     foundingDate: get(["foundingDate", "founding_date", "gründungsdatum", "gruendungsdatum", "established", "Gründungsdatum"]),
     status: get(["status", "Status", "state", "companyStatus", "company_status"]),
     purpose: get(["purpose", "zweck", "businessPurpose", "business_purpose", "Unternehmensgegenstand"]),
+    financialYearEnd: get(["financial_year_end", "financialYearEnd", "geschaeftsjahresende", "geschäftsjahresende", "fiscal_year_end"]),
     // Return the raw attributes object for debugging
     rawAttributes: attrs,
   };
@@ -641,14 +682,32 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               )}
               {/* Address */}
               {visibleCategories.has("address") && info.address && (
-                <p>{info.address}</p>
+                <p>Adresse: {info.address}</p>
               )}
               {/* Status */}
               {visibleCategories.has("status") && info.status && (
                 <p>Status: {info.status}</p>
               )}
+              {/* Business Purpose */}
+              {visibleCategories.has("purpose") && info.purpose && (
+                <p className="max-w-[350px]">Zweck: {info.purpose}</p>
+              )}
+              {/* Financial Year End */}
+              {visibleCategories.has("financialYearEnd") && info.financialYearEnd && (
+                <p>Geschäftsjahresende: {info.financialYearEnd}</p>
+              )}
+              {/* Identifiers (EUID, OENB, etc.) */}
+              {visibleCategories.has("identifiers") && info.identifiers && Object.keys(info.identifiers).length > 0 && (
+                <div className="space-y-0.5">
+                  {Object.entries(info.identifiers).map(([key, value]) => (
+                    <p key={key}>
+                      {key}: {String(value)}
+                    </p>
+                  ))}
+                </div>
+              )}
               {/* Show raw attributes if they exist but no standard fields found */}
-              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && Object.keys(info.rawAttributes).length > 0 && (
+              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && !info.purpose && Object.keys(info.rawAttributes).length > 0 && (
                 <div className="space-y-1">
                   {Object.entries(info.rawAttributes).map(([key, value]) => (
                     <p key={key}>
