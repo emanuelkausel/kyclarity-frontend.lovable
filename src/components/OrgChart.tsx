@@ -306,12 +306,15 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       setEntityPositions(newPositions);
     };
 
-    // Update positions after render
-    const timeout = setTimeout(updatePositions, 50);
+    // Update positions after render - need longer delay for layout to stabilize
+    const timeout = setTimeout(updatePositions, 150);
+    // Also update again after a longer delay to catch any layout shifts
+    const timeout2 = setTimeout(updatePositions, 500);
     window.addEventListener("resize", updatePositions);
     
     return () => {
       clearTimeout(timeout);
+      clearTimeout(timeout2);
       window.removeEventListener("resize", updatePositions);
     };
   }, [levels, expandedNodes]);
@@ -371,7 +374,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         }}
         className={cn(
           "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
-          "min-w-[240px] max-w-[320px]",
+          "min-w-[280px] max-w-[380px]",
           isPerson
             ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
             : isFoundation
@@ -618,11 +621,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       <div
         ref={chartRef}
         className="rounded-xl border border-border bg-card p-6 overflow-x-auto relative"
+        style={{ minHeight: levels.length > 1 ? `${levels.length * 180}px` : "200px" }}
       >
         {/* SVG for arrows */}
         <svg
           className="absolute inset-0 w-full h-full pointer-events-none"
-          style={{ zIndex: 0 }}
+          style={{ zIndex: 1 }}
         >
           <defs>
             <marker
@@ -644,7 +648,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </svg>
 
         {/* Entity levels */}
-        <div className="relative z-10 flex flex-col items-center gap-16">
+        <div className="relative z-10 flex flex-col items-center gap-40 py-8">
           {levels.map((level, levelIndex) => (
             <div
               key={levelIndex}
