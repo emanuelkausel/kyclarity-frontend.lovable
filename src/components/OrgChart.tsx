@@ -633,28 +633,27 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           }
 
           // Add the card shape
-          slide.addShape("rect", {
+          slide.addShape("roundRect", {
             x,
             y,
             w: cardWidth,
             h: cardHeight,
             fill: { color: fillColor },
-            line: { color: borderColor, width: isUBO ? 2 : 1 },
-            shadow: { type: "outer", blur: 3, offset: 2, angle: 45, opacity: 0.2 },
+            line: { color: borderColor, width: isUBO ? 2 : 1, dashType: "solid" },
+            rectRadius: 0.1,
           });
 
           // Add entity name
           slide.addText(entity.name, {
             x,
-            y: y + 0.1,
+            y: y + 0.15,
             w: cardWidth,
-            h: 0.4,
+            h: 0.35,
             fontSize: 10,
             bold: true,
             align: "center",
             valign: "middle",
             color: "1F2937",
-            wrap: true,
           });
 
           // Get entity info and add details
@@ -682,17 +681,24 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               x,
               y: y + 0.5,
               w: cardWidth,
-              h: 0.3,
+              h: 0.6,
               fontSize: 7,
               align: "center",
               valign: "top",
               color: "6B7280",
-              wrap: true,
             });
           }
 
           // Add UBO badge if applicable
           if (isUBO) {
+            slide.addShape("roundRect", {
+              x: x + cardWidth - 0.5,
+              y: y + 0.05,
+              w: 0.45,
+              h: 0.2,
+              fill: { color: "6366F1" },
+              rectRadius: 0.05,
+            });
             slide.addText("UBO", {
               x: x + cardWidth - 0.5,
               y: y + 0.05,
@@ -703,18 +709,28 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               align: "center",
               valign: "middle",
               color: "FFFFFF",
-              fill: { color: "6366F1" },
             });
           }
 
-          // Add icon indicator
-          const iconText = isPerson ? "👤" : isFoundation ? "🏛️" : "🏢";
-          slide.addText(iconText, {
-            x: x + 0.05,
-            y: y + 0.05,
-            w: 0.3,
+          // Add type indicator text instead of emoji
+          const typeLabel = isPerson ? "P" : isFoundation ? "S" : "U";
+          slide.addShape("ellipse", {
+            x: x + 0.08,
+            y: y + 0.08,
+            w: 0.25,
             h: 0.25,
-            fontSize: 10,
+            fill: { color: isPerson ? "9CA3AF" : isFoundation ? "818CF8" : "6B7280" },
+          });
+          slide.addText(typeLabel, {
+            x: x + 0.08,
+            y: y + 0.08,
+            w: 0.25,
+            h: 0.25,
+            fontSize: 8,
+            bold: true,
+            align: "center",
+            valign: "middle",
+            color: "FFFFFF",
           });
         });
       });
@@ -730,13 +746,24 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           const toCenterX = toPos.x + toPos.w / 2;
           const toTopY = toPos.y;
 
-          // Draw connector line
+          // Calculate line dimensions properly
+          const lineX = Math.min(fromCenterX, toCenterX);
+          const lineY = fromBottomY;
+          const lineW = Math.abs(toCenterX - fromCenterX) || 0.01;
+          const lineH = Math.abs(toTopY - fromBottomY) || 0.01;
+
+          // Draw connector line using proper shape
           slide.addShape("line", {
-            x: fromCenterX,
-            y: fromBottomY,
-            w: toCenterX - fromCenterX,
-            h: toTopY - fromBottomY,
-            line: { color: "9CA3AF", width: 1.5, endArrowType: "triangle" },
+            x: lineX,
+            y: lineY,
+            w: lineW,
+            h: lineH,
+            line: { 
+              color: "9CA3AF", 
+              width: 1.5,
+              endArrowType: "triangle"
+            },
+            flipH: fromCenterX > toCenterX,
           });
 
           // Add percentage label if available
@@ -744,17 +771,24 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             const midX = (fromCenterX + toCenterX) / 2 - 0.25;
             const midY = (fromBottomY + toTopY) / 2 - 0.1;
 
+            slide.addShape("roundRect", {
+              x: midX,
+              y: midY,
+              w: 0.5,
+              h: 0.22,
+              fill: { color: "6366F1" },
+              rectRadius: 0.05,
+            });
             slide.addText(`${link.percentage}%`, {
               x: midX,
               y: midY,
               w: 0.5,
-              h: 0.2,
+              h: 0.22,
               fontSize: 7,
               bold: true,
               align: "center",
               valign: "middle",
               color: "FFFFFF",
-              fill: { color: "6366F1" },
             });
           }
         }
