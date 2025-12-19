@@ -36,16 +36,47 @@ const getEntityInfo = (entity: Entity) => {
     return undefined;
   };
 
+  // Try to extract nested address object
+  const extractAddress = (): string | undefined => {
+    const addr = entity.address || entity.adresse || entity.addresses?.[0];
+    if (typeof addr === "string") return addr;
+    if (addr && typeof addr === "object") {
+      const a = addr as Record<string, unknown>;
+      const parts = [
+        a.street || a.strasse || a.streetAddress,
+        a.houseNumber || a.house_number || a.housenumber,
+        a.postalCode || a.postal_code || a.zip || a.plz,
+        a.city || a.stadt || a.locality,
+        a.country || a.land
+      ].filter(Boolean);
+      return parts.length > 0 ? parts.join(" ") : undefined;
+    }
+    return undefined;
+  };
+
+  // Try to extract nested registration info
+  const extractRegistration = (): string | undefined => {
+    const reg = entity.registration || entity.registerInfo || entity.register_info;
+    if (typeof reg === "string") return reg;
+    if (reg && typeof reg === "object") {
+      const r = reg as Record<string, unknown>;
+      const court = r.court || r.registergericht || r.registerCourt;
+      const number = r.number || r.registernummer || r.registerNumber || r.hrb || r.fn;
+      if (court && number) return `${court} ${number}`;
+      if (number) return String(number);
+    }
+    return get(["registernummer", "registerNumber", "register_number", "firmenbuchnummer", "handelsregister", "hrb", "fn", "registerNummer"]);
+  };
+
   return {
-    birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob"]),
-    roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions"]),
-    legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "entityType"]),
-    seat: get(["seat", "sitz", "headquarters", "location", "standort"]),
-    address: get(["address", "adresse", "fullAddress", "full_address"]) || 
-             (getArray(["addresses", "adressen"])?.[0]),
-    registration: get(["registration", "registernummer", "registerNumber", "register_number", "firmenbuchnummer", "handelsregister"]),
+    birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]),
+    roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions", "Rollen", "Funktion"]),
+    legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "entityType", "Rechtsform", "LegalForm", "form"]),
+    seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office"]),
+    address: extractAddress(),
+    registration: extractRegistration(),
     shareCapital: (() => {
-      const sc = entity.shareCapital || entity.share_capital || entity.stammkapital;
+      const sc = entity.shareCapital || entity.share_capital || entity.stammkapital || entity.Stammkapital;
       if (sc && typeof sc === "object" && "amount" in (sc as object)) {
         const obj = sc as { amount: number; currency?: string };
         return { amount: obj.amount, currency: obj.currency || "EUR" };
@@ -54,9 +85,17 @@ const getEntityInfo = (entity: Entity) => {
       if (typeof amount === "number") {
         return { amount, currency: "EUR" };
       }
+      // Try to parse string amount
+      const strAmount = get(["stammkapital", "shareCapital", "share_capital"]);
+      if (strAmount) {
+        const parsed = parseFloat(strAmount.replace(/[^\d.,]/g, "").replace(",", "."));
+        if (!isNaN(parsed)) {
+          return { amount: parsed, currency: "EUR" };
+        }
+      }
       return undefined;
     })(),
-    nationality: get(["nationality", "nationalität", "staatsangehörigkeit", "citizenship"]),
+    nationality: get(["nationality", "nationalität", "staatsangehörigkeit", "citizenship", "Nationalität", "Staatsangehörigkeit"]),
     identifiers: (() => {
       const ids = entity.identifiers || entity.identifier || entity.ids;
       if (ids && typeof ids === "object") {
@@ -64,6 +103,10 @@ const getEntityInfo = (entity: Entity) => {
       }
       return undefined;
     })(),
+    // Additional fields that might be in the data
+    foundingDate: get(["foundingDate", "founding_date", "gründungsdatum", "gruendungsdatum", "established", "Gründungsdatum"]),
+    status: get(["status", "Status", "state", "companyStatus", "company_status"]),
+    purpose: get(["purpose", "zweck", "businessPurpose", "business_purpose", "Unternehmensgegenstand"]),
   };
 };
 
@@ -507,6 +550,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               {info.birthDate && (
                 <p className="truncate">Geb.: {info.birthDate}</p>
               )}
+              {/* Person: nationality */}
+              {info.nationality && (
+                <p className="truncate">Nat.: {info.nationality}</p>
+              )}
               {/* Person: roles - show max 2 in compact mode */}
               {info.roles && info.roles.length > 0 && (
                 <p className="truncate">
@@ -519,23 +566,34 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                   {[info.legalForm, info.seat && `Sitz: ${info.seat}`].filter(Boolean).join(" • ")}
                 </p>
               )}
+              {/* Company: registration */}
+              {info.registration && (
+                <p className="truncate">Reg.: {info.registration}</p>
+              )}
               {/* Company: shareCapital */}
               {info.shareCapital && (
                 <p className="truncate">
                   Stammkapital: {info.shareCapital.amount.toLocaleString("de-DE")} {info.shareCapital.currency}
                 </p>
               )}
-              {/* Address - only in non-compact mode */}
-              {!isCompact && info.address && (
+              {/* Company: foundingDate */}
+              {info.foundingDate && (
+                <p className="truncate">Gegründet: {info.foundingDate}</p>
+              )}
+              {/* Address */}
+              {info.address && (
                 <p className="truncate">{info.address}</p>
               )}
-              {/* Registration - only in non-compact mode */}
-              {!isCompact && info.registration && (
-                <p className="truncate">{info.registration}</p>
+              {/* Status */}
+              {info.status && (
+                <p className="truncate">Status: {info.status}</p>
               )}
-              {/* Nationality */}
-              {info.nationality && (
-                <p className="truncate">Nat.: {info.nationality}</p>
+              {/* Show all available raw data keys for debugging if no info found */}
+              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && (
+                <p className="truncate text-muted-foreground/60 italic">
+                  {Object.keys(entity).filter(k => k !== 'id' && k !== 'name' && k !== 'type').slice(0, 3).join(', ')}
+                  {Object.keys(entity).filter(k => k !== 'id' && k !== 'name' && k !== 'type').length > 3 && '...'}
+                </p>
               )}
             </div>
           </div>
