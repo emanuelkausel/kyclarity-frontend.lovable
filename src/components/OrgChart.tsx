@@ -483,14 +483,28 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     try {
       const previousExpanded = new Set(expandedNodes);
       setExpandedNodes(new Set(allNodeIds));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+
+      // Temporarily set min-width to ensure proper layout
+      const originalStyle = chartRef.current.style.cssText;
+      const originalMinWidth = chartRef.current.style.minWidth;
+      chartRef.current.style.minWidth = `${Math.max(chartRef.current.scrollWidth, 1200)}px`;
+      
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
         pixelRatio: 2,
-        style: { padding: "20px" },
+        style: { 
+          padding: "30px",
+        },
+        width: Math.max(chartRef.current.scrollWidth + 60, 1200),
+        height: chartRef.current.scrollHeight + 60,
       });
 
+      // Restore original style
+      chartRef.current.style.minWidth = originalMinWidth;
+      chartRef.current.style.cssText = originalStyle;
       setExpandedNodes(previousExpanded);
 
       const link = document.createElement("a");
@@ -513,34 +527,39 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       setExpandedNodes(new Set(allNodeIds));
       await new Promise((resolve) => setTimeout(resolve, 200));
 
+      // Temporarily set min-width to ensure proper layout
+      const originalMinWidth = chartRef.current.style.minWidth;
+      chartRef.current.style.minWidth = `${Math.max(chartRef.current.scrollWidth, 1200)}px`;
+      
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
-        pixelRatio: 3, // Higher resolution
+        pixelRatio: 3,
         style: { 
           padding: "40px",
           background: "#ffffff",
         },
-        filter: (node) => {
-          // Filter out any elements that might cause issues
-          return true;
-        },
+        width: Math.max(chartRef.current.scrollWidth + 80, 1200),
+        height: chartRef.current.scrollHeight + 80,
       });
 
+      // Restore original style
+      chartRef.current.style.minWidth = originalMinWidth;
       setExpandedNodes(previousExpanded);
 
       const img = new Image();
       img.src = dataUrl;
       await new Promise((resolve) => { img.onload = resolve; });
 
-      // Calculate PDF dimensions with proper margins
+      // Calculate PDF dimensions
       const margin = 20;
-      const maxWidth = 841.89 - margin * 2; // A4 landscape width in points
-      const maxHeight = 595.28 - margin * 2; // A4 landscape height in points
+      const maxWidth = 841.89 - margin * 2;
+      const maxHeight = 595.28 - margin * 2;
       
       let pdfWidth = img.width / 3;
       let pdfHeight = img.height / 3;
       
-      // Scale to fit
       const scaleX = maxWidth / pdfWidth;
       const scaleY = maxHeight / pdfHeight;
       const scale = Math.min(scaleX, scaleY, 1);
@@ -554,7 +573,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         format: "a4",
       });
 
-      // Center the image
       const xOffset = (pdf.internal.pageSize.getWidth() - pdfWidth) / 2;
       const yOffset = margin;
 
@@ -1316,7 +1334,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         style={{ 
           minHeight: levels.length > 1 
             ? `${Math.max(300, levels.length * 200 + 100)}px` 
-            : "200px" 
+            : "200px",
+          minWidth: "fit-content"
         }}
       >
         {/* SVG for arrows */}
@@ -1368,11 +1387,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 
                 <div
                   className={cn(
-                    "flex flex-wrap justify-center",
+                    "flex justify-center",
+                    entitiesInLevel <= 4 ? "flex-nowrap" : "flex-wrap",
                     entityMap.size > 8 ? "gap-3" : "gap-4"
                   )}
                   style={{
-                    maxWidth: entitiesInLevel > maxPerRow ? `${maxPerRow * 280}px` : undefined
+                    maxWidth: entitiesInLevel > maxPerRow ? `${maxPerRow * 320}px` : undefined,
+                    minWidth: entitiesInLevel <= 4 ? `${entitiesInLevel * 280}px` : undefined
                   }}
                 >
                   {level.entityIds.map((entityId) => {
