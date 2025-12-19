@@ -510,7 +510,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         }}
         className={cn(
           "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
-          "min-w-[300px] max-w-[420px] w-fit",
+          "w-auto min-w-[220px]",
           isPerson
             ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
             : isFoundation
