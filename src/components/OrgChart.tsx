@@ -424,10 +424,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       });
 
       if (nextLevel.length > 0) {
-        // Determine label based on level position
-        const levelLabel = levels.length === 1 ? "Direktbeteiligungen" : 
-                          levels.length === 2 ? "Unterbeteiligungen" : 
-                          `Ebene ${levels.length}`;
+        // Determine label based on level position - skip "Direktbeteiligungen"
+        const levelLabel = levels.length === 2 ? "Unterbeteiligungen" : 
+                          levels.length > 2 ? `Ebene ${levels.length}` : undefined;
         levels.push({ entityIds: nextLevel, label: levelLabel });
         nextLevel.forEach((id) => assigned.add(id));
       }
