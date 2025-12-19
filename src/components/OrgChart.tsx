@@ -53,10 +53,28 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const entityMap = new Map<string, Entity>();
     data.entities.forEach((e) => entityMap.set(e.id, e));
 
-    // Find ownership relationships
+    // Find ownership relationships (with or without percentage)
     const ownershipRels = data.relationships.filter(
-      (r) => r.type === "ownership" && r.percentage
+      (r) => r.type === "ownership"
     );
+
+    // Create placeholder entities for any IDs referenced in relationships but not in entities
+    ownershipRels.forEach((rel) => {
+      if (!entityMap.has(rel.from)) {
+        entityMap.set(rel.from, {
+          id: rel.from,
+          type: rel.from.startsWith("person_") ? "person" : "organization",
+          name: rel.from.replace(/_/g, " ").replace(/^(org|person|ent)\s*/i, ""),
+        });
+      }
+      if (!entityMap.has(rel.to)) {
+        entityMap.set(rel.to, {
+          id: rel.to,
+          type: rel.to.startsWith("person_") ? "person" : "organization",
+          name: rel.to.replace(/_/g, " ").replace(/^(org|person|ent)\s*/i, ""),
+        });
+      }
+    });
 
     // Find UBOs
     const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
