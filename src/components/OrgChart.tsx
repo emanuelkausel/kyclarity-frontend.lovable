@@ -14,6 +14,21 @@ interface Entity {
   address?: string;
   addresses?: string[];
   identifiers?: Record<string, string>;
+  // Person fields
+  birthDate?: string;
+  roles?: string[];
+  // Company fields
+  legalForm?: string;
+  seat?: string;
+  shareCapital?: {
+    amount: number;
+    currency: string;
+  };
+  foundingPrivilege?: {
+    claimed: boolean;
+    privilegedContributionAmount?: number;
+    currency?: string;
+  };
 }
 
 interface Relationship {
@@ -356,7 +371,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         }}
         className={cn(
           "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
-          "min-w-[200px] max-w-[280px]",
+          "min-w-[240px] max-w-[320px]",
           isPerson
             ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
             : isFoundation
@@ -398,21 +413,43 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               )}
             </div>
 
-            <div className="space-y-0.5">
-              {entity.registration && (
-                <p className="text-xs text-muted-foreground truncate">
-                  {entity.registration}
+            <div className="space-y-0.5 text-xs text-muted-foreground">
+              {/* Person: birthDate */}
+              {entity.birthDate && (
+                <p className="truncate">Geb.: {entity.birthDate}</p>
+              )}
+              {/* Person: roles */}
+              {entity.roles && entity.roles.length > 0 && (
+                <p className="truncate">{entity.roles.join(", ")}</p>
+              )}
+              {/* Company: legalForm + seat */}
+              {(entity.legalForm || entity.seat) && (
+                <p className="truncate">
+                  {[entity.legalForm, entity.seat && `Sitz: ${entity.seat}`].filter(Boolean).join(" • ")}
                 </p>
               )}
-              {entity.address && (
-                <p className="text-xs text-muted-foreground truncate">
-                  {entity.address}
+              {/* Company: shareCapital */}
+              {entity.shareCapital && (
+                <p className="truncate">
+                  Stammkapital: {entity.shareCapital.amount.toLocaleString("de-DE")} {entity.shareCapital.currency}
                 </p>
+              )}
+              {/* Company: foundingPrivilege */}
+              {entity.foundingPrivilege?.claimed && entity.foundingPrivilege.privilegedContributionAmount && (
+                <p className="truncate">
+                  Gründungsprivileg: {entity.foundingPrivilege.privilegedContributionAmount.toLocaleString("de-DE")} {entity.foundingPrivilege.currency || "EUR"}
+                </p>
+              )}
+              {/* Address */}
+              {entity.address && (
+                <p className="truncate">{entity.address}</p>
               )}
               {entity.addresses?.[0] && !entity.address && (
-                <p className="text-xs text-muted-foreground truncate">
-                  {entity.addresses[0]}
-                </p>
+                <p className="truncate">{entity.addresses[0]}</p>
+              )}
+              {/* Registration */}
+              {entity.registration && (
+                <p className="truncate">{entity.registration}</p>
               )}
             </div>
           </div>
@@ -482,7 +519,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 fontWeight="600"
                 fill="hsl(var(--primary))"
               >
-                {link.percentage}%
+                {Number.isInteger(link.percentage) ? link.percentage : link.percentage.toFixed(2)}%
               </text>
             </g>
           )}
