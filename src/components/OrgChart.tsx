@@ -579,38 +579,77 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 inches
 
       const slide = pptx.addSlide();
-      slide.addText("Organigramm", {
-        x: 0.5,
-        y: 0.2,
-        w: 12,
-        h: 0.5,
-        fontSize: 24,
-        bold: true,
-        color: "333333",
-      });
+      slide.background = { color: "FFFFFF" };
 
-      // Calculate positions for entities
+      // Calculate positions for entities - more generous spacing
       const slideWidth = 13.33;
-      const slideHeight = 7.5;
-      const startY = 1;
-      const levelHeight = (slideHeight - 1.5) / Math.max(levels.length, 1);
-      const cardWidth = 2.2;
-      const cardHeight = 1.2;
+      const cardWidth = 3.5;
+      const cardGap = 0.5;
+      let currentY = 0.3;
 
       // Store positions for drawing connectors
       const entityPosMap = new Map<string, { x: number; y: number; w: number; h: number }>();
 
-      // Add entity boxes for each level
+      // Add level labels and entity boxes for each level
       levels.forEach((level, levelIndex) => {
-        const y = startY + levelIndex * levelHeight;
-        const totalWidth = level.entityIds.length * (cardWidth + 0.3) - 0.3;
+        // Add level label
+        if (level.label) {
+          slide.addShape("roundRect", {
+            x: (slideWidth - 3.5) / 2,
+            y: currentY,
+            w: 3.5,
+            h: 0.35,
+            fill: { color: "F8FAFC" },
+            line: { color: "E2E8F0", width: 1 },
+            rectRadius: 0.15,
+          });
+          slide.addText(level.label.toUpperCase(), {
+            x: (slideWidth - 3.5) / 2,
+            y: currentY,
+            w: 3.5,
+            h: 0.35,
+            fontSize: 8,
+            bold: true,
+            align: "center",
+            valign: "middle",
+            color: "64748B",
+          });
+          currentY += 0.5;
+        }
+
+        // Calculate card heights based on content
+        const cardHeights: number[] = [];
+        level.entityIds.forEach((entityId) => {
+          const entity = entityMap.get(entityId);
+          if (!entity) {
+            cardHeights.push(1);
+            return;
+          }
+          const info = getEntityInfo(entity);
+          let lineCount = 1; // Name
+          if (visibleCategories.has("legalForm") && info.legalForm) lineCount++;
+          if (visibleCategories.has("registration") && info.registration) lineCount++;
+          if (visibleCategories.has("shareCapital") && info.shareCapital) lineCount++;
+          if (visibleCategories.has("address") && info.address) lineCount++;
+          if (visibleCategories.has("purpose") && info.purpose) lineCount++;
+          if (visibleCategories.has("financialYearEnd") && info.financialYearEnd) lineCount++;
+          if (visibleCategories.has("identifiers") && info.identifiers) lineCount += Object.keys(info.identifiers).length;
+          if (visibleCategories.has("birthDate") && info.birthDate) lineCount++;
+          if (visibleCategories.has("nationality") && info.nationality) lineCount++;
+          cardHeights.push(Math.max(0.8, 0.5 + lineCount * 0.18));
+        });
+        const maxCardHeight = Math.max(...cardHeights, 0.8);
+
+        const totalWidth = level.entityIds.length * cardWidth + (level.entityIds.length - 1) * cardGap;
         const startX = (slideWidth - totalWidth) / 2;
 
         level.entityIds.forEach((entityId, entityIndex) => {
           const entity = entityMap.get(entityId);
           if (!entity) return;
 
-          const x = startX + entityIndex * (cardWidth + 0.3);
+          const x = startX + entityIndex * (cardWidth + cardGap);
+          const y = currentY;
+          const cardHeight = cardHeights[entityIndex];
           entityPosMap.set(entityId, { x, y, w: cardWidth, h: cardHeight });
 
           const entityType = String(entity.type || "").toLowerCase();
@@ -620,91 +659,79 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
           // Determine colors
           let fillColor = "FFFFFF";
-          let borderColor = "CCCCCC";
+          let borderColor = "E5E7EB";
           if (isPerson) {
-            fillColor = "F3F4F6";
-            borderColor = "9CA3AF";
-          } else if (isFoundation) {
-            fillColor = "EEF2FF";
-            borderColor = "818CF8";
+            fillColor = "F9FAFB";
+            borderColor = "D1D5DB";
           }
           if (isUBO) {
             borderColor = "6366F1";
           }
 
-          // Add the card shape
+          // Add the card shape with rounded corners
           slide.addShape("roundRect", {
             x,
             y,
             w: cardWidth,
             h: cardHeight,
             fill: { color: fillColor },
-            line: { color: borderColor, width: isUBO ? 2 : 1, dashType: "solid" },
+            line: { color: borderColor, width: isUBO ? 2 : 1 },
             rectRadius: 0.1,
           });
 
-          // Add entity name
-          slide.addText(entity.name, {
-            x,
-            y: y + 0.15,
-            w: cardWidth,
-            h: 0.35,
-            fontSize: 10,
-            bold: true,
+          // Build content lines
+          const info = getEntityInfo(entity);
+          let textY = y + 0.12;
+          const leftMargin = x + 0.5;
+          const textWidth = cardWidth - 0.6;
+
+          // Icon circle
+          slide.addShape("ellipse", {
+            x: x + 0.12,
+            y: y + 0.12,
+            w: 0.3,
+            h: 0.3,
+            fill: { color: "F3F4F6" },
+            line: { color: "E5E7EB", width: 0.5 },
+          });
+          slide.addText(isPerson ? "P" : "U", {
+            x: x + 0.12,
+            y: y + 0.12,
+            w: 0.3,
+            h: 0.3,
+            fontSize: 9,
             align: "center",
             valign: "middle",
+            color: "6B7280",
+          });
+
+          // Entity name
+          slide.addText(entity.name, {
+            x: leftMargin,
+            y: textY,
+            w: textWidth - 0.5,
+            h: 0.25,
+            fontSize: 11,
+            bold: true,
             color: "1F2937",
           });
 
-          // Get entity info and add details
-          const info = getEntityInfo(entity);
-          const details: string[] = [];
-
-          if (visibleCategories.has("legalForm") && info.legalForm) {
-            details.push(info.legalForm);
-          }
-          if (visibleCategories.has("seat") && info.seat) {
-            details.push(info.seat);
-          }
-          if (visibleCategories.has("registration") && info.registration) {
-            details.push(info.registration);
-          }
-          if (visibleCategories.has("birthDate") && info.birthDate) {
-            details.push(`* ${info.birthDate}`);
-          }
-          if (visibleCategories.has("nationality") && info.nationality) {
-            details.push(info.nationality);
-          }
-
-          if (details.length > 0) {
-            slide.addText(details.slice(0, 3).join(" | "), {
-              x,
-              y: y + 0.5,
-              w: cardWidth,
-              h: 0.6,
-              fontSize: 7,
-              align: "center",
-              valign: "top",
-              color: "6B7280",
-            });
-          }
-
-          // Add UBO badge if applicable
+          // UBO badge
           if (isUBO) {
             slide.addShape("roundRect", {
-              x: x + cardWidth - 0.5,
-              y: y + 0.05,
-              w: 0.45,
+              x: x + cardWidth - 0.55,
+              y: textY + 0.02,
+              w: 0.4,
               h: 0.2,
               fill: { color: "6366F1" },
               rectRadius: 0.05,
             });
             slide.addText("UBO", {
-              x: x + cardWidth - 0.5,
-              y: y + 0.05,
-              w: 0.45,
+              x: x + cardWidth - 0.55,
+              y: textY + 0.02,
+              w: 0.4,
               h: 0.2,
-              fontSize: 6,
+              fontSize: 7,
               bold: true,
               align: "center",
               valign: "middle",
@@ -712,30 +739,65 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             });
           }
 
-          // Add type indicator text instead of emoji
-          const typeLabel = isPerson ? "P" : isFoundation ? "S" : "U";
-          slide.addShape("ellipse", {
-            x: x + 0.08,
-            y: y + 0.08,
-            w: 0.25,
-            h: 0.25,
-            fill: { color: isPerson ? "9CA3AF" : isFoundation ? "818CF8" : "6B7280" },
-          });
-          slide.addText(typeLabel, {
-            x: x + 0.08,
-            y: y + 0.08,
-            w: 0.25,
-            h: 0.25,
-            fontSize: 8,
-            bold: true,
-            align: "center",
-            valign: "middle",
-            color: "FFFFFF",
-          });
+          textY += 0.25;
+
+          // Helper to add info line
+          const addInfoLine = (label: string, value: string) => {
+            slide.addText(`${label}: ${value}`, {
+              x: leftMargin,
+              y: textY,
+              w: textWidth,
+              h: 0.18,
+              fontSize: 8,
+              color: "6B7280",
+            });
+            textY += 0.18;
+          };
+
+          // Add visible info
+          if (visibleCategories.has("legalForm") && info.legalForm) {
+            slide.addText(info.legalForm + (info.seat ? ` • Sitz: ${info.seat}` : ""), {
+              x: leftMargin,
+              y: textY,
+              w: textWidth,
+              h: 0.18,
+              fontSize: 8,
+              color: "6B7280",
+            });
+            textY += 0.18;
+          }
+          if (visibleCategories.has("registration") && info.registration) {
+            addInfoLine("Reg.", info.registration);
+          }
+          if (visibleCategories.has("shareCapital") && info.shareCapital) {
+            addInfoLine("Stammkapital", `${info.shareCapital.amount.toLocaleString("de-DE")} ${info.shareCapital.currency}`);
+          }
+          if (visibleCategories.has("address") && info.address) {
+            addInfoLine("Adresse", info.address);
+          }
+          if (visibleCategories.has("purpose") && info.purpose) {
+            addInfoLine("Zweck", info.purpose.substring(0, 60) + (info.purpose.length > 60 ? "..." : ""));
+          }
+          if (visibleCategories.has("financialYearEnd") && info.financialYearEnd) {
+            addInfoLine("Geschäftsjahresende", info.financialYearEnd);
+          }
+          if (visibleCategories.has("identifiers") && info.identifiers) {
+            Object.entries(info.identifiers).forEach(([key, value]) => {
+              addInfoLine(key, value);
+            });
+          }
+          if (visibleCategories.has("birthDate") && info.birthDate) {
+            addInfoLine("Geb.", info.birthDate);
+          }
+          if (visibleCategories.has("nationality") && info.nationality) {
+            addInfoLine("Nat.", info.nationality);
+          }
         });
+
+        currentY += maxCardHeight + 0.4;
       });
 
-      // Add connectors (arrows) for ownership relationships
+      // Add connectors (curved arrows) for ownership relationships
       ownershipLinks.forEach((link) => {
         const fromPos = entityPosMap.get(link.fromId);
         const toPos = entityPosMap.get(link.toId);
@@ -746,45 +808,39 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           const toCenterX = toPos.x + toPos.w / 2;
           const toTopY = toPos.y;
 
-          // Calculate line dimensions properly
-          const lineX = Math.min(fromCenterX, toCenterX);
-          const lineY = fromBottomY;
+          // Draw simple straight line connector
+          const lineStartX = Math.min(fromCenterX, toCenterX);
           const lineW = Math.abs(toCenterX - fromCenterX) || 0.01;
-          const lineH = Math.abs(toTopY - fromBottomY) || 0.01;
+          const lineH = Math.max(toTopY - fromBottomY, 0.01);
 
-          // Draw connector line using proper shape
           slide.addShape("line", {
-            x: lineX,
-            y: lineY,
+            x: lineStartX,
+            y: fromBottomY,
             w: lineW,
             h: lineH,
-            line: { 
-              color: "9CA3AF", 
-              width: 1.5,
-              endArrowType: "triangle"
-            },
+            line: { color: "94A3B8", width: 1.5, endArrowType: "triangle" },
             flipH: fromCenterX > toCenterX,
           });
 
           // Add percentage label if available
           if (link.percentage !== undefined) {
-            const midX = (fromCenterX + toCenterX) / 2 - 0.25;
-            const midY = (fromBottomY + toTopY) / 2 - 0.1;
+            const midX = (fromCenterX + toCenterX) / 2 - 0.3;
+            const midY = (fromBottomY + toTopY) / 2 - 0.12;
 
             slide.addShape("roundRect", {
               x: midX,
               y: midY,
-              w: 0.5,
-              h: 0.22,
+              w: 0.6,
+              h: 0.24,
               fill: { color: "6366F1" },
-              rectRadius: 0.05,
+              rectRadius: 0.08,
             });
             slide.addText(`${link.percentage}%`, {
               x: midX,
               y: midY,
-              w: 0.5,
-              h: 0.22,
-              fontSize: 7,
+              w: 0.6,
+              h: 0.24,
+              fontSize: 8,
               bold: true,
               align: "center",
               valign: "middle",
