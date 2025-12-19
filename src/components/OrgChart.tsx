@@ -16,9 +16,18 @@ interface Entity {
 
 // Helper to extract entity info from various JSON formats
 const getEntityInfo = (entity: Entity) => {
+  // Check if data is nested in "attributes" object
+  const attrs = (entity.attributes && typeof entity.attributes === "object") 
+    ? entity.attributes as Record<string, unknown>
+    : {};
+  
+  // Merge top-level and attributes for searching
+  const searchObj = { ...entity, ...attrs };
+
   const get = (keys: string[]): string | undefined => {
     for (const key of keys) {
-      const val = entity[key];
+      // Check in merged object
+      const val = searchObj[key];
       if (val !== undefined && val !== null && val !== "") {
         return String(val);
       }
@@ -28,7 +37,7 @@ const getEntityInfo = (entity: Entity) => {
 
   const getArray = (keys: string[]): string[] | undefined => {
     for (const key of keys) {
-      const val = entity[key];
+      const val = searchObj[key];
       if (Array.isArray(val) && val.length > 0) {
         return val.map(String);
       }
@@ -38,7 +47,7 @@ const getEntityInfo = (entity: Entity) => {
 
   // Try to extract nested address object
   const extractAddress = (): string | undefined => {
-    const addr = entity.address || entity.adresse || entity.addresses?.[0];
+    const addr = searchObj.address || searchObj.adresse || (searchObj.addresses as unknown[])?.[0];
     if (typeof addr === "string") return addr;
     if (addr && typeof addr === "object") {
       const a = addr as Record<string, unknown>;
@@ -56,7 +65,7 @@ const getEntityInfo = (entity: Entity) => {
 
   // Try to extract nested registration info
   const extractRegistration = (): string | undefined => {
-    const reg = entity.registration || entity.registerInfo || entity.register_info;
+    const reg = searchObj.registration || searchObj.registerInfo || searchObj.register_info;
     if (typeof reg === "string") return reg;
     if (reg && typeof reg === "object") {
       const r = reg as Record<string, unknown>;
@@ -76,12 +85,12 @@ const getEntityInfo = (entity: Entity) => {
     address: extractAddress(),
     registration: extractRegistration(),
     shareCapital: (() => {
-      const sc = entity.shareCapital || entity.share_capital || entity.stammkapital || entity.Stammkapital;
+      const sc = searchObj.shareCapital || searchObj.share_capital || searchObj.stammkapital || searchObj.Stammkapital;
       if (sc && typeof sc === "object" && "amount" in (sc as object)) {
         const obj = sc as { amount: number; currency?: string };
         return { amount: obj.amount, currency: obj.currency || "EUR" };
       }
-      const amount = entity.shareCapitalAmount || entity.share_capital_amount || entity.stammkapital_betrag;
+      const amount = searchObj.shareCapitalAmount || searchObj.share_capital_amount || searchObj.stammkapital_betrag;
       if (typeof amount === "number") {
         return { amount, currency: "EUR" };
       }
@@ -97,7 +106,7 @@ const getEntityInfo = (entity: Entity) => {
     })(),
     nationality: get(["nationality", "nationalität", "staatsangehörigkeit", "citizenship", "Nationalität", "Staatsangehörigkeit"]),
     identifiers: (() => {
-      const ids = entity.identifiers || entity.identifier || entity.ids;
+      const ids = searchObj.identifiers || searchObj.identifier || searchObj.ids;
       if (ids && typeof ids === "object") {
         return ids as Record<string, string>;
       }
@@ -107,6 +116,8 @@ const getEntityInfo = (entity: Entity) => {
     foundingDate: get(["foundingDate", "founding_date", "gründungsdatum", "gruendungsdatum", "established", "Gründungsdatum"]),
     status: get(["status", "Status", "state", "companyStatus", "company_status"]),
     purpose: get(["purpose", "zweck", "businessPurpose", "business_purpose", "Unternehmensgegenstand"]),
+    // Return the raw attributes object for debugging
+    rawAttributes: attrs,
   };
 };
 
@@ -588,12 +599,15 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               {info.status && (
                 <p className="truncate">Status: {info.status}</p>
               )}
-              {/* Show all available raw data keys for debugging if no info found */}
-              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && (
-                <p className="truncate text-muted-foreground/60 italic">
-                  {Object.keys(entity).filter(k => k !== 'id' && k !== 'name' && k !== 'type').slice(0, 3).join(', ')}
-                  {Object.keys(entity).filter(k => k !== 'id' && k !== 'name' && k !== 'type').length > 3 && '...'}
-                </p>
+              {/* Show raw attributes if they exist but no standard fields found */}
+              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && Object.keys(info.rawAttributes).length > 0 && (
+                <div className="space-y-0.5">
+                  {Object.entries(info.rawAttributes).slice(0, 4).map(([key, value]) => (
+                    <p key={key} className="truncate">
+                      <span className="text-muted-foreground/70">{key}:</span> {String(value)}
+                    </p>
+                  ))}
+                </div>
               )}
             </div>
           </div>
