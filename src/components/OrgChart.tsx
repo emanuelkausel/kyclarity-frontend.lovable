@@ -95,6 +95,7 @@ interface OwnershipLink {
 
 interface Level {
   entityIds: string[];
+  label?: string;
 }
 
 export const OrgChart = ({ data }: OrgChartProps) => {
@@ -196,9 +197,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       percentage: r.percentage,
     }));
 
-    // Build DAG levels using topological sort
-    // Level 0 = entities that own others but are not owned by anyone
-    // Each subsequent level = entities owned by entities in previous levels
+    // Build DAG levels with UBOs at the top (hierarchical structure)
+    // Level 0 = UBOs (Ultimate Beneficial Owners)
+    // Level 1 = Entities directly owned by UBOs
+    // Level N = Entities owned by entities in Level N-1
     
     const ownedBy = new Map<string, Set<string>>(); // toId -> Set of fromIds
     const owns = new Map<string, Set<string>>(); // fromId -> Set of toIds
@@ -219,20 +221,35 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       owns.get(link.fromId)!.add(link.toId);
     });
 
-    // Find root entities (not owned by anyone)
-    const rootEntities = Array.from(allEntityIds).filter((id) => !ownedBy.has(id) || ownedBy.get(id)!.size === 0);
-
-    // Build levels via BFS
+    // Build hierarchical levels starting with UBOs at the top
     const levels: Level[] = [];
     const assigned = new Set<string>();
-    let currentLevel = rootEntities;
+    
+    // Level 0: UBOs first (if any)
+    const uboLevel = Array.from(uboIds).filter((id) => entityMap.has(id));
+    if (uboLevel.length > 0) {
+      levels.push({ entityIds: uboLevel, label: "UBOs" });
+      uboLevel.forEach((id) => assigned.add(id));
+    }
+    
+    // Then find remaining root entities (own others but not owned by anyone, excluding UBOs)
+    const rootEntities = Array.from(allEntityIds).filter(
+      (id) => !assigned.has(id) && (!ownedBy.has(id) || ownedBy.get(id)!.size === 0)
+    );
+    
+    // Add root entities as next level if they exist
+    if (rootEntities.length > 0) {
+      levels.push({ entityIds: rootEntities, label: "Eigentümer" });
+      rootEntities.forEach((id) => assigned.add(id));
+    }
 
-    while (currentLevel.length > 0) {
-      levels.push({ entityIds: currentLevel });
-      currentLevel.forEach((id) => assigned.add(id));
+    // Build remaining levels via BFS (owned entities)
+    let currentLevelIds = [...uboLevel, ...rootEntities];
 
+    while (currentLevelIds.length > 0) {
       const nextLevel: string[] = [];
-      currentLevel.forEach((id) => {
+      
+      currentLevelIds.forEach((id) => {
         const children = owns.get(id) || new Set();
         children.forEach((childId) => {
           // Only add to next level if all owners are already assigned
@@ -244,13 +261,22 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         });
       });
 
-      currentLevel = nextLevel;
+      if (nextLevel.length > 0) {
+        // Determine label based on level position
+        const levelLabel = levels.length === 1 ? "Direktbeteiligungen" : 
+                          levels.length === 2 ? "Unterbeteiligungen" : 
+                          `Ebene ${levels.length}`;
+        levels.push({ entityIds: nextLevel, label: levelLabel });
+        nextLevel.forEach((id) => assigned.add(id));
+      }
+      
+      currentLevelIds = nextLevel;
     }
 
     // Handle any remaining entities (cycles or disconnected)
     const remaining = Array.from(allEntityIds).filter((id) => !assigned.has(id));
     if (remaining.length > 0) {
-      levels.push({ entityIds: remaining });
+      levels.push({ entityIds: remaining, label: "Weitere Entitäten" });
     }
 
     return { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount: allOwnershipRels.length };
@@ -710,21 +736,31 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             const maxPerRow = entityMap.size > 8 ? 4 : 3;
             
             return (
-              <div
-                key={levelIndex}
-                className={cn(
-                  "flex flex-wrap justify-center",
-                  entityMap.size > 8 ? "gap-3" : "gap-4"
+              <div key={levelIndex} className="flex flex-col items-center w-full">
+                {/* Level Label */}
+                {level.label && (
+                  <div className="mb-3 px-4 py-1.5 rounded-full bg-muted/60 border border-border">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      {level.label}
+                    </span>
+                  </div>
                 )}
-                style={{
-                  maxWidth: entitiesInLevel > maxPerRow ? `${maxPerRow * 280}px` : undefined
-                }}
-              >
-                {level.entityIds.map((entityId) => {
-                  const entity = entityMap.get(entityId);
-                  if (!entity) return null;
-                  return renderEntityCard(entity);
-                })}
+                
+                <div
+                  className={cn(
+                    "flex flex-wrap justify-center",
+                    entityMap.size > 8 ? "gap-3" : "gap-4"
+                  )}
+                  style={{
+                    maxWidth: entitiesInLevel > maxPerRow ? `${maxPerRow * 280}px` : undefined
+                  }}
+                >
+                  {level.entityIds.map((entityId) => {
+                    const entity = entityMap.get(entityId);
+                    if (!entity) return null;
+                    return renderEntityCard(entity);
+                  })}
+                </div>
               </div>
             );
           })}
