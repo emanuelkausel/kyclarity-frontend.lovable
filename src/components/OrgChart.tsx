@@ -511,12 +511,19 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     try {
       const previousExpanded = new Set(expandedNodes);
       setExpandedNodes(new Set(allNodeIds));
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 200));
 
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
-        pixelRatio: 2,
-        style: { padding: "20px" },
+        pixelRatio: 3, // Higher resolution
+        style: { 
+          padding: "40px",
+          background: "#ffffff",
+        },
+        filter: (node) => {
+          // Filter out any elements that might cause issues
+          return true;
+        },
       });
 
       setExpandedNodes(previousExpanded);
@@ -525,13 +532,33 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       img.src = dataUrl;
       await new Promise((resolve) => { img.onload = resolve; });
 
+      // Calculate PDF dimensions with proper margins
+      const margin = 20;
+      const maxWidth = 841.89 - margin * 2; // A4 landscape width in points
+      const maxHeight = 595.28 - margin * 2; // A4 landscape height in points
+      
+      let pdfWidth = img.width / 3;
+      let pdfHeight = img.height / 3;
+      
+      // Scale to fit
+      const scaleX = maxWidth / pdfWidth;
+      const scaleY = maxHeight / pdfHeight;
+      const scale = Math.min(scaleX, scaleY, 1);
+      
+      pdfWidth *= scale;
+      pdfHeight *= scale;
+
       const pdf = new jsPDF({
-        orientation: img.width > img.height ? "landscape" : "portrait",
-        unit: "px",
-        format: [img.width / 2, img.height / 2],
+        orientation: pdfWidth > pdfHeight ? "landscape" : "portrait",
+        unit: "pt",
+        format: "a4",
       });
 
-      pdf.addImage(dataUrl, "PNG", 0, 0, img.width / 2, img.height / 2);
+      // Center the image
+      const xOffset = (pdf.internal.pageSize.getWidth() - pdfWidth) / 2;
+      const yOffset = margin;
+
+      pdf.addImage(dataUrl, "PNG", xOffset, yOffset, pdfWidth, pdfHeight);
       pdf.save("organigramm.pdf");
 
       toast.success(language === "de" ? "PDF exportiert!" : "PDF exported!");
@@ -542,38 +569,198 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   };
 
   const handleExportPPT = async () => {
-    if (!chartRef.current) return;
+    if (!data || levels.length === 0) return;
 
     try {
-      const previousExpanded = new Set(expandedNodes);
-      setExpandedNodes(new Set(allNodeIds));
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      const dataUrl = await toPng(chartRef.current, {
-        backgroundColor: "#ffffff",
-        pixelRatio: 2,
-        style: { padding: "20px" },
-      });
-
-      setExpandedNodes(previousExpanded);
-
       const pptx = new pptxgen();
       pptx.author = "Organigramm Generator";
       pptx.title = "Organigramm";
       pptx.subject = "Unternehmensstruktur";
+      pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 inches
 
       const slide = pptx.addSlide();
-      slide.addImage({
-        data: dataUrl,
+      slide.addText("Organigramm", {
         x: 0.5,
-        y: 0.5,
-        w: 9,
-        h: 6,
-        sizing: { type: "contain", w: 9, h: 6 },
+        y: 0.2,
+        w: 12,
+        h: 0.5,
+        fontSize: 24,
+        bold: true,
+        color: "333333",
+      });
+
+      // Calculate positions for entities
+      const slideWidth = 13.33;
+      const slideHeight = 7.5;
+      const startY = 1;
+      const levelHeight = (slideHeight - 1.5) / Math.max(levels.length, 1);
+      const cardWidth = 2.2;
+      const cardHeight = 1.2;
+
+      // Store positions for drawing connectors
+      const entityPosMap = new Map<string, { x: number; y: number; w: number; h: number }>();
+
+      // Add entity boxes for each level
+      levels.forEach((level, levelIndex) => {
+        const y = startY + levelIndex * levelHeight;
+        const totalWidth = level.entityIds.length * (cardWidth + 0.3) - 0.3;
+        const startX = (slideWidth - totalWidth) / 2;
+
+        level.entityIds.forEach((entityId, entityIndex) => {
+          const entity = entityMap.get(entityId);
+          if (!entity) return;
+
+          const x = startX + entityIndex * (cardWidth + 0.3);
+          entityPosMap.set(entityId, { x, y, w: cardWidth, h: cardHeight });
+
+          const entityType = String(entity.type || "").toLowerCase();
+          const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
+          const isFoundation = entity.name.toLowerCase().includes("stiftung") || entityType === "foundation";
+          const isUBO = uboIds.has(entity.id);
+
+          // Determine colors
+          let fillColor = "FFFFFF";
+          let borderColor = "CCCCCC";
+          if (isPerson) {
+            fillColor = "F3F4F6";
+            borderColor = "9CA3AF";
+          } else if (isFoundation) {
+            fillColor = "EEF2FF";
+            borderColor = "818CF8";
+          }
+          if (isUBO) {
+            borderColor = "6366F1";
+          }
+
+          // Add the card shape
+          slide.addShape("rect", {
+            x,
+            y,
+            w: cardWidth,
+            h: cardHeight,
+            fill: { color: fillColor },
+            line: { color: borderColor, width: isUBO ? 2 : 1 },
+            shadow: { type: "outer", blur: 3, offset: 2, angle: 45, opacity: 0.2 },
+          });
+
+          // Add entity name
+          slide.addText(entity.name, {
+            x,
+            y: y + 0.1,
+            w: cardWidth,
+            h: 0.4,
+            fontSize: 10,
+            bold: true,
+            align: "center",
+            valign: "middle",
+            color: "1F2937",
+            wrap: true,
+          });
+
+          // Get entity info and add details
+          const info = getEntityInfo(entity);
+          const details: string[] = [];
+
+          if (visibleCategories.has("legalForm") && info.legalForm) {
+            details.push(info.legalForm);
+          }
+          if (visibleCategories.has("seat") && info.seat) {
+            details.push(info.seat);
+          }
+          if (visibleCategories.has("registration") && info.registration) {
+            details.push(info.registration);
+          }
+          if (visibleCategories.has("birthDate") && info.birthDate) {
+            details.push(`* ${info.birthDate}`);
+          }
+          if (visibleCategories.has("nationality") && info.nationality) {
+            details.push(info.nationality);
+          }
+
+          if (details.length > 0) {
+            slide.addText(details.slice(0, 3).join(" | "), {
+              x,
+              y: y + 0.5,
+              w: cardWidth,
+              h: 0.3,
+              fontSize: 7,
+              align: "center",
+              valign: "top",
+              color: "6B7280",
+              wrap: true,
+            });
+          }
+
+          // Add UBO badge if applicable
+          if (isUBO) {
+            slide.addText("UBO", {
+              x: x + cardWidth - 0.5,
+              y: y + 0.05,
+              w: 0.45,
+              h: 0.2,
+              fontSize: 6,
+              bold: true,
+              align: "center",
+              valign: "middle",
+              color: "FFFFFF",
+              fill: { color: "6366F1" },
+            });
+          }
+
+          // Add icon indicator
+          const iconText = isPerson ? "👤" : isFoundation ? "🏛️" : "🏢";
+          slide.addText(iconText, {
+            x: x + 0.05,
+            y: y + 0.05,
+            w: 0.3,
+            h: 0.25,
+            fontSize: 10,
+          });
+        });
+      });
+
+      // Add connectors (arrows) for ownership relationships
+      ownershipLinks.forEach((link) => {
+        const fromPos = entityPosMap.get(link.fromId);
+        const toPos = entityPosMap.get(link.toId);
+
+        if (fromPos && toPos) {
+          const fromCenterX = fromPos.x + fromPos.w / 2;
+          const fromBottomY = fromPos.y + fromPos.h;
+          const toCenterX = toPos.x + toPos.w / 2;
+          const toTopY = toPos.y;
+
+          // Draw connector line
+          slide.addShape("line", {
+            x: fromCenterX,
+            y: fromBottomY,
+            w: toCenterX - fromCenterX,
+            h: toTopY - fromBottomY,
+            line: { color: "9CA3AF", width: 1.5, endArrowType: "triangle" },
+          });
+
+          // Add percentage label if available
+          if (link.percentage !== undefined) {
+            const midX = (fromCenterX + toCenterX) / 2 - 0.25;
+            const midY = (fromBottomY + toTopY) / 2 - 0.1;
+
+            slide.addText(`${link.percentage}%`, {
+              x: midX,
+              y: midY,
+              w: 0.5,
+              h: 0.2,
+              fontSize: 7,
+              bold: true,
+              align: "center",
+              valign: "middle",
+              color: "FFFFFF",
+              fill: { color: "6366F1" },
+            });
+          }
+        }
       });
 
       await pptx.writeFile({ fileName: "organigramm.pptx" });
-
       toast.success(language === "de" ? "PowerPoint exportiert!" : "PowerPoint exported!");
     } catch (error) {
       console.error("Error generating PowerPoint:", error);
