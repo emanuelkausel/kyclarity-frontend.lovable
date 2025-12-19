@@ -21,6 +21,10 @@ interface Relationship {
   from: string;
   to: string;
   percentage?: number;
+  attributes?: {
+    ownership_pct?: number;
+    [key: string]: unknown;
+  };
 }
 
 interface OrgChartData {
@@ -53,10 +57,20 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const entityMap = new Map<string, Entity>();
     data.entities.forEach((e) => entityMap.set(e.id, e));
 
-    // Find ownership relationships (with or without percentage)
-    const ownershipRels = data.relationships.filter(
-      (r) => r.type === "ownership"
-    );
+    // Find ownership relationships - support multiple formats:
+    // 1. type: "ownership" with percentage field
+    // 2. type: "OWNS_SHARE_CAPITAL" with attributes.ownership_pct
+    const ownershipRels = data.relationships
+      .filter((r) => 
+        r.type === "ownership" || 
+        r.type === "OWNS_SHARE_CAPITAL" ||
+        r.type.toLowerCase().includes("owns")
+      )
+      .map((r) => ({
+        ...r,
+        // Normalize percentage from either location
+        percentage: r.percentage ?? r.attributes?.ownership_pct,
+      }));
 
     // Create placeholder entities for any IDs referenced in relationships but not in entities
     ownershipRels.forEach((rel) => {
@@ -76,26 +90,36 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       }
     });
 
-    // Find UBOs
+    // Find UBOs - check both ubo_of relationships and ubo_analysis
     const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
-    const uboIds = new Set(uboRels.map((r) => r.from));
+    let uboIds = new Set(uboRels.map((r) => r.from));
+    
+    // Also check for ubo_analysis in data (if present)
+    const dataWithAnalysis = data as OrgChartData & { ubo_analysis?: { ubo_list?: { ubo_entity_id: string }[] } };
+    if (dataWithAnalysis.ubo_analysis?.ubo_list) {
+      dataWithAnalysis.ubo_analysis.ubo_list.forEach((ubo) => {
+        uboIds.add(ubo.ubo_entity_id);
+      });
+    }
+    
     const ubos = Array.from(uboIds)
       .map((id) => entityMap.get(id))
       .filter(Boolean) as Entity[];
 
-    // Build tree: find root companies (companies that own others but are not owned)
+    // Build tree: find entities that are owned (targets of ownership)
     const ownedCompanies = new Set(ownershipRels.map((r) => r.to));
-    const owningCompanies = new Set(ownershipRels.map((r) => r.from));
+    const owningEntities = new Set(ownershipRels.map((r) => r.from));
     
-    // Find top-level holding companies (foundations/stiftungen that own others)
-    const topLevelOwners = Array.from(owningCompanies).filter(
+    // Find entities that are owned but don't own anything else (leaf companies)
+    // OR find entities that own others but aren't owned (top-level owners)
+    const topLevelOwners = Array.from(owningEntities).filter(
       (id) => !ownedCompanies.has(id)
     );
 
     // Collect all node IDs for expand all functionality
     const allNodeIds: string[] = [];
 
-    // Build tree recursively
+    // Build tree recursively - owner at top, owned entities below
     const buildTree = (entityId: string, visited: Set<string>): TreeNode | null => {
       if (visited.has(entityId)) return null;
       visited.add(entityId);
@@ -105,6 +129,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
       allNodeIds.push(entityId);
 
+      // Find what this entity owns
       const childRels = ownershipRels.filter((r) => r.from === entityId);
       const children = childRels
         .map((rel) => {
