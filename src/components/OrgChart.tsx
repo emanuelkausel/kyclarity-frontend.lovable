@@ -222,24 +222,38 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     });
 
     // Build hierarchical levels starting with UBOs at the top
+    // UBOs = all natural persons (type: "person") who directly hold shares
     const levels: Level[] = [];
     const assigned = new Set<string>();
     
-    // Level 0: UBOs first (if any)
-    const uboLevel = Array.from(uboIds).filter((id) => entityMap.has(id));
+    // Level 0: UBOs = natural persons who own shares in entities
+    const personsWhoOwnShares = Array.from(allEntityIds).filter((id) => {
+      const entity = entityMap.get(id);
+      if (!entity) return false;
+      const entityType = String(entity.type || "").toLowerCase();
+      const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
+      const ownsEntities = owns.has(id) && owns.get(id)!.size > 0;
+      return isPerson && ownsEntities;
+    });
+    
+    // Also include entities explicitly marked as UBOs
+    const explicitUbos = Array.from(uboIds).filter((id) => entityMap.has(id) && !personsWhoOwnShares.includes(id));
+    const uboLevel = [...personsWhoOwnShares, ...explicitUbos];
+    
     if (uboLevel.length > 0) {
-      levels.push({ entityIds: uboLevel, label: "UBOs" });
+      levels.push({ entityIds: uboLevel, label: "UBOs (Wirtschaftlich Berechtigte)" });
       uboLevel.forEach((id) => assigned.add(id));
     }
     
     // Then find remaining root entities (own others but not owned by anyone, excluding UBOs)
+    // These are typically holding companies or other legal entities at the top
     const rootEntities = Array.from(allEntityIds).filter(
       (id) => !assigned.has(id) && (!ownedBy.has(id) || ownedBy.get(id)!.size === 0)
     );
     
     // Add root entities as next level if they exist
     if (rootEntities.length > 0) {
-      levels.push({ entityIds: rootEntities, label: "Eigentümer" });
+      levels.push({ entityIds: rootEntities, label: "Holdinggesellschaften" });
       rootEntities.forEach((id) => assigned.add(id));
     }
 
