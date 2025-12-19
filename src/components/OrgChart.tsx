@@ -1,10 +1,40 @@
 import { useMemo, useState, useRef, useEffect } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2 } from "lucide-react";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
+
+// Info categories that can be filtered
+type InfoCategory = 
+  | "birthDate" 
+  | "nationality" 
+  | "roles" 
+  | "legalForm" 
+  | "seat" 
+  | "registration" 
+  | "shareCapital" 
+  | "foundingDate" 
+  | "address" 
+  | "status";
+
+const INFO_CATEGORY_LABELS: Record<InfoCategory, { de: string; en: string }> = {
+  birthDate: { de: "Geburtsdatum", en: "Birth Date" },
+  nationality: { de: "Nationalität", en: "Nationality" },
+  roles: { de: "Rollen/Funktionen", en: "Roles" },
+  legalForm: { de: "Rechtsform", en: "Legal Form" },
+  seat: { de: "Sitz", en: "Seat" },
+  registration: { de: "Registrierung", en: "Registration" },
+  shareCapital: { de: "Stammkapital", en: "Share Capital" },
+  foundingDate: { de: "Gründungsdatum", en: "Founding Date" },
+  address: { de: "Adresse", en: "Address" },
+  status: { de: "Status", en: "Status" },
+};
+
+const ALL_INFO_CATEGORIES: InfoCategory[] = Object.keys(INFO_CATEGORY_LABELS) as InfoCategory[];
 
 interface Entity {
   id: string;
@@ -153,10 +183,31 @@ interface Level {
 }
 
 export const OrgChart = ({ data }: OrgChartProps) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
+  const [visibleCategories, setVisibleCategories] = useState<Set<InfoCategory>>(new Set(ALL_INFO_CATEGORIES));
   const chartRef = useRef<HTMLDivElement>(null);
+
+  const toggleCategory = (category: InfoCategory) => {
+    setVisibleCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(category)) {
+        next.delete(category);
+      } else {
+        next.add(category);
+      }
+      return next;
+    });
+  };
+
+  const toggleAllCategories = () => {
+    if (visibleCategories.size === ALL_INFO_CATEGORIES.length) {
+      setVisibleCategories(new Set());
+    } else {
+      setVisibleCategories(new Set(ALL_INFO_CATEGORIES));
+    }
+  };
 
   const { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount } = useMemo(() => {
     if (!data) return { levels: [], ownershipLinks: [], entityMap: new Map(), uboIds: new Set<string>(), ownershipConnectionCount: 0 };
@@ -554,43 +605,46 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
             <div className="space-y-1 text-muted-foreground text-xs">
               {/* Person: birthDate */}
-              {info.birthDate && (
+              {visibleCategories.has("birthDate") && info.birthDate && (
                 <p>Geb.: {info.birthDate}</p>
               )}
               {/* Person: nationality */}
-              {info.nationality && (
+              {visibleCategories.has("nationality") && info.nationality && (
                 <p>Nat.: {info.nationality}</p>
               )}
               {/* Person: roles */}
-              {info.roles && info.roles.length > 0 && (
+              {visibleCategories.has("roles") && info.roles && info.roles.length > 0 && (
                 <p>{info.roles.join(", ")}</p>
               )}
               {/* Company: legalForm + seat */}
-              {(info.legalForm || info.seat) && (
+              {((visibleCategories.has("legalForm") && info.legalForm) || (visibleCategories.has("seat") && info.seat)) && (
                 <p>
-                  {[info.legalForm, info.seat && `Sitz: ${info.seat}`].filter(Boolean).join(" • ")}
+                  {[
+                    visibleCategories.has("legalForm") && info.legalForm,
+                    visibleCategories.has("seat") && info.seat && `Sitz: ${info.seat}`
+                  ].filter(Boolean).join(" • ")}
                 </p>
               )}
               {/* Company: registration */}
-              {info.registration && (
+              {visibleCategories.has("registration") && info.registration && (
                 <p>Reg.: {info.registration}</p>
               )}
               {/* Company: shareCapital */}
-              {info.shareCapital && (
+              {visibleCategories.has("shareCapital") && info.shareCapital && (
                 <p>
                   Stammkapital: {info.shareCapital.amount.toLocaleString("de-DE")} {info.shareCapital.currency}
                 </p>
               )}
               {/* Company: foundingDate */}
-              {info.foundingDate && (
+              {visibleCategories.has("foundingDate") && info.foundingDate && (
                 <p>Gegründet: {info.foundingDate}</p>
               )}
               {/* Address */}
-              {info.address && (
+              {visibleCategories.has("address") && info.address && (
                 <p>{info.address}</p>
               )}
               {/* Status */}
-              {info.status && (
+              {visibleCategories.has("status") && info.status && (
                 <p>Status: {info.status}</p>
               )}
               {/* Show raw attributes if they exist but no standard fields found */}
@@ -699,6 +753,61 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Filter Button */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8"
+              >
+                <Filter className="w-4 h-4 mr-1" />
+                {language === "de" ? "Filter" : "Filter"}
+                {visibleCategories.size < ALL_INFO_CATEGORIES.length && (
+                  <span className="ml-1.5 text-[10px] bg-primary text-primary-foreground px-1.5 rounded-full">
+                    {visibleCategories.size}/{ALL_INFO_CATEGORIES.length}
+                  </span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-3 bg-popover border border-border shadow-lg z-50" align="end">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-medium text-sm text-foreground">
+                    {language === "de" ? "Angezeigte Felder" : "Visible Fields"}
+                  </h4>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={toggleAllCategories}
+                    className="h-6 text-xs px-2"
+                  >
+                    {visibleCategories.size === ALL_INFO_CATEGORIES.length
+                      ? (language === "de" ? "Keine" : "None")
+                      : (language === "de" ? "Alle" : "All")}
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  {ALL_INFO_CATEGORIES.map((category) => (
+                    <div key={category} className="flex items-center gap-2">
+                      <Checkbox
+                        id={category}
+                        checked={visibleCategories.has(category)}
+                        onCheckedChange={() => toggleCategory(category)}
+                      />
+                      <label
+                        htmlFor={category}
+                        className="text-sm text-foreground cursor-pointer select-none"
+                      >
+                        {INFO_CATEGORY_LABELS[category][language === "de" ? "de" : "en"]}
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+
           <Button
             variant="outline"
             size="sm"
