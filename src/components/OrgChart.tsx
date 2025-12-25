@@ -263,9 +263,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       const t = (type || "").toLowerCase();
       return (
         t === "ownership" ||
+        t === "shareholding" ||
         t === "owns_share_capital" ||
         t.includes("owns") ||
-        t.includes("shareholder")
+        t.includes("shareholder") ||
+        t.includes("shareholding")
       );
     };
 
@@ -274,9 +276,16 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       .map((r) => {
         const t = (r.type || "").toLowerCase();
         const inferredPct = t.includes("sole_shareholder") ? 100 : undefined;
+        // Extract ownership percentage from various possible locations
+        const attrs = r.attributes || {};
+        const computed = (attrs.computed || {}) as Record<string, unknown>;
+        const ownershipPct = r.percentage ?? 
+                           attrs.ownership_pct ?? 
+                           computed.ownership_pct ?? 
+                           inferredPct;
         return {
           ...r,
-          percentage: r.percentage ?? r.attributes?.ownership_pct ?? inferredPct,
+          percentage: ownershipPct,
         };
       });
 
@@ -342,7 +351,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const ownershipLinks: OwnershipLink[] = allOwnershipRels.map((r) => ({
       fromId: r.from,
       toId: r.to,
-      percentage: r.percentage,
+      percentage: typeof r.percentage === 'number' ? r.percentage : undefined,
     }));
 
     // Build DAG levels with UBOs at the top (hierarchical structure)
