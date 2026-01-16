@@ -8,12 +8,13 @@ import { FileText, Zap, Lock, FileJson } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { parseAndValidateKycResponse, validateKycData, safeJsonParse, type KycData } from "@/lib/validation";
 
 type ProcessingStatus = "idle" | "processing" | "success" | "error";
 
 const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
-  const [extractedData, setExtractedData] = useState<object | null>(null);
+  const [extractedData, setExtractedData] = useState<KycData | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const { t } = useLanguage();
   const jsonInputRef = useRef<HTMLInputElement>(null);
@@ -38,18 +39,19 @@ const Index = () => {
 
       const data = await response.json();
       
-      // Unwrap if API returns { json: "<string>" } format
-      const extractedResult = typeof data?.json === "string" 
-        ? JSON.parse(data.json) 
-        : data;
+      // Parse and validate the response with zod schema
+      const validatedData = parseAndValidateKycResponse(data);
       
-      setExtractedData(extractedResult);
+      setExtractedData(validatedData);
       setStatus("success");
       setStatusMessage(t.status.extractionSuccess);
     } catch (error) {
-      console.error("Extraction error:", error);
+      // Log generic error without sensitive details
+      console.error("Extraction failed");
       setStatus("error");
-      setStatusMessage(error instanceof Error ? error.message : t.errors.processingError);
+      const errorMessage = error instanceof Error ? error.message : t.errors.processingError;
+      // Don't expose internal error details - use generic message for unexpected errors
+      setStatusMessage(errorMessage.includes('Invalid') ? errorMessage : t.errors.processingError);
     }
   };
 
@@ -59,19 +61,20 @@ const Index = () => {
 
     try {
       const text = await file.text();
-      const json = JSON.parse(text);
       
-      if (!json.entities || !json.relationships) {
-        throw new Error("JSON muss 'entities' und 'relationships' enthalten");
-      }
+      // Safe parse and validate with zod
+      const parsed = safeJsonParse(text);
+      const validatedData = validateKycData(parsed);
       
-      setExtractedData(json);
+      setExtractedData(validatedData);
       setStatus("success");
       setStatusMessage("JSON erfolgreich geladen");
       toast.success("JSON-Datei erfolgreich importiert");
     } catch (error) {
-      console.error("JSON import error:", error);
-      toast.error(error instanceof Error ? error.message : "Fehler beim Laden der JSON-Datei");
+      // Log generic error without exposing details
+      console.error("JSON import failed");
+      const errorMessage = error instanceof Error ? error.message : "Fehler beim Laden der JSON-Datei";
+      toast.error(errorMessage);
     }
     
     // Reset input
