@@ -11,14 +11,14 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const apiKey = Deno.env.get("KYCLARITY_API_KEY");
-  const backendUrl = Deno.env.get("KYCLARITY_BACKEND_URL") ?? Deno.env.get("BACKEND_URL");
+  const apiKey = Deno.env.get("KYCLARITY_API_KEY")?.trim();
+  const backendUrl = (Deno.env.get("KYCLARITY_BACKEND_URL") ?? Deno.env.get("BACKEND_URL"))?.trim();
 
-  if (!apiKey || !backendUrl) {
-    return new Response(
-      JSON.stringify({ error: "Backend API-Key oder URL nicht konfiguriert (Server-Konfiguration)" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+  if (!apiKey) {
+    return new Response("Missing KYCLARITY_API_KEY", { status: 500, headers: corsHeaders });
+  }
+  if (!backendUrl) {
+    return new Response("Missing KYCLARITY_BACKEND_URL/BACKEND_URL", { status: 500, headers: corsHeaders });
   }
 
   try {
@@ -31,8 +31,6 @@ serve(async (req) => {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
-        "X-API-Key": apiKey,
-        apikey: apiKey,
         ...(contentType ? { "Content-Type": contentType } : {}),
       },
       body,
