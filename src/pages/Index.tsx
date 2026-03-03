@@ -9,6 +9,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { parseAndValidateKycResponse, validateKycData, safeJsonParse, type KycData } from "@/lib/validation";
+import { supabase } from "@/integrations/supabase/client";
 
 type ProcessingStatus = "idle" | "processing" | "success" | "error";
 
@@ -28,17 +29,18 @@ const Index = () => {
     files.forEach((file) => formData.append("files", file));
 
     try {
-      const response = await fetch("https://kyclarity-backend.onrender.com/extract", {
-        method: "POST",
+      const { data, error } = await supabase.functions.invoke("extract", {
         body: formData,
       });
 
-      if (!response.ok) {
-        throw new Error(`${t.errors.serverError}: ${response.status}`);
+      if (error) {
+        const errorBody = typeof error === 'object' && 'message' in error ? error.message : String(error);
+        if (errorBody.includes("401") || errorBody.includes("API-Key")) {
+          throw new Error("Backend API-Key fehlt oder ungültig (Server-Konfiguration)");
+        }
+        throw new Error(`${t.errors.serverError}`);
       }
 
-      const data = await response.json();
-      
       // Parse and validate the response with zod schema
       const validatedData = parseAndValidateKycResponse(data);
       
