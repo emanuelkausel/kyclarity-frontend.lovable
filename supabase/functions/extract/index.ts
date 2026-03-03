@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   const apiKey = Deno.env.get("KYCLARITY_API_KEY");
-  const backendUrl = Deno.env.get("KYCLARITY_BACKEND_URL");
+  const backendUrl = Deno.env.get("KYCLARITY_BACKEND_URL") ?? Deno.env.get("BACKEND_URL");
 
   if (!apiKey || !backendUrl) {
     return new Response(
@@ -25,12 +25,15 @@ serve(async (req) => {
     // Forward the request body (multipart form data) as-is
     const body = await req.arrayBuffer();
     const contentType = req.headers.get("content-type") || "";
+    const normalizedBase = backendUrl.replace(/\/+$/, "");
+    const targetUrl = normalizedBase.endsWith("/extract") ? normalizedBase : `${normalizedBase}/extract`;
 
-    const backendResponse = await fetch(`${backendUrl}/extract`, {
+    const backendResponse = await fetch(targetUrl, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": contentType,
+        "X-API-Key": apiKey,
+        ...(contentType ? { "Content-Type": contentType } : {}),
       },
       body,
     });
@@ -52,8 +55,8 @@ serve(async (req) => {
       },
     });
   } catch (error) {
-    console.error("Proxy error:", error.message);
-    return new Response(
+    const errorMessage = error instanceof Error ? error.message : "Unknown proxy error";
+    console.error("Proxy error:", errorMessage);
       JSON.stringify({ error: "Verbindung zum Backend fehlgeschlagen. Bitte später erneut versuchen." }),
       { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
