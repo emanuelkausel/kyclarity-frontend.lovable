@@ -31,6 +31,8 @@ serve(async (req) => {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
+        "X-API-Key": apiKey,
+        apikey: apiKey,
         ...(contentType ? { "Content-Type": contentType } : {}),
       },
       body,
