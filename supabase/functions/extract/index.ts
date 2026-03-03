@@ -17,12 +17,11 @@ serve(async (req) => {
   if (!apiKey || !backendUrl) {
     return new Response(
       JSON.stringify({ error: "Backend API-Key oder URL nicht konfiguriert (Server-Konfiguration)" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
 
   try {
-    // Forward the request body (multipart form data) as-is
     const body = await req.arrayBuffer();
     const contentType = req.headers.get("content-type") || "";
     const normalizedBase = backendUrl.replace(/\/+$/, "");
@@ -31,8 +30,9 @@ serve(async (req) => {
     const backendResponse = await fetch(targetUrl, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
         "X-API-Key": apiKey,
+        apikey: apiKey,
         ...(contentType ? { "Content-Type": contentType } : {}),
       },
       body,
@@ -41,9 +41,12 @@ serve(async (req) => {
     const responseBody = await backendResponse.text();
 
     if (backendResponse.status === 401) {
+      const backendRequestId = backendResponse.headers.get("x-request-id") || "n/a";
       return new Response(
-        JSON.stringify({ error: "Backend API-Key fehlt oder ungültig (Server-Konfiguration)" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({
+          error: `Backend API-Key fehlt oder ungueltig (Server-Konfiguration). request-id: ${backendRequestId}`,
+        }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
@@ -57,8 +60,9 @@ serve(async (req) => {
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown proxy error";
     console.error("Proxy error:", errorMessage);
-      JSON.stringify({ error: "Verbindung zum Backend fehlgeschlagen. Bitte später erneut versuchen." }),
-      { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    return new Response(
+      JSON.stringify({ error: "Verbindung zum Backend fehlgeschlagen. Bitte spaeter erneut versuchen." }),
+      { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
 });
