@@ -9,6 +9,7 @@ import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import pptxgen from "pptxgenjs";
+import { OrgChartStyleCustomizer, DEFAULT_ORG_CHART_STYLE, type OrgChartStyle } from "@/components/OrgChartStyleCustomizer";
 
 // Info categories that can be filtered
 type InfoCategory = 
@@ -231,7 +232,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   const [allExpanded, setAllExpanded] = useState(true);
   const [visibleCategories, setVisibleCategories] = useState<Set<InfoCategory>>(new Set(ALL_INFO_CATEGORIES));
   const chartRef = useRef<HTMLDivElement>(null);
-
+  const [chartStyle, setChartStyle] = useState<OrgChartStyle>({ ...DEFAULT_ORG_CHART_STYLE });
   const toggleCategory = (category: InfoCategory) => {
     setVisibleCategories((prev) => {
       const next = new Set(prev);
@@ -1028,15 +1029,18 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           if (el) entityRefs.current.set(entity.id, el);
         }}
         className={cn(
-          "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
+          "relative border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
           "w-auto min-w-[220px]",
-          isPerson
-            ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
-            : isFoundation
-            ? "bg-gradient-to-br from-primary/10 to-card border-primary/30"
-            : "bg-card border-border hover:border-primary/50",
-          isUBO && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+          isUBO && "ring-2 ring-offset-2 ring-offset-background"
         )}
+        style={{
+          borderRadius: `${chartStyle.borderRadius}px`,
+          fontFamily: chartStyle.fontFamily,
+          fontSize: `${chartStyle.fontSize}px`,
+          backgroundColor: isPerson ? chartStyle.personBg : isFoundation ? chartStyle.foundationBg : chartStyle.cardBg,
+          borderColor: isUBO ? chartStyle.primaryColor : chartStyle.borderColor,
+          ...(isUBO ? { '--tw-ring-color': chartStyle.primaryColor } as React.CSSProperties : {}),
+        }}
         onClick={() => hasRelationships && toggleNode(entity.id)}
       >
         <div className="flex items-start gap-3">
@@ -1065,7 +1069,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 {entity.name}
               </h4>
               {isUBO && (
-                <span className="shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-primary text-primary-foreground">
+                <span 
+                  className="shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded text-white"
+                  style={{ backgroundColor: chartStyle.primaryColor }}
+                >
                   UBO
                 </span>
               )}
@@ -1185,9 +1192,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <path
             d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
             fill="none"
-            stroke="hsl(var(--primary))"
-            strokeWidth="2"
-            strokeOpacity="0.6"
+            stroke={chartStyle.primaryColor}
+            strokeWidth={chartStyle.arrowWidth}
+            strokeOpacity="0.7"
             markerEnd="url(#arrowhead)"
           />
           {/* Percentage label */}
@@ -1209,7 +1216,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 textAnchor="middle"
                 fontSize="11"
                 fontWeight="600"
-                fill="hsl(var(--primary))"
+                fill={chartStyle.primaryColor}
               >
                 {Number.isInteger(link.percentage) ? link.percentage : link.percentage.toFixed(2)}%
               </text>
@@ -1293,6 +1300,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               </div>
             </PopoverContent>
           </Popover>
+
+          {/* Style Customizer */}
+          <OrgChartStyleCustomizer style={chartStyle} onChange={setChartStyle} language={language} />
 
           <Button
             variant="outline"
@@ -1389,7 +1399,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           minHeight: levels.length > 1 
             ? `${Math.max(300, levels.length * 200 + 100)}px` 
             : "200px",
-          minWidth: "fit-content"
+          minWidth: "fit-content",
+          fontFamily: chartStyle.fontFamily,
+          fontSize: `${chartStyle.fontSize}px`,
         }}
       >
         {/* SVG for arrows */}
@@ -1408,8 +1420,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             >
               <polygon
                 points="0 0, 10 3.5, 0 7"
-                fill="hsl(var(--primary))"
-                fillOpacity="0.6"
+                fill={chartStyle.primaryColor}
+                fillOpacity="0.7"
               />
             </marker>
           </defs>

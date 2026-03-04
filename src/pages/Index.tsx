@@ -5,7 +5,6 @@ import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FileText, Zap, Lock, FileJson } from "lucide-react";
-import { ThemeCustomizer } from "@/components/ThemeCustomizer";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -165,8 +164,6 @@ const Index = () => {
           />
         </div>
       </main>
-
-      <ThemeCustomizer />
 
       {/* Footer */}
       <footer className="border-t border-border mt-24 py-8">
