@@ -1192,9 +1192,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <path
             d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
             fill="none"
-            stroke="hsl(var(--primary))"
-            strokeWidth="2"
-            strokeOpacity="0.6"
+            stroke={chartStyle.primaryColor}
+            strokeWidth={chartStyle.arrowWidth}
+            strokeOpacity="0.7"
             markerEnd="url(#arrowhead)"
           />
           {/* Percentage label */}
@@ -1216,7 +1216,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 textAnchor="middle"
                 fontSize="11"
                 fontWeight="600"
-                fill="hsl(var(--primary))"
+                fill={chartStyle.primaryColor}
               >
                 {Number.isInteger(link.percentage) ? link.percentage : link.percentage.toFixed(2)}%
               </text>
