@@ -1029,15 +1029,18 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           if (el) entityRefs.current.set(entity.id, el);
         }}
         className={cn(
-          "relative rounded-lg border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
+          "relative border-2 p-4 transition-all duration-200 cursor-pointer hover:shadow-card-hover",
           "w-auto min-w-[220px]",
-          isPerson
-            ? "bg-gradient-to-br from-secondary to-background border-secondary-foreground/20"
-            : isFoundation
-            ? "bg-gradient-to-br from-primary/10 to-card border-primary/30"
-            : "bg-card border-border hover:border-primary/50",
-          isUBO && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+          isUBO && "ring-2 ring-offset-2 ring-offset-background"
         )}
+        style={{
+          borderRadius: `${chartStyle.borderRadius}px`,
+          fontFamily: chartStyle.fontFamily,
+          fontSize: `${chartStyle.fontSize}px`,
+          backgroundColor: isPerson ? chartStyle.personBg : isFoundation ? chartStyle.foundationBg : chartStyle.cardBg,
+          borderColor: isUBO ? chartStyle.primaryColor : chartStyle.borderColor,
+          ...(isUBO ? { '--tw-ring-color': chartStyle.primaryColor } as React.CSSProperties : {}),
+        }}
         onClick={() => hasRelationships && toggleNode(entity.id)}
       >
         <div className="flex items-start gap-3">
@@ -1066,8 +1069,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 {entity.name}
               </h4>
               {isUBO && (
-                <span className="shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-primary text-primary-foreground">
+                <span 
+                  className="shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded text-white"
+                  style={{ backgroundColor: chartStyle.primaryColor }}
+                >
                   UBO
+                </span>
                 </span>
               )}
             </div>
