@@ -956,18 +956,29 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       setEntityPositions(newPositions);
     };
 
-    // Update positions after render - need longer delay for layout to stabilize
-    const timeout = setTimeout(updatePositions, 150);
-    // Also update again after a longer delay to catch any layout shifts
-    const timeout2 = setTimeout(updatePositions, 500);
+    // Update positions after render with multiple passes for stability
+    const timeout = setTimeout(updatePositions, 100);
+    const timeout2 = setTimeout(updatePositions, 350);
+    const timeout3 = setTimeout(updatePositions, 700);
     window.addEventListener("resize", updatePositions);
+
+    // Use ResizeObserver for robust repositioning when cards change size
+    let resizeObserver: ResizeObserver | undefined;
+    if (chartRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        updatePositions();
+      });
+      resizeObserver.observe(chartRef.current);
+    }
     
     return () => {
       clearTimeout(timeout);
       clearTimeout(timeout2);
+      clearTimeout(timeout3);
       window.removeEventListener("resize", updatePositions);
+      resizeObserver?.disconnect();
     };
-  }, [levels, expandedNodes]);
+  }, [levels, expandedNodes, chartStyle]);
 
   const ubos = useMemo(() => {
     return Array.from(uboIds)
@@ -1177,11 +1188,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       
       if (!fromPos || !toPos) return;
 
-      // Arrow from bottom of owner to top of owned
+      // Arrow anchors: bottom-center of owner, top-center of owned
       const startX = fromPos.x;
-      const startY = fromPos.y + fromPos.height / 2;
+      const startY = fromPos.y + fromPos.height / 2 + 2; // +2 for slight gap below card
       const endX = toPos.x;
-      const endY = toPos.y - toPos.height / 2;
+      const endY = toPos.y - toPos.height / 2 - 2; // -2 for slight gap above card
 
       // Control points for curved line
       const midY = (startY + endY) / 2;
