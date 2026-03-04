@@ -1188,11 +1188,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       
       if (!fromPos || !toPos) return;
 
-      // Arrow from bottom of owner to top of owned
+      // Arrow anchors: bottom-center of owner, top-center of owned
       const startX = fromPos.x;
-      const startY = fromPos.y + fromPos.height / 2;
+      const startY = fromPos.y + fromPos.height / 2 + 2; // +2 for slight gap below card
       const endX = toPos.x;
-      const endY = toPos.y - toPos.height / 2;
+      const endY = toPos.y - toPos.height / 2 - 2; // -2 for slight gap above card
 
       // Control points for curved line
       const midY = (startY + endY) / 2;
