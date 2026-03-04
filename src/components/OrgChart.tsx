@@ -232,7 +232,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   const [allExpanded, setAllExpanded] = useState(true);
   const [visibleCategories, setVisibleCategories] = useState<Set<InfoCategory>>(new Set(ALL_INFO_CATEGORIES));
   const chartRef = useRef<HTMLDivElement>(null);
-
+  const [chartStyle, setChartStyle] = useState<OrgChartStyle>({ ...DEFAULT_ORG_CHART_STYLE });
   const toggleCategory = (category: InfoCategory) => {
     setVisibleCategories((prev) => {
       const next = new Set(prev);
