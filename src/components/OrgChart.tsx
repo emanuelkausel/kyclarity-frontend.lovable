@@ -1418,8 +1418,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             >
               <polygon
                 points="0 0, 10 3.5, 0 7"
-                fill="hsl(var(--primary))"
-                fillOpacity="0.6"
+                fill={chartStyle.primaryColor}
+                fillOpacity="0.7"
               />
             </marker>
           </defs>
