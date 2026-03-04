@@ -44,6 +44,8 @@ serve(async (req) => {
     });
 
     const responseBody = await backendResponse.text();
+    console.log("DEBUG backend status:", backendResponse.status);
+    console.log("DEBUG backend response (first 500):", responseBody.substring(0, 500));
 
     if (backendResponse.status === 401) {
       const backendRequestId = backendResponse.headers.get("x-request-id") || "n/a";
