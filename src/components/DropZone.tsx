@@ -1,7 +1,8 @@
-import { useState, useRef, DragEvent, ChangeEvent } from "react";
+import { useState, useRef, useEffect, DragEvent, ChangeEvent } from "react";
 import { Upload, FileCheck, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { Progress } from "@/components/ui/progress";
 
 interface DropZoneProps {
   onFilesSelected: (files: File[]) => void;
@@ -10,8 +11,34 @@ interface DropZoneProps {
 
 export const DropZone = ({ onFilesSelected, isProcessing }: DropZoneProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useLanguage();
+
+  const ESTIMATED_SECONDS = 30;
+
+  useEffect(() => {
+    if (!isProcessing) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isProcessing]);
+
+  const progressPercent = isProcessing
+    ? Math.min(95, (elapsedSeconds / ESTIMATED_SECONDS) * 100)
+    : 0;
+
+  const remainingSeconds = Math.max(0, ESTIMATED_SECONDS - elapsedSeconds);
+
+  const formatTime = (s: number) => {
+    if (s <= 0) return "fast fertig…";
+    if (s < 60) return `~${s}s`;
+    return `~${Math.ceil(s / 60)} min`;
+  };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -90,6 +117,16 @@ export const DropZone = ({ onFilesSelected, isProcessing }: DropZoneProps) => {
             {isProcessing ? t.dropzone.processingHint : t.dropzone.dragHint}
           </p>
         </div>
+
+        {isProcessing && (
+          <div className="w-full max-w-xs space-y-2">
+            <Progress value={progressPercent} className="h-2" />
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>{Math.round(progressPercent)}%</span>
+              <span>{formatTime(remainingSeconds)}</span>
+            </div>
+          </div>
+        )}
         
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="px-2 py-1 rounded-md bg-muted">PDF</span>
