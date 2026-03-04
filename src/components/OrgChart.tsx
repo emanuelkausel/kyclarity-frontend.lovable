@@ -1075,7 +1075,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 >
                   UBO
                 </span>
-                </span>
               )}
             </div>
 
