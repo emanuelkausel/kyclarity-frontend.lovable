@@ -1295,6 +1295,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             </PopoverContent>
           </Popover>
 
+          {/* Style Customizer */}
+          <OrgChartStyleCustomizer style={chartStyle} onChange={setChartStyle} language={language} />
+
           <Button
             variant="outline"
             size="sm"
