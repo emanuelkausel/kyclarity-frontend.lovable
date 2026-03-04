@@ -1445,7 +1445,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                 {/* Level Label */}
                 {level.label && (
                   <div className="mb-3 px-4 py-1.5 rounded-full bg-muted/60 border border-border">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    <span className="font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: '0.75em' }}>
                       {level.label}
                     </span>
                   </div>
