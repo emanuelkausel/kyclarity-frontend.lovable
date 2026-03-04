@@ -27,6 +27,11 @@ serve(async (req) => {
     const normalizedBase = backendUrl.replace(/\/+$/, "");
     const targetUrl = normalizedBase.endsWith("/extract") ? normalizedBase : `${normalizedBase}/extract`;
 
+    console.log("DEBUG targetUrl:", targetUrl);
+    console.log("DEBUG apiKey length:", apiKey.length, "first4:", apiKey.substring(0, 4), "last4:", apiKey.substring(apiKey.length - 4));
+    console.log("DEBUG contentType:", contentType);
+    console.log("DEBUG body size:", body.byteLength);
+
     const backendResponse = await fetch(targetUrl, {
       method: "POST",
       headers: {
