@@ -1065,20 +1065,20 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
-              <h4 className="font-semibold text-foreground leading-tight text-sm">
+              <h4 className="font-semibold text-foreground leading-tight" style={{ fontSize: '1em' }}>
                 {entity.name}
               </h4>
               {isUBO && (
                 <span 
-                  className="shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded text-white"
-                  style={{ backgroundColor: chartStyle.primaryColor }}
+                  className="shrink-0 font-bold uppercase px-1.5 py-0.5 rounded text-white"
+                  style={{ backgroundColor: chartStyle.primaryColor, fontSize: '0.7em' }}
                 >
                   UBO
                 </span>
               )}
             </div>
 
-            <div className="space-y-1 text-muted-foreground text-xs">
+            <div className="space-y-1 text-muted-foreground" style={{ fontSize: '0.85em' }}>
               {/* Person: birthDate */}
               {visibleCategories.has("birthDate") && info.birthDate && (
                 <p>Geb.: {info.birthDate}</p>
