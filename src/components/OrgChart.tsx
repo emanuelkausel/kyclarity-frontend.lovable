@@ -1399,7 +1399,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           minHeight: levels.length > 1 
             ? `${Math.max(300, levels.length * 200 + 100)}px` 
             : "200px",
-          minWidth: "fit-content"
+          minWidth: "fit-content",
+          fontFamily: chartStyle.fontFamily,
+          fontSize: `${chartStyle.fontSize}px`,
         }}
       >
         {/* SVG for arrows */}
