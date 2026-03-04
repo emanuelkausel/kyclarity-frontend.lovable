@@ -117,6 +117,16 @@ export const DropZone = ({ onFilesSelected, isProcessing }: DropZoneProps) => {
             {isProcessing ? t.dropzone.processingHint : t.dropzone.dragHint}
           </p>
         </div>
+
+        {isProcessing && (
+          <div className="w-full max-w-xs space-y-2">
+            <Progress value={progressPercent} className="h-2" />
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>{Math.round(progressPercent)}%</span>
+              <span>{formatTime(remainingSeconds)}</span>
+            </div>
+          </div>
+        )}
         
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="px-2 py-1 rounded-md bg-muted">PDF</span>
