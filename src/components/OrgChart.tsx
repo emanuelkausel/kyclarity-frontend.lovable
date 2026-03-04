@@ -9,6 +9,7 @@ import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import pptxgen from "pptxgenjs";
+import { OrgChartStyleCustomizer, DEFAULT_ORG_CHART_STYLE, type OrgChartStyle } from "@/components/OrgChartStyleCustomizer";
 
 // Info categories that can be filtered
 type InfoCategory = 
