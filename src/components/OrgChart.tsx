@@ -154,7 +154,7 @@ const getEntityInfo = (entity: Entity) => {
     birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]),
     roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions", "Rollen", "Funktion"]),
     legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "entityType", "Rechtsform", "LegalForm", "form"]),
-    seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office"]),
+    seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office", "jurisdiction"]),
     address: extractAddress(),
     registration: extractRegistration(),
     shareCapital: (() => {
