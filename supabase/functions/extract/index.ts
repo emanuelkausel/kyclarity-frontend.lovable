@@ -15,10 +15,16 @@ serve(async (req) => {
   const backendUrl = (Deno.env.get("KYCLARITY_BACKEND_URL") ?? Deno.env.get("BACKEND_URL"))?.trim();
 
   if (!apiKey) {
-    return new Response("Missing KYCLARITY_API_KEY", { status: 500, headers: corsHeaders });
+    return new Response(
+      JSON.stringify({ error: { code: "server_misconfigured", message: "Missing API key configuration", request_id: "" } }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
   }
   if (!backendUrl) {
-    return new Response("Missing KYCLARITY_BACKEND_URL/BACKEND_URL", { status: 500, headers: corsHeaders });
+    return new Response(
+      JSON.stringify({ error: { code: "server_misconfigured", message: "Missing backend URL configuration", request_id: "" } }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
   }
 
   try {
@@ -27,48 +33,38 @@ serve(async (req) => {
     const normalizedBase = backendUrl.replace(/\/+$/, "");
     const targetUrl = normalizedBase.endsWith("/extract") ? normalizedBase : `${normalizedBase}/extract`;
 
-    console.log("DEBUG targetUrl:", targetUrl);
-    console.log("DEBUG apiKey length:", apiKey.length, "first4:", apiKey.substring(0, 4), "last4:", apiKey.substring(apiKey.length - 4));
-    console.log("DEBUG contentType:", contentType);
-    console.log("DEBUG body size:", body.byteLength);
-
     const backendResponse = await fetch(targetUrl, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
         "X-API-Key": apiKey,
-        apikey: apiKey,
+        Authorization: `Bearer ${apiKey}`,
         ...(contentType ? { "Content-Type": contentType } : {}),
       },
       body,
     });
 
     const responseBody = await backendResponse.text();
-    console.log("DEBUG backend status:", backendResponse.status);
-    console.log("DEBUG backend response (first 500):", responseBody.substring(0, 500));
 
-    if (backendResponse.status === 401) {
-      const backendRequestId = backendResponse.headers.get("x-request-id") || "n/a";
-      return new Response(
-        JSON.stringify({
-          error: `Backend API-Key fehlt oder ungueltig (Server-Konfiguration). request-id: ${backendRequestId}`,
-        }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+    // Forward X-Request-ID from backend
+    const requestId = backendResponse.headers.get("X-Request-ID") || "";
+
+    const responseHeaders: Record<string, string> = {
+      ...corsHeaders,
+      "Content-Type": backendResponse.headers.get("Content-Type") || "application/json",
+    };
+    if (requestId) {
+      responseHeaders["X-Request-ID"] = requestId;
     }
 
     return new Response(responseBody, {
       status: backendResponse.status,
-      headers: {
-        ...corsHeaders,
-        "Content-Type": backendResponse.headers.get("Content-Type") || "application/json",
-      },
+      headers: responseHeaders,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown proxy error";
     console.error("Proxy error:", errorMessage);
     return new Response(
-      JSON.stringify({ error: "Verbindung zum Backend fehlgeschlagen. Bitte spaeter erneut versuchen." }),
+      JSON.stringify({ error: { code: "proxy_error", message: "Connection to backend failed. Please try again later.", request_id: "" } }),
       { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }

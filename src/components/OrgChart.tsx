@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import pptxgen from "pptxgenjs";
 import { OrgChartStyleCustomizer, DEFAULT_ORG_CHART_STYLE, type OrgChartStyle } from "@/components/OrgChartStyleCustomizer";
+// Types imported from lib/types.ts but OrgChart uses flexible internal types for compatibility
 
 // Info categories that can be filtered
 type InfoCategory = 
@@ -45,11 +46,19 @@ const INFO_CATEGORY_LABELS: Record<InfoCategory, { de: string; en: string }> = {
 
 const ALL_INFO_CATEGORIES: InfoCategory[] = Object.keys(INFO_CATEGORY_LABELS) as InfoCategory[];
 
+// Internal entity type: backend entity + flexible access
 interface Entity {
   id: string;
   type: string;
   name: string;
-  // Allow any additional fields from various JSON schemas
+  canonical_name?: string;
+  jurisdiction?: string | null;
+  registration_number?: string | null;
+  address?: string | null;
+  source_file?: string | null;
+  page?: number | null;
+  evidence_text?: string;
+  confidence?: string;
   [key: string]: unknown;
 }
 
@@ -258,9 +267,11 @@ interface Relationship {
   };
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 interface OrgChartData {
-  entities: Entity[];
-  relationships: Relationship[];
+  entities: any[];
+  relationships: any[];
+  ubo_analysis?: any;
 }
 
 interface OrgChartProps {
