@@ -456,11 +456,19 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     });
 
     // Build ownership links (normalized)
-    const ownershipLinks: OwnershipLink[] = allOwnershipRels.map((r) => ({
-      fromId: r.from,
-      toId: r.to,
-      percentage: typeof r.percentage === 'number' ? r.percentage : undefined,
-    }));
+    const ownershipLinks: OwnershipLink[] = allOwnershipRels.map((r) => {
+      let pct: number | undefined;
+      if (typeof r.percentage === 'number') {
+        pct = r.percentage;
+      } else if (typeof r.percentage === 'string') {
+        const parsed = parseFloat(r.percentage);
+        if (!isNaN(parsed)) pct = parsed;
+      }
+      return { fromId: r.from, toId: r.to, percentage: pct };
+    });
+
+    // Debug: log final ownership links
+    console.log("[OrgChart] Ownership links:", ownershipLinks.map(l => ({ from: l.fromId, to: l.toId, pct: l.percentage })));
 
     // Build DAG levels with UBOs at the top (hierarchical structure)
     // Level 0 = UBOs (Ultimate Beneficial Owners)
