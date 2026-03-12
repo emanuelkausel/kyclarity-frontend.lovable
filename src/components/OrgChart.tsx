@@ -697,42 +697,14 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           };
 
           // Add visible info
-          if (visibleCategories.has("legalForm") && info.legalForm) {
-            slide.addText(info.legalForm + (info.seat ? ` • Sitz: ${info.seat}` : ""), {
-              x: leftMargin,
-              y: textY,
-              w: textWidth,
-              h: 0.18,
-              fontSize: 8,
-              color: "6B7280",
-            });
-            textY += 0.18;
+          if (info.jurisdiction) {
+            addInfoLine("Sitz", info.jurisdiction);
           }
-          if (visibleCategories.has("registration") && info.registration) {
-            addInfoLine("Reg.", info.registration);
+          if (info.registrationNumber) {
+            addInfoLine("Reg.", info.registrationNumber);
           }
-          if (visibleCategories.has("shareCapital") && info.shareCapital) {
-            addInfoLine("Stammkapital", `${info.shareCapital.amount.toLocaleString("de-DE")} ${info.shareCapital.currency}`);
-          }
-          if (visibleCategories.has("address") && info.address) {
+          if (info.address) {
             addInfoLine("Adresse", info.address);
-          }
-          if (visibleCategories.has("purpose") && info.purpose) {
-            addInfoLine("Zweck", info.purpose.substring(0, 60) + (info.purpose.length > 60 ? "..." : ""));
-          }
-          if (visibleCategories.has("financialYearEnd") && info.financialYearEnd) {
-            addInfoLine("Geschäftsjahresende", info.financialYearEnd);
-          }
-          if (visibleCategories.has("identifiers") && info.identifiers) {
-            Object.entries(info.identifiers).forEach(([key, value]) => {
-              addInfoLine(key, value);
-            });
-          }
-          if (visibleCategories.has("birthDate") && info.birthDate) {
-            addInfoLine("Geb.", info.birthDate);
-          }
-          if (visibleCategories.has("nationality") && info.nationality) {
-            addInfoLine("Nat.", info.nationality);
           }
         });
 
