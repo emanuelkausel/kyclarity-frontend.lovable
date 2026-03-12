@@ -256,8 +256,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       return { fromId: r.from, toId: r.to, percentage: pct };
     });
 
-    // Debug: log final ownership links
-    console.log("[OrgChart] Ownership links:", ownershipLinks.map(l => ({ from: l.fromId, to: l.toId, pct: l.percentage })));
 
     // Build DAG levels with UBOs at the top (hierarchical structure)
     // Level 0 = UBOs (Ultimate Beneficial Owners)
