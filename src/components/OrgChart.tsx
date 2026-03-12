@@ -368,8 +368,22 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
     const uboIds = new Set(uboRels.map((r) => r.from));
     (dataWithAnalysis.ubo_analysis?.ubo_list || []).forEach((ubo) => {
+      // Support both old format (entity_id/ubo_entity_id) and new format (person_name/canonical_name)
       const id = (ubo.ubo_entity_id || ubo.entity_id || "").toString();
       if (id) uboIds.add(id);
+      
+      // New format: match by person_name or canonical_name against entity names
+      const personName = ubo.person_name || ubo.canonical_name;
+      if (personName) {
+        const nameNormalized = personName.toLowerCase().trim();
+        entityMap.forEach((entity, entityId) => {
+          const entityName = (entity.name || "").toLowerCase().trim();
+          const entityCanonical = ((entity as any).canonical_name || "").toLowerCase().trim();
+          if (entityName === nameNormalized || entityCanonical === nameNormalized) {
+            uboIds.add(entityId);
+          }
+        });
+      }
     });
 
     // Build ownership links (normalized)

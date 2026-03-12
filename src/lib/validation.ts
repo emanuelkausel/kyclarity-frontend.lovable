@@ -18,6 +18,8 @@ export const RelationshipSchema = z.object({
   type: z.string().optional(),
   attributes: EntityAttributesSchema,
   percentage: z.union([z.number(), z.string()]).optional(),
+  ownership_percent: z.union([z.number(), z.null()]).optional(),
+  ownership_basis: z.string().optional(),
 }).passthrough();
 
 // Main response schema for extracted KYC data
