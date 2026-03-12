@@ -1,74 +1,78 @@
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef } from "react";
 import { Header } from "@/components/Header";
 import { DropZone } from "@/components/DropZone";
+import { FileList } from "@/components/FileList";
 import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
+import { UboAnalysisPanel } from "@/components/UboAnalysisPanel";
+import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { StatusBadge } from "@/components/StatusBadge";
-import { FileText, Zap, Lock, FileJson } from "lucide-react";
+import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { parseAndValidateKycResponse, validateKycData, safeJsonParse, type KycData } from "@/lib/validation";
-import { supabase } from "@/integrations/supabase/client";
-
-type ProcessingStatus = "idle" | "processing" | "success" | "error";
-type StatusMessageKey = "" | "processingFiles" | "extractionSuccess" | "jsonSuccess" | "error";
+import { extractDocuments, isExtractError } from "@/lib/api";
+import type { ExtractError } from "@/lib/api";
+import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
+import { validateFile } from "@/lib/types";
 
 const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
-  const [extractedData, setExtractedData] = useState<KycData | null>(null);
-  const [statusMessageKey, setStatusMessageKey] = useState<StatusMessageKey>("");
-  const [statusExtra, setStatusExtra] = useState<string>("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [extractedData, setExtractedData] = useState<ExtractResponse | null>(null);
+  const [error, setError] = useState<ExtractError | null>(null);
+  const [statusMessage, setStatusMessage] = useState("");
   const { t } = useLanguage();
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
-  // Compute status message reactively based on current language
-  const statusMessage = useMemo(() => {
-    switch (statusMessageKey) {
-      case "processingFiles": return `${statusExtra} ${t.status.processingFiles}`;
-      case "extractionSuccess": return t.status.extractionSuccess;
-      case "jsonSuccess": return t.jsonImport.success;
-      case "error": return statusExtra || t.errors.processingError;
-      default: return "";
-    }
-  }, [statusMessageKey, statusExtra, t]);
+  const hasValidFiles = selectedFiles.length > 0 && selectedFiles.every((f) => validateFile(f) === null);
 
-  const handleFilesSelected = async (files: File[]) => {
-    setStatus("processing");
-    setStatusMessageKey("processingFiles");
-    setStatusExtra(String(files.length));
+  const handleFilesSelected = (files: File[]) => {
+    setSelectedFiles((prev) => [...prev, ...files]);
+    setStatus("files_selected");
+    setError(null);
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setSelectedFiles((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      if (next.length === 0) setStatus("idle");
+      return next;
+    });
+  };
+
+  const handleAnalyze = async () => {
+    if (!hasValidFiles) return;
+
+    setStatus("analyzing");
+    setStatusMessage(`${selectedFiles.length} ${t.status.processingFiles}`);
     setExtractedData(null);
-
-    const formData = new FormData();
-    files.forEach((file) => formData.append("files", file));
+    setError(null);
 
     try {
-      const { data, error } = await supabase.functions.invoke("extract", {
-        body: formData,
-      });
-
-      if (error) {
-        const errorBody = typeof error === 'object' && 'message' in error ? error.message : String(error);
-        if (errorBody.includes("401") || errorBody.includes("API-Key")) {
-          throw new Error(t.errors.serverError + " (API-Key)");
-        }
-        throw new Error(`${t.errors.serverError}`);
-      }
-
-      // Parse and validate the response with zod schema
-      const validatedData = parseAndValidateKycResponse(data);
-      
-      setExtractedData(validatedData);
+      const result = await extractDocuments(selectedFiles);
+      setExtractedData(result.data);
       setStatus("success");
-      setStatusMessageKey("extractionSuccess");
-    } catch (error) {
-      // Log generic error without sensitive details
-      console.error("Extraction failed");
+      setStatusMessage(t.status.extractionSuccess);
+    } catch (err) {
       setStatus("error");
-      const errorMessage = error instanceof Error ? error.message : "";
-      setStatusMessageKey("error");
-      setStatusExtra(errorMessage.includes('Invalid') ? errorMessage : "");
+      if (isExtractError(err)) {
+        setError(err);
+        setStatusMessage(err.message);
+      } else {
+        const message = err instanceof Error ? err.message : t.errors.processingError;
+        setError({ code: "unknown", message, requestId: null });
+        setStatusMessage(message);
+      }
     }
+  };
+
+  const handleReset = () => {
+    setStatus("idle");
+    setSelectedFiles([]);
+    setExtractedData(null);
+    setError(null);
+    setStatusMessage("");
   };
 
   const handleJsonImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -77,27 +81,27 @@ const Index = () => {
 
     try {
       const text = await file.text();
-      
-      // Safe parse and validate with zod
-      const parsed = safeJsonParse(text);
-      const validatedData = validateKycData(parsed);
-      
-      setExtractedData(validatedData);
+      const parsed = JSON.parse(text);
+
+      if (!parsed.entities || !parsed.relationships) {
+        throw new Error("Invalid JSON: missing entities or relationships");
+      }
+
+      setExtractedData(parsed as ExtractResponse);
       setStatus("success");
-      setStatusMessageKey("jsonSuccess");
+      setStatusMessage(t.jsonImport.success);
       toast.success(t.jsonImport.successToast);
-    } catch (error) {
-      // Log generic error without exposing details
+    } catch (err) {
       console.error("JSON import failed");
-      const errorMessage = error instanceof Error ? error.message : t.jsonImport.error;
-      toast.error(errorMessage);
+      const message = err instanceof Error ? err.message : t.jsonImport.error;
+      toast.error(message);
     }
-    
-    // Reset input
-    if (jsonInputRef.current) {
-      jsonInputRef.current.value = "";
-    }
+
+    if (jsonInputRef.current) jsonInputRef.current.value = "";
   };
+
+  // Map internal status to StatusBadge status
+  const badgeStatus = status === "files_selected" ? "idle" : status === "analyzing" ? "processing" : status;
 
   return (
     <div className="min-h-screen bg-background">
@@ -116,47 +120,97 @@ const Index = () => {
 
         {/* Status */}
         <div className="flex justify-center mb-8">
-          <StatusBadge status={status} message={statusMessage} />
+          <StatusBadge status={badgeStatus} message={statusMessage || undefined} />
         </div>
 
         {/* Drop Zone */}
-        <div className="mb-8">
+        <div className="mb-6">
           <DropZone 
             onFilesSelected={handleFilesSelected} 
-            isProcessing={status === "processing"} 
+            isProcessing={status === "analyzing"} 
+            disabled={status === "analyzing"}
           />
-          
-          {/* JSON Import Button */}
-          <div className="mt-4 text-center">
-            <input
-              ref={jsonInputRef}
-              type="file"
-              accept=".json"
-              onChange={handleJsonImport}
-              className="hidden"
-            />
-            <Button
-              variant="outline"
-              onClick={() => jsonInputRef.current?.click()}
-              className="gap-2"
-            >
-              <FileJson className="w-4 h-4" />
-              {t.jsonImport.button}
-            </Button>
-          </div>
         </div>
 
-        {/* Org Chart */}
-        {extractedData && (extractedData as any).entities && (
+        {/* File List */}
+        {selectedFiles.length > 0 && status !== "analyzing" && (
+          <div className="mb-6">
+            <FileList files={selectedFiles} onRemove={handleRemoveFile} />
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="flex justify-center gap-3 mb-8">
+          {(status === "files_selected" || (status === "error" && selectedFiles.length > 0)) && (
+            <Button
+              onClick={handleAnalyze}
+              disabled={!hasValidFiles}
+              size="lg"
+              className="gap-2"
+            >
+              <Play className="w-4 h-4" />
+              {t.actions.analyze}
+            </Button>
+          )}
+
+          {(status === "success" || status === "error") && (
+            <Button
+              variant="outline"
+              onClick={handleReset}
+              size="lg"
+              className="gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              {t.actions.reset}
+            </Button>
+          )}
+
+          {status !== "analyzing" && (
+            <>
+              <input
+                ref={jsonInputRef}
+                type="file"
+                accept=".json"
+                onChange={handleJsonImport}
+                className="hidden"
+              />
+              <Button
+                variant="outline"
+                onClick={() => jsonInputRef.current?.click()}
+                className="gap-2"
+              >
+                <FileJson className="w-4 h-4" />
+                {t.jsonImport.button}
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* Error Display */}
+        {status === "error" && error && (
           <div className="mb-8">
-            <OrgChart data={extractedData as any} />
+            <ErrorDisplay error={error} />
+          </div>
+        )}
+
+        {/* UBO Analysis */}
+        {extractedData?.ubo_analysis && (
+          <div className="mb-8">
+            <UboAnalysisPanel analysis={extractedData.ubo_analysis} />
+          </div>
+        )}
+
+        {/* Org Chart */}
+        {extractedData && extractedData.entities.length > 0 && (
+          <div className="mb-8">
+            <OrgChart data={extractedData} />
           </div>
         )}
 
         {/* JSON Output */}
         <JsonOutput 
           data={extractedData} 
-          isProcessing={status === "processing"} 
+          isProcessing={status === "analyzing"} 
         />
 
         {/* Features */}

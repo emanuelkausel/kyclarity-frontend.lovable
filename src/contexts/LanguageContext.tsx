@@ -19,12 +19,14 @@ interface Translations {
     error: string;
     processingFiles: string;
     extractionSuccess: string;
+    analyzing: string;
   };
   dropzone: {
     upload: string;
     processing: string;
     dragHint: string;
     processingHint: string;
+    almostDone: string;
   };
   output: {
     placeholder: string;
@@ -65,14 +67,22 @@ interface Translations {
     horizontal: string;
     vertical: string;
   };
-  demo: {
-    loadDemo: string;
-  };
   jsonImport: {
     success: string;
     successToast: string;
     error: string;
     button: string;
+  };
+  fileList: {
+    file: string;
+    files: string;
+  };
+  errorDisplay: {
+    code: string;
+  };
+  actions: {
+    analyze: string;
+    reset: string;
   };
 }
 
@@ -92,20 +102,22 @@ const translations: Record<Language, Translations> = {
       processing: "Processing",
       success: "Success",
       error: "Error",
-      processingFiles: "file(s) being processed...",
+      processingFiles: "file(s) being processed…",
       extractionSuccess: "Extraction completed successfully",
+      analyzing: "Documents are being analyzed…",
     },
     dropzone: {
       upload: "Upload documents",
-      processing: "Processing documents...",
+      processing: "Processing documents…",
       dragHint: "Drag files here or click to select",
       processingHint: "Please wait while the documents are being analyzed",
+      almostDone: "almost done…",
     },
     output: {
       placeholder: "Extracted data will appear here",
-      processing: "Processing...",
+      processing: "Processing…",
       extracted: "Extracted Data",
-      analyzing: "Analyzing documents...",
+      analyzing: "Analyzing documents…",
       copy: "Copy",
       copied: "Copied",
       download: "Download JSON",
@@ -149,14 +161,22 @@ const translations: Record<Language, Translations> = {
       horizontal: "Horizontal",
       vertical: "Vertical",
     },
-    demo: {
-      loadDemo: "Load Demo Data",
-    },
     jsonImport: {
       success: "JSON loaded successfully",
       successToast: "JSON file imported successfully",
       error: "Error loading JSON file",
       button: "Import JSON",
+    },
+    fileList: {
+      file: "file selected",
+      files: "files selected",
+    },
+    errorDisplay: {
+      code: "Error code",
+    },
+    actions: {
+      analyze: "Analyze Documents",
+      reset: "New Analysis",
     },
   },
   de: {
@@ -174,20 +194,22 @@ const translations: Record<Language, Translations> = {
       processing: "Verarbeitung",
       success: "Erfolgreich",
       error: "Fehler",
-      processingFiles: "Datei(en) werden verarbeitet...",
+      processingFiles: "Datei(en) werden verarbeitet…",
       extractionSuccess: "Extraktion erfolgreich abgeschlossen",
+      analyzing: "Dokumente werden analysiert…",
     },
     dropzone: {
       upload: "Dokumente hochladen",
-      processing: "Verarbeite Dokumente...",
+      processing: "Verarbeite Dokumente…",
       dragHint: "Dateien hierher ziehen oder klicken zum Auswählen",
       processingHint: "Bitte warten Sie, während die Dokumente analysiert werden",
+      almostDone: "fast fertig…",
     },
     output: {
       placeholder: "Extrahierte Daten erscheinen hier",
-      processing: "Verarbeitung...",
+      processing: "Verarbeitung…",
       extracted: "Extrahierte Daten",
-      analyzing: "Dokumente werden analysiert...",
+      analyzing: "Dokumente werden analysiert…",
       copy: "Kopieren",
       copied: "Kopiert",
       download: "Download JSON",
@@ -231,14 +253,22 @@ const translations: Record<Language, Translations> = {
       horizontal: "Horizontal",
       vertical: "Vertikal",
     },
-    demo: {
-      loadDemo: "Demo-Daten laden",
-    },
     jsonImport: {
       success: "JSON erfolgreich geladen",
       successToast: "JSON-Datei erfolgreich importiert",
       error: "Fehler beim Laden der JSON-Datei",
       button: "JSON importieren",
+    },
+    fileList: {
+      file: "Datei ausgewählt",
+      files: "Dateien ausgewählt",
+    },
+    errorDisplay: {
+      code: "Fehlercode",
+    },
+    actions: {
+      analyze: "Dokumente analysieren",
+      reset: "Neue Analyse",
     },
   },
 };
