@@ -35,7 +35,8 @@ const Index = () => {
 
   const handleFilesSelected = async (files: File[]) => {
     setStatus("processing");
-    setStatusMessage(`${files.length} ${t.status.processingFiles}`);
+    setStatusMessageKey("processingFiles");
+    setStatusExtra(String(files.length));
     setExtractedData(null);
 
     const formData = new FormData();
@@ -59,14 +60,14 @@ const Index = () => {
       
       setExtractedData(validatedData);
       setStatus("success");
-      setStatusMessage(t.status.extractionSuccess);
+      setStatusMessageKey("extractionSuccess");
     } catch (error) {
       // Log generic error without sensitive details
       console.error("Extraction failed");
       setStatus("error");
-      const errorMessage = error instanceof Error ? error.message : t.errors.processingError;
-      // Don't expose internal error details - use generic message for unexpected errors
-      setStatusMessage(errorMessage.includes('Invalid') ? errorMessage : t.errors.processingError);
+      const errorMessage = error instanceof Error ? error.message : "";
+      setStatusMessageKey("error");
+      setStatusExtra(errorMessage.includes('Invalid') ? errorMessage : "");
     }
   };
 
