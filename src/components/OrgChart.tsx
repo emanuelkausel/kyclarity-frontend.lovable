@@ -1207,7 +1207,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <h4 className="font-semibold text-foreground leading-tight" style={{ fontSize: '1em' }}>
-                {entity.name}
+                {info.cleanName || entity.name}
               </h4>
               {isUBO && (
                 <span 
