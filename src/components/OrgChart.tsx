@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import pptxgen from "pptxgenjs";
 import { OrgChartStyleCustomizer, DEFAULT_ORG_CHART_STYLE, type OrgChartStyle } from "@/components/OrgChartStyleCustomizer";
-import type { Entity as TypedEntity, Relationship as TypedRelationship, ExtractResponse } from "@/lib/types";
+// Types imported from lib/types.ts but OrgChart uses flexible internal types for compatibility
 
 // Info categories that can be filtered
 type InfoCategory = 
