@@ -74,28 +74,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   const { t, language } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
-  const [visibleCategories, setVisibleCategories] = useState<Set<InfoCategory>>(new Set(ALL_INFO_CATEGORIES));
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartStyle, setChartStyle] = useState<OrgChartStyle>({ ...DEFAULT_ORG_CHART_STYLE });
-  const toggleCategory = (category: InfoCategory) => {
-    setVisibleCategories((prev) => {
-      const next = new Set(prev);
-      if (next.has(category)) {
-        next.delete(category);
-      } else {
-        next.add(category);
-      }
-      return next;
-    });
-  };
-
-  const toggleAllCategories = () => {
-    if (visibleCategories.size === ALL_INFO_CATEGORIES.length) {
-      setVisibleCategories(new Set());
-    } else {
-      setVisibleCategories(new Set(ALL_INFO_CATEGORIES));
-    }
-  };
 
   const { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount } = useMemo(() => {
     if (!data) return { levels: [], ownershipLinks: [], entityMap: new Map(), uboIds: new Set<string>(), ownershipConnectionCount: 0 };
