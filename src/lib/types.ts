@@ -1,0 +1,104 @@
+// Backend contract types — strictly aligned with KYClarity API
+
+export type Confidence = "high" | "medium" | "low";
+
+export interface Entity {
+  id: string;
+  type: string;
+  name: string;
+  canonical_name: string;
+  jurisdiction: string | null;
+  registration_number: string | null;
+  address: string | null;
+  source_file: string | null;
+  page: number | null;
+  evidence_text: string;
+  confidence: Confidence;
+}
+
+export interface Relationship {
+  id: string;
+  from: string;
+  to: string;
+  type: string;
+  ownership_percent: number | null;
+  ownership_basis: string | null;
+  source_file: string | null;
+  page: number | null;
+  evidence_text: string;
+  confidence: Confidence;
+}
+
+export interface UboListItem {
+  person_name: string;
+  canonical_name: string;
+  total_effective_ownership_percent: number | null;
+  control_basis: string[];
+  chains: string[];
+  confidence: Confidence;
+}
+
+export interface UboChain {
+  ubo_name: string;
+  path: string[];
+  effective_ownership_percent: number | null;
+  basis: "direct" | "indirect" | "control_only";
+}
+
+export interface UboAnalysis {
+  ubo_list: UboListItem[];
+  chains: UboChain[];
+  notes: string[];
+  unresolved_ambiguities: string[];
+}
+
+export interface ExtractResponse {
+  entities: Entity[];
+  relationships: Relationship[];
+  ubo_analysis: UboAnalysis;
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+  request_id: string;
+}
+
+export interface ApiErrorResponse {
+  error: ApiError;
+}
+
+export type ProcessingStatus = "idle" | "files_selected" | "analyzing" | "success" | "error";
+
+// File validation
+export const ALLOWED_EXTENSIONS = [
+  ".pdf", ".txt", ".csv", ".json", ".md", ".docx", ".pptx",
+  ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp",
+];
+
+export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export function getFileExtension(filename: string): string {
+  const idx = filename.lastIndexOf(".");
+  return idx >= 0 ? filename.substring(idx).toLowerCase() : "";
+}
+
+export function validateFile(file: File): string | null {
+  const ext = getFileExtension(file.name);
+  if (!ALLOWED_EXTENSIONS.includes(ext)) {
+    return `Unsupported file type: ${ext}`;
+  }
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    return `File too large: ${(file.size / 1024 / 1024).toFixed(1)} MB (max ${MAX_FILE_SIZE_BYTES / 1024 / 1024} MB)`;
+  }
+  if (file.size === 0) {
+    return "File is empty";
+  }
+  return null;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
