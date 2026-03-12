@@ -415,27 +415,26 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           return chainType.includes("ownership") || chainType.includes("direct") || chainType.includes("indirect");
         })
         .flatMap((c) => {
-          // New format: path-based chains
-          if (c.path && c.path.length >= 2 && typeof c.effective_ownership_percent === "number") {
+          // New format: path-based chains (allow null percentage)
+          if (c.path && c.path.length >= 2) {
             const links: { type: string; from: string; to: string; percentage: number | undefined }[] = [];
             for (let i = 0; i < c.path.length - 1; i++) {
               links.push({
                 type: "ownership",
                 from: resolveEntityRef(c.path[i]),
                 to: resolveEntityRef(c.path[i + 1]),
-                percentage: i === 0 ? c.effective_ownership_percent ?? undefined : undefined,
+                percentage: i === 0 && typeof c.effective_ownership_percent === "number" ? c.effective_ownership_percent : undefined,
               });
             }
             return links;
           }
           // Old format: links-based chains
           return (c.links || [])
-            .filter((l) => typeof l.ownership_percentage === "number")
             .map((l) => ({
               type: l.relationship_type || "ownership",
               from: resolveEntityRef(l.from),
               to: resolveEntityRef(l.to),
-              percentage: l.ownership_percentage,
+              percentage: typeof l.ownership_percentage === "number" ? l.ownership_percentage : undefined,
             }));
         }) ?? [];
 
