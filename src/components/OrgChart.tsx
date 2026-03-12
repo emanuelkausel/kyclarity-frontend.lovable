@@ -1236,8 +1236,24 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                   ))}
                 </div>
               )}
+              {/* Show extra top-level fields from backend that weren't matched to standard fields */}
+              {Object.keys(info.extraFields).length > 0 && (
+                <div className="space-y-0.5">
+                  {Object.entries(info.extraFields)
+                    .filter(([key]) => !["entity_type", "entity_id"].includes(key))
+                    .map(([key, value]) => {
+                      // Format key: snake_case to readable
+                      const label = key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+                      return (
+                        <p key={key}>
+                          <span className="text-muted-foreground/70">{label}:</span> {value}
+                        </p>
+                      );
+                    })}
+                </div>
+              )}
               {/* Show raw attributes if they exist but no standard fields found */}
-              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && !info.purpose && Object.keys(info.rawAttributes).length > 0 && (
+              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && !info.purpose && Object.keys(info.rawAttributes).length > 0 && Object.keys(info.extraFields).length === 0 && (
                 <div className="space-y-1">
                   {Object.entries(info.rawAttributes).map(([key, value]) => (
                     <p key={key}>
