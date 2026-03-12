@@ -1141,7 +1141,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               >
                 <User className="w-4 h-4 text-primary" />
                 <span className="text-sm font-medium text-foreground">
-                  {parseNameAndBirthDate(ubo.name).cleanName || ubo.name}
+                  {ubo.name}
                 </span>
               </div>
             ))}
