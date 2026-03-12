@@ -89,12 +89,9 @@ const Index = () => {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
+      const validated = validateKycData(parsed);
 
-      if (!parsed.entities || !parsed.relationships) {
-        throw new Error("Invalid JSON: missing entities or relationships");
-      }
-
-      setExtractedData(parsed as ExtractResponse);
+      setExtractedData(validated as ExtractResponse);
       setStatus("success");
       setStatusMessage(t.jsonImport.success);
       toast.success(t.jsonImport.successToast);
