@@ -307,10 +307,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         // Extract ownership percentage from various possible locations
         const attrs = r.attributes || {};
         const computed = (attrs.computed || {}) as Record<string, unknown>;
-        const ownershipPct = r.percentage ?? 
-                           r.ownership_percent ??
-                           attrs.ownership_pct ?? 
-                           computed.ownership_pct ?? 
+        // Try percentage field, then ownership_percent, then nested attrs
+        const rawPct = r.percentage ?? r.ownership_percent;
+        const ownershipPct = (typeof rawPct === 'number' ? rawPct : null) ?? 
+                           (typeof attrs.ownership_pct === 'number' ? attrs.ownership_pct : null) ?? 
+                           (typeof computed.ownership_pct === 'number' ? computed.ownership_pct : null) ?? 
                            inferredPct;
         return {
           ...r,
@@ -319,6 +320,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           percentage: ownershipPct,
         };
       });
+
+    // Debug: log data flow for troubleshooting
+    console.log("[OrgChart] Entities:", data.entities.length, "Relationships:", data.relationships.length);
+    console.log("[OrgChart] Relationship types:", [...new Set(data.relationships.map(r => r.type))]);
+    console.log("[OrgChart] Ownership rels found:", ownershipRels.length, ownershipRels.map(r => ({ from: r.from, to: r.to, pct: r.percentage, type: r.type })));
+    console.log("[OrgChart] Name resolution map:", Object.fromEntries(nameToId));
 
     // Merge ownership chains from ubo_analysis
     const dataWithAnalysis = data as OrgChartData & {
