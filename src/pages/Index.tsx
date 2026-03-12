@@ -16,6 +16,12 @@ import type { ExtractError } from "@/lib/api";
 import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
 import { validateFile } from "@/lib/types";
 
+/** Estimate processing time based on total file size: 30s base + 15s per MB, min 30s */
+function getEstimatedSeconds(files: File[]): number {
+  const totalMB = files.reduce((sum, f) => sum + f.size, 0) / (1024 * 1024);
+  return Math.max(30, Math.round(30 + totalMB * 15));
+}
+
 const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -129,6 +135,7 @@ const Index = () => {
             onFilesSelected={handleFilesSelected} 
             isProcessing={status === "analyzing"} 
             disabled={status === "analyzing"}
+            estimatedSeconds={getEstimatedSeconds(selectedFiles)}
           />
         </div>
 

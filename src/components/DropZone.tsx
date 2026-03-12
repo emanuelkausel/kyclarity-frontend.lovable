@@ -8,15 +8,14 @@ interface DropZoneProps {
   onFilesSelected: (files: File[]) => void;
   isProcessing: boolean;
   disabled?: boolean;
+  estimatedSeconds?: number;
 }
 
-export const DropZone = ({ onFilesSelected, isProcessing, disabled }: DropZoneProps) => {
+export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSeconds = 45 }: DropZoneProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useLanguage();
-
-  const ESTIMATED_SECONDS = 45;
 
   useEffect(() => {
     if (!isProcessing) {
@@ -29,7 +28,7 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled }: DropZonePr
     return () => clearInterval(interval);
   }, [isProcessing]);
 
-  const remainingSeconds = Math.max(0, ESTIMATED_SECONDS - elapsedSeconds);
+  const remainingSeconds = Math.max(0, estimatedSeconds - elapsedSeconds);
 
   const formatTime = (s: number) => {
     if (s <= 0) return t.dropzone.almostDone;
