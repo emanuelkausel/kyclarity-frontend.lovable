@@ -1061,13 +1061,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         <div className="flex items-center gap-2">
           {/* Style Customizer */}
           <OrgChartStyleCustomizer style={chartStyle} onChange={setChartStyle} language={language} />
-                </div>
-              </div>
-            </PopoverContent>
-          </Popover>
-
-          {/* Style Customizer */}
-          <OrgChartStyleCustomizer style={chartStyle} onChange={setChartStyle} language={language} />
 
           <Button
             variant="outline"
