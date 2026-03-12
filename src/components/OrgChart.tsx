@@ -289,8 +289,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       const t = (type || "").toLowerCase();
       return (
         t === "ownership" ||
+        t === "owns" ||
         t === "shareholding" ||
         t === "owns_share_capital" ||
+        t.includes("ownership") ||
         t.includes("owns") ||
         t.includes("shareholder") ||
         t.includes("shareholding")
