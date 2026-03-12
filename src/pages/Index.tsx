@@ -12,6 +12,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { extractDocuments, isExtractError } from "@/lib/api";
+import { validateKycData } from "@/lib/validation";
 import type { ExtractError } from "@/lib/api";
 import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
 import { validateFile } from "@/lib/types";
