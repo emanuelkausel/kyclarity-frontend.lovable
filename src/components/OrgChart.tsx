@@ -575,15 +575,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           }
           const info = getEntityInfo(entity);
           let lineCount = 1; // Name
-          if (visibleCategories.has("legalForm") && info.legalForm) lineCount++;
-          if (visibleCategories.has("registration") && info.registration) lineCount++;
-          if (visibleCategories.has("shareCapital") && info.shareCapital) lineCount++;
-          if (visibleCategories.has("address") && info.address) lineCount++;
-          if (visibleCategories.has("purpose") && info.purpose) lineCount++;
-          if (visibleCategories.has("financialYearEnd") && info.financialYearEnd) lineCount++;
-          if (visibleCategories.has("identifiers") && info.identifiers) lineCount += Object.keys(info.identifiers).length;
-          if (visibleCategories.has("birthDate") && info.birthDate) lineCount++;
-          if (visibleCategories.has("nationality") && info.nationality) lineCount++;
+          if (info.jurisdiction) lineCount++;
+          if (info.registrationNumber) lineCount++;
+          if (info.address) lineCount++;
           cardHeights.push(Math.max(0.8, 0.5 + lineCount * 0.18));
         });
         const maxCardHeight = Math.max(...cardHeights, 0.8);
