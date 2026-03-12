@@ -150,10 +150,19 @@ const getEntityInfo = (entity: Entity) => {
     return Object.keys(ids).length > 0 ? ids : undefined;
   };
 
+  // Collect all non-standard top-level fields for fallback display
+  const standardKeys = new Set(["id", "type", "name", "canonical_name", "attributes", "source_file", "page", "evidence_text", "confidence"]);
+  const extraFields: Record<string, string> = {};
+  Object.entries(entity).forEach(([key, val]) => {
+    if (!standardKeys.has(key) && val !== undefined && val !== null && val !== "") {
+      extraFields[key] = String(val);
+    }
+  });
+
   return {
     birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]),
     roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions", "Rollen", "Funktion"]),
-    legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "entityType", "Rechtsform", "LegalForm", "form"]),
+    legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "entityType", "Rechtsform", "LegalForm", "form", "entity_type"]),
     seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office", "jurisdiction"]),
     address: extractAddress(),
     registration: extractRegistration(),
@@ -190,8 +199,12 @@ const getEntityInfo = (entity: Entity) => {
     status: get(["status", "Status", "state", "companyStatus", "company_status"]),
     purpose: get(["purpose", "zweck", "businessPurpose", "business_purpose", "Unternehmensgegenstand"]),
     financialYearEnd: get(["financial_year_end", "financialYearEnd", "geschaeftsjahresende", "geschäftsjahresende", "fiscal_year_end"]),
-    // Return the raw attributes object for debugging
+    // Evidence and confidence from backend
+    evidenceText: get(["evidence_text", "evidenceText"]),
+    confidence: get(["confidence"]),
+    // Return extra top-level fields for fallback display
     rawAttributes: attrs,
+    extraFields,
   };
 };
 
