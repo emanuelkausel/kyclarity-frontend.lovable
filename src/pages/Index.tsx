@@ -84,7 +84,7 @@ const Index = () => {
       
       setExtractedData(validatedData);
       setStatus("success");
-      setStatusMessage(t.jsonImport.success);
+      setStatusMessageKey("jsonSuccess");
       toast.success(t.jsonImport.successToast);
     } catch (error) {
       // Log generic error without exposing details
