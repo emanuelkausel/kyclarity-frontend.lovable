@@ -296,9 +296,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     // Merge ownership chains from ubo_analysis
     const dataWithAnalysis = data as OrgChartData & {
       ubo_analysis?: {
-        ubo_list?: { entity_id?: string; ubo_entity_id?: string }[];
+        ubo_list?: { entity_id?: string; ubo_entity_id?: string; person_name?: string; canonical_name?: string }[];
         chains?: {
           chain_type?: string;
+          basis?: string;
+          ubo_name?: string;
+          path?: string[];
+          effective_ownership_percent?: number | null;
           links?: {
             from: string;
             to: string;
@@ -311,17 +315,34 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     const ownershipRelsFromAnalysis =
       dataWithAnalysis.ubo_analysis?.chains
-        ?.filter((c) => (c.chain_type || "").toLowerCase().includes("ownership"))
-        .flatMap((c) =>
-          (c.links || [])
+        ?.filter((c) => {
+          const chainType = (c.chain_type || c.basis || "").toLowerCase();
+          return chainType.includes("ownership") || chainType.includes("direct") || chainType.includes("indirect");
+        })
+        .flatMap((c) => {
+          // New format: path-based chains
+          if (c.path && c.path.length >= 2 && typeof c.effective_ownership_percent === "number") {
+            const links: { type: string; from: string; to: string; percentage: number | undefined }[] = [];
+            for (let i = 0; i < c.path.length - 1; i++) {
+              links.push({
+                type: "ownership",
+                from: c.path[i],
+                to: c.path[i + 1],
+                percentage: i === 0 ? c.effective_ownership_percent ?? undefined : undefined,
+              });
+            }
+            return links;
+          }
+          // Old format: links-based chains
+          return (c.links || [])
             .filter((l) => typeof l.ownership_percentage === "number")
             .map((l) => ({
               type: l.relationship_type || "ownership",
               from: l.from,
               to: l.to,
               percentage: l.ownership_percentage,
-            }))
-        ) ?? [];
+            }));
+        }) ?? [];
 
     const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis];
 
