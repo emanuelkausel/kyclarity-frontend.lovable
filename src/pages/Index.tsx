@@ -12,13 +12,26 @@ import { parseAndValidateKycResponse, validateKycData, safeJsonParse, type KycDa
 import { supabase } from "@/integrations/supabase/client";
 
 type ProcessingStatus = "idle" | "processing" | "success" | "error";
+type StatusMessageKey = "" | "processingFiles" | "extractionSuccess" | "jsonSuccess" | "error";
 
 const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
   const [extractedData, setExtractedData] = useState<KycData | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string>("");
+  const [statusMessageKey, setStatusMessageKey] = useState<StatusMessageKey>("");
+  const [statusExtra, setStatusExtra] = useState<string>("");
   const { t } = useLanguage();
   const jsonInputRef = useRef<HTMLInputElement>(null);
+
+  // Compute status message reactively based on current language
+  const statusMessage = useMemo(() => {
+    switch (statusMessageKey) {
+      case "processingFiles": return `${statusExtra} ${t.status.processingFiles}`;
+      case "extractionSuccess": return t.status.extractionSuccess;
+      case "jsonSuccess": return t.jsonImport.success;
+      case "error": return statusExtra || t.errors.processingError;
+      default: return "";
+    }
+  }, [statusMessageKey, statusExtra, t]);
 
   const handleFilesSelected = async (files: File[]) => {
     setStatus("processing");
