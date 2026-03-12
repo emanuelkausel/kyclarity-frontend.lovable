@@ -34,7 +34,8 @@ export async function extractDocuments(files: File[]): Promise<ExtractResult> {
   const url = `${supabaseUrl}/functions/v1/extract`;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), EXTRACT_TIMEOUT_MS);
+  const timeoutMs = getTimeoutMs(files);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   let response: Response;
   try {
