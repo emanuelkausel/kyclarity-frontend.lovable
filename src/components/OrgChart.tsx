@@ -109,7 +109,7 @@ const getEntityInfo = (entity: Entity) => {
   // Try to extract nested registration info
   const extractRegistration = (): string | undefined => {
     // First check for direct registration number fields
-    const directReg = get(["company_register_number", "companyRegisterNumber", "firmenbuchnummer", "fn_number"]);
+    const directReg = get(["company_register_number", "companyRegisterNumber", "firmenbuchnummer", "fn_number", "registration_number", "registrationNumber"]);
     if (directReg) return directReg;
     
     const reg = searchObj.registration || searchObj.registerInfo || searchObj.register_info;
