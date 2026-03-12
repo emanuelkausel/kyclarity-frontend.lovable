@@ -150,10 +150,19 @@ const getEntityInfo = (entity: Entity) => {
     return Object.keys(ids).length > 0 ? ids : undefined;
   };
 
+  // Collect all non-standard top-level fields for fallback display
+  const standardKeys = new Set(["id", "type", "name", "canonical_name", "attributes", "source_file", "page", "evidence_text", "confidence"]);
+  const extraFields: Record<string, string> = {};
+  Object.entries(entity).forEach(([key, val]) => {
+    if (!standardKeys.has(key) && val !== undefined && val !== null && val !== "") {
+      extraFields[key] = String(val);
+    }
+  });
+
   return {
     birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]),
     roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions", "Rollen", "Funktion"]),
-    legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "entityType", "Rechtsform", "LegalForm", "form"]),
+    legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "entityType", "Rechtsform", "LegalForm", "form", "entity_type"]),
     seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office", "jurisdiction"]),
     address: extractAddress(),
     registration: extractRegistration(),
@@ -190,8 +199,12 @@ const getEntityInfo = (entity: Entity) => {
     status: get(["status", "Status", "state", "companyStatus", "company_status"]),
     purpose: get(["purpose", "zweck", "businessPurpose", "business_purpose", "Unternehmensgegenstand"]),
     financialYearEnd: get(["financial_year_end", "financialYearEnd", "geschaeftsjahresende", "geschäftsjahresende", "fiscal_year_end"]),
-    // Return the raw attributes object for debugging
+    // Evidence and confidence from backend
+    evidenceText: get(["evidence_text", "evidenceText"]),
+    confidence: get(["confidence"]),
+    // Return extra top-level fields for fallback display
     rawAttributes: attrs,
+    extraFields,
   };
 };
 
@@ -289,8 +302,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       const t = (type || "").toLowerCase();
       return (
         t === "ownership" ||
+        t === "owns" ||
         t === "shareholding" ||
         t === "owns_share_capital" ||
+        t.includes("ownership") ||
         t.includes("owns") ||
         t.includes("shareholder") ||
         t.includes("shareholding")
@@ -305,10 +320,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         // Extract ownership percentage from various possible locations
         const attrs = r.attributes || {};
         const computed = (attrs.computed || {}) as Record<string, unknown>;
-        const ownershipPct = r.percentage ?? 
-                           r.ownership_percent ??
-                           attrs.ownership_pct ?? 
-                           computed.ownership_pct ?? 
+        // Try percentage field, then ownership_percent, then nested attrs
+        const rawPct = r.percentage ?? r.ownership_percent;
+        const ownershipPct = (typeof rawPct === 'number' ? rawPct : null) ?? 
+                           (typeof attrs.ownership_pct === 'number' ? attrs.ownership_pct : null) ?? 
+                           (typeof computed.ownership_pct === 'number' ? computed.ownership_pct : null) ?? 
                            inferredPct;
         return {
           ...r,
@@ -317,6 +333,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           percentage: ownershipPct,
         };
       });
+
+    // Debug: log data flow for troubleshooting
+    console.log("[OrgChart] Entities:", data.entities.length, "Relationships:", data.relationships.length);
+    console.log("[OrgChart] Relationship types:", [...new Set(data.relationships.map(r => r.type))]);
+    console.log("[OrgChart] Ownership rels found:", ownershipRels.length, ownershipRels.map(r => ({ from: r.from, to: r.to, pct: r.percentage, type: r.type })));
+    console.log("[OrgChart] Name resolution map:", Object.fromEntries(nameToId));
 
     // Merge ownership chains from ubo_analysis
     const dataWithAnalysis = data as OrgChartData & {
@@ -1214,8 +1236,24 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                   ))}
                 </div>
               )}
+              {/* Show extra top-level fields from backend that weren't matched to standard fields */}
+              {Object.keys(info.extraFields).length > 0 && (
+                <div className="space-y-0.5">
+                  {Object.entries(info.extraFields)
+                    .filter(([key]) => !["entity_type", "entity_id"].includes(key))
+                    .map(([key, value]) => {
+                      // Format key: snake_case to readable
+                      const label = key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+                      return (
+                        <p key={key}>
+                          <span className="text-muted-foreground/70">{label}:</span> {value}
+                        </p>
+                      );
+                    })}
+                </div>
+              )}
               {/* Show raw attributes if they exist but no standard fields found */}
-              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && !info.purpose && Object.keys(info.rawAttributes).length > 0 && (
+              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && !info.purpose && Object.keys(info.rawAttributes).length > 0 && Object.keys(info.extraFields).length === 0 && (
                 <div className="space-y-1">
                   {Object.entries(info.rawAttributes).map(([key, value]) => (
                     <p key={key}>
