@@ -261,6 +261,29 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const entityMap = new Map<string, Entity>();
     data.entities.forEach((e) => entityMap.set(e.id, e));
 
+    // Build name-to-ID lookup for resolving name-based relationship references
+    // The backend may send entity names in from/to fields instead of IDs
+    const nameToId = new Map<string, string>();
+    data.entities.forEach((e) => {
+      if (e.name) {
+        const nameLower = e.name.toLowerCase().trim();
+        nameToId.set(nameLower, e.id);
+      }
+      // Also index by canonical_name if available
+      const canonical = (e as any).canonical_name;
+      if (canonical) {
+        nameToId.set(canonical.toLowerCase().trim(), e.id);
+      }
+    });
+
+    // Resolve a from/to value to an entity ID (handles both ID and name references)
+    const resolveEntityRef = (ref: string): string => {
+      if (entityMap.has(ref)) return ref;
+      const byName = nameToId.get(ref.toLowerCase().trim());
+      if (byName) return byName;
+      return ref; // fallback to original value
+    };
+
     // Find ownership relationships
     const isOwnershipType = (type: string) => {
       const t = (type || "").toLowerCase();
