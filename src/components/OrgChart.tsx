@@ -53,8 +53,22 @@ interface Entity {
   [key: string]: unknown;
 }
 
+// Parse birth date embedded in entity name (e.g. "Martin Sponring, geb. 14.08.1965")
+const parseNameAndBirthDate = (name: string): { cleanName: string; birthDate?: string } => {
+  // Match patterns like ", geb. 14.08.1965" or ", geboren am 14.08.1965" or ", *14.08.1965"
+  const birthMatch = name.match(/,?\s*(?:geb\.?|geboren\s+(?:am\s+)?|\*)\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4})/i);
+  if (birthMatch) {
+    const cleanName = name.replace(birthMatch[0], "").trim();
+    return { cleanName, birthDate: birthMatch[1] };
+  }
+  return { cleanName: name };
+};
+
 // Helper to extract entity info from various JSON formats
 const getEntityInfo = (entity: Entity) => {
+  // Parse birth date from name if embedded
+  const { cleanName, birthDate: nameEmbeddedBirthDate } = parseNameAndBirthDate(entity.name || "");
+
   // Check if data is nested in "attributes" object
   const attrs = (entity.attributes && typeof entity.attributes === "object") 
     ? entity.attributes as Record<string, unknown>
