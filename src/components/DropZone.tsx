@@ -11,13 +11,11 @@ interface DropZoneProps {
   estimatedSeconds?: number;
 }
 
-export const DropZone = ({ onFilesSelected, isProcessing, disabled }: DropZoneProps) => {
+export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSeconds = 45 }: DropZoneProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useLanguage();
-
-  const ESTIMATED_SECONDS = 45;
 
   useEffect(() => {
     if (!isProcessing) {
