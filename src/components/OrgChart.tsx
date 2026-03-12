@@ -200,6 +200,8 @@ interface Relationship {
   from: string;
   to: string;
   percentage?: number;
+  ownership_percent?: number | null;
+  ownership_basis?: string;
   attributes?: {
     ownership_pct?: number;
     [key: string]: unknown;
