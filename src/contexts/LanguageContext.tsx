@@ -152,6 +152,12 @@ const translations: Record<Language, Translations> = {
     demo: {
       loadDemo: "Load Demo Data",
     },
+    jsonImport: {
+      success: "JSON loaded successfully",
+      successToast: "JSON file imported successfully",
+      error: "Error loading JSON file",
+      button: "Import JSON",
+    },
   },
   de: {
     header: {
