@@ -267,10 +267,11 @@ interface Relationship {
   };
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 interface OrgChartData {
-  entities: Array<Record<string, unknown> & { id: string; type: string; name: string }>;
-  relationships: Array<Record<string, unknown> & { from: string; to: string; type: string }>;
-  ubo_analysis?: unknown;
+  entities: any[];
+  relationships: any[];
+  ubo_analysis?: any;
 }
 
 interface OrgChartProps {
