@@ -268,8 +268,9 @@ interface Relationship {
 }
 
 interface OrgChartData {
-  entities: Entity[];
-  relationships: Relationship[];
+  entities: Array<Record<string, unknown> & { id: string; type: string; name: string }>;
+  relationships: Array<Record<string, unknown> & { from: string; to: string; type: string }>;
+  ubo_analysis?: unknown;
 }
 
 interface OrgChartProps {
