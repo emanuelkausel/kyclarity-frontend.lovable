@@ -12,9 +12,14 @@ export interface ExtractError {
   requestId: string | null;
 }
 
-// Supabase functions.invoke has no configurable timeout.
-// For long-running extraction, use a direct fetch with AbortController.
-const EXTRACT_TIMEOUT_MS = 180_000; // 3 minutes client-side
+// Dynamic timeout based on total file size.
+// Base: 3 min, +30s per MB, capped at 10 min.
+function getTimeoutMs(files: File[]): number {
+  const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+  const totalMB = totalBytes / (1024 * 1024);
+  const timeoutMs = 180_000 + totalMB * 30_000;
+  return Math.min(timeoutMs, 600_000);
+}
 
 /**
  * Calls the extract edge function with multipart/form-data.
