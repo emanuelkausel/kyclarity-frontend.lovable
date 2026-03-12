@@ -440,20 +440,21 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis];
 
-    // Create placeholder entities for missing IDs
+    // Create placeholder entities for missing IDs — only if ref wasn't resolved to a known entity
+    // Use the raw reference string as name (don't mangle it)
     allOwnershipRels.forEach((rel) => {
       if (!entityMap.has(rel.from)) {
         entityMap.set(rel.from, {
           id: rel.from,
-          type: rel.from.startsWith("person_") ? "person" : "organization",
-          name: rel.from.replace(/_/g, " ").replace(/^(org|person|ent)\s*/i, ""),
+          type: "unknown",
+          name: rel.from,
         });
       }
       if (!entityMap.has(rel.to)) {
         entityMap.set(rel.to, {
           id: rel.to,
-          type: rel.to.startsWith("person_") ? "person" : "organization",
-          name: rel.to.replace(/_/g, " ").replace(/^(org|person|ent)\s*/i, ""),
+          type: "unknown",
+          name: rel.to,
         });
       }
     });
