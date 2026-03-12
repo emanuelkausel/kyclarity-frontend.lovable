@@ -1,50 +1,82 @@
 import { z } from 'zod';
 
-// Schema for entity attributes - flexible to handle various data formats
-const EntityAttributesSchema = z.record(z.unknown()).optional();
-
-// Schema for individual entity
+// Schema for individual entity — aligned with backend contract
 export const EntitySchema = z.object({
   id: z.string(),
-  type: z.string().optional(),
-  name: z.string().optional(),
-  attributes: EntityAttributesSchema,
-}).passthrough(); // Allow additional fields we haven't explicitly defined
+  type: z.string(),
+  name: z.string(),
+  canonical_name: z.string().optional().default(""),
+  jurisdiction: z.union([z.string(), z.null()]).optional().default(null),
+  registration_number: z.union([z.string(), z.null()]).optional().default(null),
+  address: z.union([z.string(), z.null()]).optional().default(null),
+  source_file: z.union([z.string(), z.null()]).optional().default(null),
+  page: z.union([z.number(), z.null()]).optional().default(null),
+  evidence_text: z.string().optional().default(""),
+  confidence: z.enum(["high", "medium", "low"]).optional().default("medium"),
+}).passthrough();
 
 // Schema for relationship
 export const RelationshipSchema = z.object({
+  id: z.string(),
   from: z.string(),
   to: z.string(),
-  type: z.string().optional(),
-  attributes: EntityAttributesSchema,
-  percentage: z.union([z.number(), z.string()]).optional(),
-  ownership_percent: z.union([z.number(), z.null()]).optional(),
-  ownership_basis: z.string().optional(),
+  type: z.string(),
+  ownership_percent: z.union([z.number(), z.null()]).optional().default(null),
+  ownership_basis: z.union([z.string(), z.null()]).optional().default(null),
+  source_file: z.union([z.string(), z.null()]).optional().default(null),
+  page: z.union([z.number(), z.null()]).optional().default(null),
+  evidence_text: z.string().optional().default(""),
+  confidence: z.enum(["high", "medium", "low"]).optional().default("medium"),
 }).passthrough();
 
-// Main response schema for extracted KYC data
-export const KycDataSchema = z.object({
+// UBO Analysis schemas
+export const UboListItemSchema = z.object({
+  person_name: z.string(),
+  canonical_name: z.string().optional().default(""),
+  total_effective_ownership_percent: z.union([z.number(), z.null()]).optional().default(null),
+  control_basis: z.array(z.string()).optional().default([]),
+  chains: z.array(z.string()).optional().default([]),
+  confidence: z.enum(["high", "medium", "low"]).optional().default("medium"),
+});
+
+export const UboChainSchema = z.object({
+  ubo_name: z.string(),
+  path: z.array(z.string()),
+  effective_ownership_percent: z.union([z.number(), z.null()]).optional().default(null),
+  basis: z.enum(["direct", "indirect", "control_only"]).optional().default("direct"),
+});
+
+export const UboAnalysisSchema = z.object({
+  ubo_list: z.array(UboListItemSchema).optional().default([]),
+  chains: z.array(UboChainSchema).optional().default([]),
+  notes: z.array(z.string()).optional().default([]),
+  unresolved_ambiguities: z.array(z.string()).optional().default([]),
+});
+
+// Main response schema
+export const ExtractResponseSchema = z.object({
   entities: z.array(EntitySchema),
   relationships: z.array(RelationshipSchema),
+  ubo_analysis: UboAnalysisSchema.optional(),
 }).passthrough();
 
 // Type exports
 export type Entity = z.infer<typeof EntitySchema>;
 export type Relationship = z.infer<typeof RelationshipSchema>;
-export type KycData = z.infer<typeof KycDataSchema>;
+export type KycData = z.infer<typeof ExtractResponseSchema>;
 
 // Safe JSON parse with error handling
 export function safeJsonParse(jsonString: string): unknown {
   try {
     return JSON.parse(jsonString);
-  } catch (error) {
+  } catch {
     throw new Error('Invalid JSON format');
   }
 }
 
 // Validate KYC data with detailed error messages
 export function validateKycData(data: unknown): KycData {
-  const result = KycDataSchema.safeParse(data);
+  const result = ExtractResponseSchema.safeParse(data);
   
   if (!result.success) {
     const errors = result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ');
