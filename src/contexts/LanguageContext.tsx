@@ -234,6 +234,12 @@ const translations: Record<Language, Translations> = {
     demo: {
       loadDemo: "Demo-Daten laden",
     },
+    jsonImport: {
+      success: "JSON erfolgreich geladen",
+      successToast: "JSON-Datei erfolgreich importiert",
+      error: "Fehler beim Laden der JSON-Datei",
+      button: "JSON importieren",
+    },
   },
 };
 
