@@ -391,7 +391,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     // Find UBOs
     const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
-    const uboIds = new Set(uboRels.map((r) => r.from));
+    const uboIds = new Set(uboRels.map((r) => resolveEntityRef(r.from)));
     (dataWithAnalysis.ubo_analysis?.ubo_list || []).forEach((ubo) => {
       // Support both old format (entity_id/ubo_entity_id) and new format (person_name/canonical_name)
       const id = (ubo.ubo_entity_id || ubo.entity_id || "").toString();
