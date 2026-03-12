@@ -283,6 +283,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         const attrs = r.attributes || {};
         const computed = (attrs.computed || {}) as Record<string, unknown>;
         const ownershipPct = r.percentage ?? 
+                           r.ownership_percent ??
                            attrs.ownership_pct ?? 
                            computed.ownership_pct ?? 
                            inferredPct;
