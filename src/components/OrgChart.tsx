@@ -1,52 +1,15 @@
 import { useMemo, useState, useRef, useEffect } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, Filter, FileText, Presentation } from "lucide-react";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import pptxgen from "pptxgenjs";
 import { OrgChartStyleCustomizer, DEFAULT_ORG_CHART_STYLE, type OrgChartStyle } from "@/components/OrgChartStyleCustomizer";
-// Types imported from lib/types.ts but OrgChart uses flexible internal types for compatibility
 
-// Info categories that can be filtered
-type InfoCategory = 
-  | "birthDate" 
-  | "nationality" 
-  | "roles" 
-  | "legalForm" 
-  | "seat" 
-  | "registration" 
-  | "shareCapital" 
-  | "foundingDate" 
-  | "address" 
-  | "status"
-  | "purpose"
-  | "financialYearEnd"
-  | "identifiers";
-
-const INFO_CATEGORY_LABELS: Record<InfoCategory, { de: string; en: string }> = {
-  birthDate: { de: "Geburtsdatum", en: "Birth Date" },
-  nationality: { de: "Nationalität", en: "Nationality" },
-  roles: { de: "Rollen/Funktionen", en: "Roles" },
-  legalForm: { de: "Rechtsform", en: "Legal Form" },
-  seat: { de: "Sitz", en: "Seat" },
-  registration: { de: "Registrierung", en: "Registration" },
-  shareCapital: { de: "Stammkapital", en: "Share Capital" },
-  foundingDate: { de: "Gründungsdatum", en: "Founding Date" },
-  address: { de: "Adresse", en: "Address" },
-  status: { de: "Status", en: "Status" },
-  purpose: { de: "Unternehmensgegenstand", en: "Business Purpose" },
-  financialYearEnd: { de: "Geschäftsjahresende", en: "Financial Year End" },
-  identifiers: { de: "Kennungen (EUID, etc.)", en: "Identifiers (EUID, etc.)" },
-};
-
-const ALL_INFO_CATEGORIES: InfoCategory[] = Object.keys(INFO_CATEGORY_LABELS) as InfoCategory[];
-
-// Internal entity type: backend entity + flexible access
+// Internal entity type aligned with backend contract
 interface Entity {
   id: string;
   type: string;
@@ -62,195 +25,13 @@ interface Entity {
   [key: string]: unknown;
 }
 
-// Parse birth date embedded in entity name (e.g. "Martin Sponring, geb. 14.08.1965")
-const parseNameAndBirthDate = (name: string): { cleanName: string; birthDate?: string } => {
-  // Match patterns like ", geb. 14.08.1965" or ", geboren am 14.08.1965" or ", *14.08.1965"
-  const birthMatch = name.match(/,?\s*(?:geb\.?|geboren\s+(?:am\s+)?|\*)\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4})/i);
-  if (birthMatch) {
-    const cleanName = name.replace(birthMatch[0], "").trim();
-    return { cleanName, birthDate: birthMatch[1] };
-  }
-  return { cleanName: name };
-};
-
-// Helper to extract entity info from various JSON formats
+// Helper to extract display info from backend entity
 const getEntityInfo = (entity: Entity) => {
-  // Parse birth date from name if embedded
-  const { cleanName, birthDate: nameEmbeddedBirthDate } = parseNameAndBirthDate(entity.name || "");
-
-  // Check if data is nested in "attributes" object
-  const attrs = (entity.attributes && typeof entity.attributes === "object") 
-    ? entity.attributes as Record<string, unknown>
-    : {};
-  
-  // Merge top-level and attributes for searching
-  const searchObj = { ...entity, ...attrs };
-
-  const get = (keys: string[]): string | undefined => {
-    for (const key of keys) {
-      // Check in merged object
-      const val = searchObj[key];
-      if (val !== undefined && val !== null && val !== "") {
-        return String(val);
-      }
-    }
-    return undefined;
-  };
-
-  const getArray = (keys: string[]): string[] | undefined => {
-    for (const key of keys) {
-      const val = searchObj[key];
-      if (Array.isArray(val) && val.length > 0) {
-        return val.map(String);
-      }
-    }
-    return undefined;
-  };
-
-  // Try to extract nested address object
-  const extractAddress = (): string | undefined => {
-    // First check for direct string fields
-    const directAddress = get(["business_address", "businessAddress", "geschaeftsadresse", "geschäftsadresse"]);
-    if (directAddress) return directAddress;
-    
-    const addr = searchObj.address || searchObj.adresse || (searchObj.addresses as unknown[])?.[0];
-    if (typeof addr === "string") return addr;
-    if (addr && typeof addr === "object") {
-      const a = addr as Record<string, unknown>;
-      const parts = [
-        a.street || a.strasse || a.streetAddress,
-        a.houseNumber || a.house_number || a.housenumber,
-        a.postalCode || a.postal_code || a.zip || a.plz,
-        a.city || a.stadt || a.locality,
-        a.country || a.land
-      ].filter(Boolean);
-      return parts.length > 0 ? parts.join(" ") : undefined;
-    }
-    return undefined;
-  };
-
-  // Try to extract nested registration info
-  const extractRegistration = (): string | undefined => {
-    // First check for direct registration number fields
-    const directReg = get(["company_register_number", "companyRegisterNumber", "firmenbuchnummer", "fn_number", "registration_number", "registrationNumber"]);
-    if (directReg) return directReg;
-    
-    const reg = searchObj.registration || searchObj.registerInfo || searchObj.register_info;
-    if (typeof reg === "string") return reg;
-    if (reg && typeof reg === "object") {
-      const r = reg as Record<string, unknown>;
-      const court = r.court || r.registergericht || r.registerCourt;
-      const number = r.number || r.registernummer || r.registerNumber || r.hrb || r.fn;
-      if (court && number) return `${court} ${number}`;
-      if (number) return String(number);
-    }
-    return get(["registernummer", "registerNumber", "register_number", "firmenbuchnummer", "handelsregister", "hrb", "fn", "registerNummer"]);
-  };
-
-  // Extract identifiers like EUID, OENB number, etc.
-  const extractIdentifiers = (): Record<string, string> | undefined => {
-    const ids: Record<string, string> = {};
-    
-    // Check for specific identifier fields
-    const euid = get(["euid", "EUID", "lei"]);
-    if (euid) ids["EUID"] = euid;
-    
-    const oenbId = get(["oenb_identnumber", "oenbIdentnumber", "oenb_id", "oenbId"]);
-    if (oenbId) ids["OENB"] = oenbId;
-    
-    const lei = get(["lei", "LEI", "legalEntityIdentifier"]);
-    if (lei && !ids["EUID"]) ids["LEI"] = lei;
-    
-    const duns = get(["duns", "DUNS", "dunsNumber"]);
-    if (duns) ids["DUNS"] = duns;
-    
-    // Check for nested identifiers object
-    const nestedIds = searchObj.identifiers || searchObj.identifier || searchObj.ids;
-    if (nestedIds && typeof nestedIds === "object") {
-      Object.assign(ids, nestedIds as Record<string, string>);
-    }
-    
-    return Object.keys(ids).length > 0 ? ids : undefined;
-  };
-
-  // Collect all non-standard top-level fields for fallback display
-  // Exclude fields already extracted by getEntityInfo above AND known backend fields
-  const standardKeys = new Set([
-    "id", "type", "name", "canonical_name", "attributes", "source_file", "page", "evidence_text", "confidence",
-    // Backend entity fields already handled by getEntityInfo
-    "address", "jurisdiction", "registration_number", "registrationNumber", "entity_type", "entity_id",
-    // Field name variants already searched by getEntityInfo
-    "birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob",
-    "nationality", "nationalität", "staatsangehörigkeit", "citizenship",
-    "roles", "role", "funktion", "funktionen", "position", "positions",
-    "legalForm", "legal_form", "rechtsform", "companyType", "company_type",
-    "seat", "sitz", "headquarters", "location", "standort", "registeredOffice", "registered_office",
-    "business_address", "businessAddress", "geschaeftsadresse",
-    "company_register_number", "companyRegisterNumber", "firmenbuchnummer", "fn_number",
-    "shareCapital", "share_capital", "stammkapital", "share_capital_eur", "shareCapitalEur",
-    "shareCapitalAmount", "share_capital_amount", "stammkapital_betrag",
-    "foundingDate", "founding_date", "gründungsdatum", "gruendungsdatum",
-    "status", "state", "companyStatus", "company_status",
-    "purpose", "zweck", "businessPurpose", "business_purpose",
-    "financial_year_end", "financialYearEnd", "geschaeftsjahresende",
-    "euid", "EUID", "lei", "LEI", "oenb_identnumber", "duns", "DUNS",
-    "identifiers", "identifier", "ids",
-    "registerInfo", "register_info", "registration",
-  ]);
-  const extraFields: Record<string, string> = {};
-  Object.entries(entity).forEach(([key, val]) => {
-    if (!standardKeys.has(key) && val !== undefined && val !== null && val !== "") {
-      extraFields[key] = String(val);
-    }
-  });
-
   return {
-    cleanName,
-    birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]) || nameEmbeddedBirthDate,
-    roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions", "Rollen", "Funktion"]),
-    legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "Rechtsform", "LegalForm", "form"]),
-    seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office", "jurisdiction"]),
-    address: extractAddress(),
-    registration: extractRegistration(),
-    shareCapital: (() => {
-      // Check for share_capital_eur first (common format)
-      const shareCapEur = searchObj.share_capital_eur || searchObj.shareCapitalEur;
-      if (typeof shareCapEur === "number") {
-        return { amount: shareCapEur, currency: "EUR" };
-      }
-      
-      const sc = searchObj.shareCapital || searchObj.share_capital || searchObj.stammkapital || searchObj.Stammkapital;
-      if (sc && typeof sc === "object" && "amount" in (sc as object)) {
-        const obj = sc as { amount: number; currency?: string };
-        return { amount: obj.amount, currency: obj.currency || "EUR" };
-      }
-      const amount = searchObj.shareCapitalAmount || searchObj.share_capital_amount || searchObj.stammkapital_betrag;
-      if (typeof amount === "number") {
-        return { amount, currency: "EUR" };
-      }
-      // Try to parse string amount
-      const strAmount = get(["stammkapital", "shareCapital", "share_capital"]);
-      if (strAmount) {
-        const parsed = parseFloat(strAmount.replace(/[^\d.,]/g, "").replace(",", "."));
-        if (!isNaN(parsed)) {
-          return { amount: parsed, currency: "EUR" };
-        }
-      }
-      return undefined;
-    })(),
-    nationality: get(["nationality", "nationalität", "staatsangehörigkeit", "citizenship", "Nationalität", "Staatsangehörigkeit"]),
-    identifiers: extractIdentifiers(),
-    // Additional fields that might be in the data
-    foundingDate: get(["foundingDate", "founding_date", "gründungsdatum", "gruendungsdatum", "established", "Gründungsdatum"]),
-    status: get(["status", "Status", "state", "companyStatus", "company_status"]),
-    purpose: get(["purpose", "zweck", "businessPurpose", "business_purpose", "Unternehmensgegenstand"]),
-    financialYearEnd: get(["financial_year_end", "financialYearEnd", "geschaeftsjahresende", "geschäftsjahresende", "fiscal_year_end"]),
-    // Evidence and confidence from backend
-    evidenceText: get(["evidence_text", "evidenceText"]),
-    confidence: get(["confidence"]),
-    // Return extra top-level fields for fallback display
-    rawAttributes: attrs,
-    extraFields,
+    name: entity.name || "",
+    jurisdiction: entity.jurisdiction || undefined,
+    registrationNumber: entity.registration_number || undefined,
+    address: typeof entity.address === "string" ? entity.address : undefined,
   };
 };
 
@@ -293,28 +74,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   const { t, language } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
-  const [visibleCategories, setVisibleCategories] = useState<Set<InfoCategory>>(new Set(ALL_INFO_CATEGORIES));
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartStyle, setChartStyle] = useState<OrgChartStyle>({ ...DEFAULT_ORG_CHART_STYLE });
-  const toggleCategory = (category: InfoCategory) => {
-    setVisibleCategories((prev) => {
-      const next = new Set(prev);
-      if (next.has(category)) {
-        next.delete(category);
-      } else {
-        next.add(category);
-      }
-      return next;
-    });
-  };
-
-  const toggleAllCategories = () => {
-    if (visibleCategories.size === ALL_INFO_CATEGORIES.length) {
-      setVisibleCategories(new Set());
-    } else {
-      setVisibleCategories(new Set(ALL_INFO_CATEGORIES));
-    }
-  };
 
   const { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount } = useMemo(() => {
     if (!data) return { levels: [], ownershipLinks: [], entityMap: new Map(), uboIds: new Set<string>(), ownershipConnectionCount: 0 };
@@ -814,15 +575,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           }
           const info = getEntityInfo(entity);
           let lineCount = 1; // Name
-          if (visibleCategories.has("legalForm") && info.legalForm) lineCount++;
-          if (visibleCategories.has("registration") && info.registration) lineCount++;
-          if (visibleCategories.has("shareCapital") && info.shareCapital) lineCount++;
-          if (visibleCategories.has("address") && info.address) lineCount++;
-          if (visibleCategories.has("purpose") && info.purpose) lineCount++;
-          if (visibleCategories.has("financialYearEnd") && info.financialYearEnd) lineCount++;
-          if (visibleCategories.has("identifiers") && info.identifiers) lineCount += Object.keys(info.identifiers).length;
-          if (visibleCategories.has("birthDate") && info.birthDate) lineCount++;
-          if (visibleCategories.has("nationality") && info.nationality) lineCount++;
+          if (info.jurisdiction) lineCount++;
+          if (info.registrationNumber) lineCount++;
+          if (info.address) lineCount++;
           cardHeights.push(Math.max(0.8, 0.5 + lineCount * 0.18));
         });
         const maxCardHeight = Math.max(...cardHeights, 0.8);
@@ -942,42 +697,14 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           };
 
           // Add visible info
-          if (visibleCategories.has("legalForm") && info.legalForm) {
-            slide.addText(info.legalForm + (info.seat ? ` • Sitz: ${info.seat}` : ""), {
-              x: leftMargin,
-              y: textY,
-              w: textWidth,
-              h: 0.18,
-              fontSize: 8,
-              color: "6B7280",
-            });
-            textY += 0.18;
+          if (info.jurisdiction) {
+            addInfoLine("Sitz", info.jurisdiction);
           }
-          if (visibleCategories.has("registration") && info.registration) {
-            addInfoLine("Reg.", info.registration);
+          if (info.registrationNumber) {
+            addInfoLine("Reg.", info.registrationNumber);
           }
-          if (visibleCategories.has("shareCapital") && info.shareCapital) {
-            addInfoLine("Stammkapital", `${info.shareCapital.amount.toLocaleString("de-DE")} ${info.shareCapital.currency}`);
-          }
-          if (visibleCategories.has("address") && info.address) {
+          if (info.address) {
             addInfoLine("Adresse", info.address);
-          }
-          if (visibleCategories.has("purpose") && info.purpose) {
-            addInfoLine("Zweck", info.purpose.substring(0, 60) + (info.purpose.length > 60 ? "..." : ""));
-          }
-          if (visibleCategories.has("financialYearEnd") && info.financialYearEnd) {
-            addInfoLine("Geschäftsjahresende", info.financialYearEnd);
-          }
-          if (visibleCategories.has("identifiers") && info.identifiers) {
-            Object.entries(info.identifiers).forEach(([key, value]) => {
-              addInfoLine(key, value);
-            });
-          }
-          if (visibleCategories.has("birthDate") && info.birthDate) {
-            addInfoLine("Geb.", info.birthDate);
-          }
-          if (visibleCategories.has("nationality") && info.nationality) {
-            addInfoLine("Nat.", info.nationality);
           }
         });
 
@@ -1165,21 +892,15 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
   const renderEntityCard = (entity: Entity) => {
     const entityType = String(entity.type || "").toLowerCase();
-    const isPerson = entityType === "person";
+    const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
     const isFoundation = entity.name.toLowerCase().includes("stiftung") || entityType === "foundation";
     const isUBO = uboIds.has(entity.id);
 
-    // Extract info using flexible helper
     const info = getEntityInfo(entity);
 
-    // Find owners and owned entities
     const owners = ownershipLinks.filter((l) => l.toId === entity.id);
     const owned = ownershipLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
-    const isExpanded = expandedNodes.has(entity.id);
-
-    // Don't use compact mode anymore - show all info
-    const hasLotsOfInfo = Object.keys(info.rawAttributes).length > 3 || info.address || info.registration;
 
     return (
       <div
@@ -1225,7 +946,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <h4 className="font-semibold text-foreground leading-tight" style={{ fontSize: '1em' }}>
-                {info.cleanName || entity.name}
+                {info.name || entity.name}
               </h4>
               {isUBO && (
                 <span 
@@ -1238,99 +959,21 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             </div>
 
             <div className="space-y-1 text-muted-foreground" style={{ fontSize: '0.85em' }}>
-              {/* Person: birthDate */}
-              {visibleCategories.has("birthDate") && info.birthDate && (
-                <p>Geb.: {info.birthDate}</p>
+              {info.jurisdiction && (
+                <p>Sitz: {info.jurisdiction}</p>
               )}
-              {/* Person: nationality */}
-              {visibleCategories.has("nationality") && info.nationality && (
-                <p>Nat.: {info.nationality}</p>
+              {info.registrationNumber && (
+                <p>Reg.: {info.registrationNumber}</p>
               )}
-              {/* Person: roles */}
-              {visibleCategories.has("roles") && info.roles && info.roles.length > 0 && (
-                <p>{info.roles.join(", ")}</p>
-              )}
-              {/* Company: legalForm + seat */}
-              {((visibleCategories.has("legalForm") && info.legalForm) || (visibleCategories.has("seat") && info.seat)) && (
-                <p>
-                  {[
-                    visibleCategories.has("legalForm") && info.legalForm,
-                    visibleCategories.has("seat") && info.seat && `Sitz: ${info.seat}`
-                  ].filter(Boolean).join(" • ")}
-                </p>
-              )}
-              {/* Company: registration */}
-              {visibleCategories.has("registration") && info.registration && (
-                <p>Reg.: {info.registration}</p>
-              )}
-              {/* Company: shareCapital */}
-              {visibleCategories.has("shareCapital") && info.shareCapital && (
-                <p>
-                  Stammkapital: {info.shareCapital.amount.toLocaleString("de-DE")} {info.shareCapital.currency}
-                </p>
-              )}
-              {/* Company: foundingDate */}
-              {visibleCategories.has("foundingDate") && info.foundingDate && (
-                <p>Gegründet: {info.foundingDate}</p>
-              )}
-              {/* Address */}
-              {visibleCategories.has("address") && info.address && (
+              {info.address && (
                 <p>Adresse: {info.address}</p>
-              )}
-              {/* Status */}
-              {visibleCategories.has("status") && info.status && (
-                <p>Status: {info.status}</p>
-              )}
-              {/* Business Purpose */}
-              {visibleCategories.has("purpose") && info.purpose && (
-                <p className="max-w-[350px]">Zweck: {info.purpose}</p>
-              )}
-              {/* Financial Year End */}
-              {visibleCategories.has("financialYearEnd") && info.financialYearEnd && (
-                <p>Geschäftsjahresende: {info.financialYearEnd}</p>
-              )}
-              {/* Identifiers (EUID, OENB, etc.) */}
-              {visibleCategories.has("identifiers") && info.identifiers && Object.keys(info.identifiers).length > 0 && (
-                <div className="space-y-0.5">
-                  {Object.entries(info.identifiers).map(([key, value]) => (
-                    <p key={key}>
-                      {key}: {String(value)}
-                    </p>
-                  ))}
-                </div>
-              )}
-              {/* Show extra top-level fields from backend that weren't matched to standard fields */}
-              {Object.keys(info.extraFields).length > 0 && (
-                <div className="space-y-0.5">
-                  {Object.entries(info.extraFields)
-                    .filter(([key]) => !["entity_type", "entity_id"].includes(key))
-                    .map(([key, value]) => {
-                      // Format key: snake_case to readable
-                      const label = key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-                      return (
-                        <p key={key}>
-                          <span className="text-muted-foreground/70">{label}:</span> {value}
-                        </p>
-                      );
-                    })}
-                </div>
-              )}
-              {/* Show raw attributes if they exist but no standard fields found */}
-              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && !info.purpose && Object.keys(info.rawAttributes).length > 0 && Object.keys(info.extraFields).length === 0 && (
-                <div className="space-y-1">
-                  {Object.entries(info.rawAttributes).map(([key, value]) => (
-                    <p key={key}>
-                      <span className="text-muted-foreground/70">{key}:</span> {String(value)}
-                    </p>
-                  ))}
-                </div>
               )}
             </div>
           </div>
 
           {hasRelationships && (
             <div className="shrink-0 rounded-full bg-muted flex items-center justify-center w-6 h-6">
-              {isExpanded ? (
+              {expandedNodes.has(entity.id) ? (
                 <ChevronUp className="w-4 h-4 text-muted-foreground" />
               ) : (
                 <ChevronDown className="w-4 h-4 text-muted-foreground" />
@@ -1352,18 +995,14 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       
       if (!fromPos || !toPos) return;
 
-      // Arrow anchors: bottom-center of owner, top-center of owned
       const startX = fromPos.x;
-      const startY = fromPos.y + fromPos.height / 2 + 2; // +2 for slight gap below card
+      const startY = fromPos.y + fromPos.height / 2 + 2;
       const endX = toPos.x;
-      const endY = toPos.y - toPos.height / 2 - 2; // -2 for slight gap above card
-
-      // Control points for curved line
+      const endY = toPos.y - toPos.height / 2 - 2;
       const midY = (startY + endY) / 2;
 
       arrows.push(
         <g key={`arrow-${index}`}>
-          {/* Line */}
           <path
             d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
             fill="none"
@@ -1372,7 +1011,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             strokeOpacity="0.7"
             markerEnd="url(#arrowhead)"
           />
-          {/* Percentage label */}
           {link.percentage !== undefined && (
             <g>
               <rect
@@ -1421,61 +1059,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Filter Button */}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8"
-              >
-                <Filter className="w-4 h-4 mr-1" />
-                {language === "de" ? "Filter" : "Filter"}
-                {visibleCategories.size < ALL_INFO_CATEGORIES.length && (
-                  <span className="ml-1.5 text-[10px] bg-primary text-primary-foreground px-1.5 rounded-full">
-                    {visibleCategories.size}/{ALL_INFO_CATEGORIES.length}
-                  </span>
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-64 p-3 bg-popover border border-border shadow-lg z-50" align="end">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-medium text-sm text-foreground">
-                    {language === "de" ? "Angezeigte Felder" : "Visible Fields"}
-                  </h4>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={toggleAllCategories}
-                    className="h-6 text-xs px-2"
-                  >
-                    {visibleCategories.size === ALL_INFO_CATEGORIES.length
-                      ? (language === "de" ? "Keine" : "None")
-                      : (language === "de" ? "Alle" : "All")}
-                  </Button>
-                </div>
-                <div className="space-y-2">
-                  {ALL_INFO_CATEGORIES.map((category) => (
-                    <div key={category} className="flex items-center gap-2">
-                      <Checkbox
-                        id={category}
-                        checked={visibleCategories.has(category)}
-                        onCheckedChange={() => toggleCategory(category)}
-                      />
-                      <label
-                        htmlFor={category}
-                        className="text-sm text-foreground cursor-pointer select-none"
-                      >
-                        {INFO_CATEGORY_LABELS[category][language === "de" ? "de" : "en"]}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </PopoverContent>
-          </Popover>
-
           {/* Style Customizer */}
           <OrgChartStyleCustomizer style={chartStyle} onChange={setChartStyle} language={language} />
 
@@ -1558,7 +1141,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               >
                 <User className="w-4 h-4 text-primary" />
                 <span className="text-sm font-medium text-foreground">
-                  {parseNameAndBirthDate(ubo.name).cleanName || ubo.name}
+                  {ubo.name}
                 </span>
               </div>
             ))}
