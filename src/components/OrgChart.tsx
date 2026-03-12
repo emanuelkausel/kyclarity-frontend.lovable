@@ -46,13 +46,8 @@ const INFO_CATEGORY_LABELS: Record<InfoCategory, { de: string; en: string }> = {
 
 const ALL_INFO_CATEGORIES: InfoCategory[] = Object.keys(INFO_CATEGORY_LABELS) as InfoCategory[];
 
-interface Entity {
-  id: string;
-  type: string;
-  name: string;
-  // Allow any additional fields from various JSON schemas
-  [key: string]: unknown;
-}
+// Use the typed entity from the backend, with index signature for flexible access
+type Entity = TypedEntity & { [key: string]: unknown };
 
 // Parse birth date embedded in entity name (e.g. "Martin Sponring, geb. 14.08.1965")
 const parseNameAndBirthDate = (name: string): { cleanName: string; birthDate?: string } => {
