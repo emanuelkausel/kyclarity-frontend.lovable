@@ -351,8 +351,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             for (let i = 0; i < c.path.length - 1; i++) {
               links.push({
                 type: "ownership",
-                from: c.path[i],
-                to: c.path[i + 1],
+                from: resolveEntityRef(c.path[i]),
+                to: resolveEntityRef(c.path[i + 1]),
                 percentage: i === 0 ? c.effective_ownership_percent ?? undefined : undefined,
               });
             }
@@ -363,8 +363,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             .filter((l) => typeof l.ownership_percentage === "number")
             .map((l) => ({
               type: l.relationship_type || "ownership",
-              from: l.from,
-              to: l.to,
+              from: resolveEntityRef(l.from),
+              to: resolveEntityRef(l.to),
               percentage: l.ownership_percentage,
             }));
         }) ?? [];
