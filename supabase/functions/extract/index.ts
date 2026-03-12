@@ -6,6 +6,9 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// Backend can take 60s+ for complex documents — allow up to 150s
+const BACKEND_TIMEOUT_MS = 150_000;
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -33,19 +36,36 @@ serve(async (req) => {
     const normalizedBase = backendUrl.replace(/\/+$/, "");
     const targetUrl = normalizedBase.endsWith("/extract") ? normalizedBase : `${normalizedBase}/extract`;
 
-    const backendResponse = await fetch(targetUrl, {
-      method: "POST",
-      headers: {
-        "X-API-Key": apiKey,
-        Authorization: `Bearer ${apiKey}`,
-        ...(contentType ? { "Content-Type": contentType } : {}),
-      },
-      body,
-    });
+    // Use AbortController for explicit timeout control
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), BACKEND_TIMEOUT_MS);
+
+    let backendResponse: Response;
+    try {
+      backendResponse = await fetch(targetUrl, {
+        method: "POST",
+        headers: {
+          "X-API-Key": apiKey,
+          Authorization: `Bearer ${apiKey}`,
+          ...(contentType ? { "Content-Type": contentType } : {}),
+        },
+        body,
+        signal: controller.signal,
+      });
+    } catch (fetchError) {
+      clearTimeout(timeoutId);
+      if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
+        console.error("Backend request timed out after", BACKEND_TIMEOUT_MS, "ms");
+        return new Response(
+          JSON.stringify({ error: { code: "timeout", message: "Backend processing timed out. The document may be too complex — try with fewer pages.", request_id: "" } }),
+          { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      throw fetchError;
+    }
+    clearTimeout(timeoutId);
 
     const responseBody = await backendResponse.text();
-
-    // Forward X-Request-ID from backend
     const requestId = backendResponse.headers.get("X-Request-ID") || "";
 
     const responseHeaders: Record<string, string> = {
