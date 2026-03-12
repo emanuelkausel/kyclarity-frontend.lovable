@@ -68,6 +68,12 @@ interface Translations {
   demo: {
     loadDemo: string;
   };
+  jsonImport: {
+    success: string;
+    successToast: string;
+    error: string;
+    button: string;
+  };
 }
 
 const translations: Record<Language, Translations> = {
@@ -146,6 +152,12 @@ const translations: Record<Language, Translations> = {
     demo: {
       loadDemo: "Load Demo Data",
     },
+    jsonImport: {
+      success: "JSON loaded successfully",
+      successToast: "JSON file imported successfully",
+      error: "Error loading JSON file",
+      button: "Import JSON",
+    },
   },
   de: {
     header: {
@@ -221,6 +233,12 @@ const translations: Record<Language, Translations> = {
     },
     demo: {
       loadDemo: "Demo-Daten laden",
+    },
+    jsonImport: {
+      success: "JSON erfolgreich geladen",
+      successToast: "JSON-Datei erfolgreich importiert",
+      error: "Fehler beim Laden der JSON-Datei",
+      button: "JSON importieren",
     },
   },
 };

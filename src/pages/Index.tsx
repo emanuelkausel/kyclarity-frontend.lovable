@@ -36,7 +36,7 @@ const Index = () => {
       if (error) {
         const errorBody = typeof error === 'object' && 'message' in error ? error.message : String(error);
         if (errorBody.includes("401") || errorBody.includes("API-Key")) {
-          throw new Error("Backend API-Key fehlt oder ungültig (Server-Konfiguration)");
+          throw new Error(t.errors.serverError + " (API-Key)");
         }
         throw new Error(`${t.errors.serverError}`);
       }
@@ -70,12 +70,12 @@ const Index = () => {
       
       setExtractedData(validatedData);
       setStatus("success");
-      setStatusMessage("JSON erfolgreich geladen");
-      toast.success("JSON-Datei erfolgreich importiert");
+      setStatusMessage(t.jsonImport.success);
+      toast.success(t.jsonImport.successToast);
     } catch (error) {
       // Log generic error without exposing details
       console.error("JSON import failed");
-      const errorMessage = error instanceof Error ? error.message : "Fehler beim Laden der JSON-Datei";
+      const errorMessage = error instanceof Error ? error.message : t.jsonImport.error;
       toast.error(errorMessage);
     }
     
@@ -127,7 +127,7 @@ const Index = () => {
               className="gap-2"
             >
               <FileJson className="w-4 h-4" />
-              JSON importieren
+              {t.jsonImport.button}
             </Button>
           </div>
         </div>
