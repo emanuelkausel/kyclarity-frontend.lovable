@@ -70,12 +70,12 @@ const Index = () => {
       
       setExtractedData(validatedData);
       setStatus("success");
-      setStatusMessage("JSON erfolgreich geladen");
-      toast.success("JSON-Datei erfolgreich importiert");
+      setStatusMessage(t.jsonImport.success);
+      toast.success(t.jsonImport.successToast);
     } catch (error) {
       // Log generic error without exposing details
       console.error("JSON import failed");
-      const errorMessage = error instanceof Error ? error.message : "Fehler beim Laden der JSON-Datei";
+      const errorMessage = error instanceof Error ? error.message : t.jsonImport.error;
       toast.error(errorMessage);
     }
     
