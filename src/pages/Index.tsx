@@ -127,7 +127,7 @@ const Index = () => {
               className="gap-2"
             >
               <FileJson className="w-4 h-4" />
-              JSON importieren
+              {t.jsonImport.button}
             </Button>
           </div>
         </div>
