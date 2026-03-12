@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { Header } from "@/components/Header";
 import { DropZone } from "@/components/DropZone";
 import { JsonOutput } from "@/components/JsonOutput";
@@ -12,17 +12,31 @@ import { parseAndValidateKycResponse, validateKycData, safeJsonParse, type KycDa
 import { supabase } from "@/integrations/supabase/client";
 
 type ProcessingStatus = "idle" | "processing" | "success" | "error";
+type StatusMessageKey = "" | "processingFiles" | "extractionSuccess" | "jsonSuccess" | "error";
 
 const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
   const [extractedData, setExtractedData] = useState<KycData | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string>("");
+  const [statusMessageKey, setStatusMessageKey] = useState<StatusMessageKey>("");
+  const [statusExtra, setStatusExtra] = useState<string>("");
   const { t } = useLanguage();
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
+  // Compute status message reactively based on current language
+  const statusMessage = useMemo(() => {
+    switch (statusMessageKey) {
+      case "processingFiles": return `${statusExtra} ${t.status.processingFiles}`;
+      case "extractionSuccess": return t.status.extractionSuccess;
+      case "jsonSuccess": return t.jsonImport.success;
+      case "error": return statusExtra || t.errors.processingError;
+      default: return "";
+    }
+  }, [statusMessageKey, statusExtra, t]);
+
   const handleFilesSelected = async (files: File[]) => {
     setStatus("processing");
-    setStatusMessage(`${files.length} ${t.status.processingFiles}`);
+    setStatusMessageKey("processingFiles");
+    setStatusExtra(String(files.length));
     setExtractedData(null);
 
     const formData = new FormData();
@@ -46,14 +60,14 @@ const Index = () => {
       
       setExtractedData(validatedData);
       setStatus("success");
-      setStatusMessage(t.status.extractionSuccess);
+      setStatusMessageKey("extractionSuccess");
     } catch (error) {
       // Log generic error without sensitive details
       console.error("Extraction failed");
       setStatus("error");
-      const errorMessage = error instanceof Error ? error.message : t.errors.processingError;
-      // Don't expose internal error details - use generic message for unexpected errors
-      setStatusMessage(errorMessage.includes('Invalid') ? errorMessage : t.errors.processingError);
+      const errorMessage = error instanceof Error ? error.message : "";
+      setStatusMessageKey("error");
+      setStatusExtra(errorMessage.includes('Invalid') ? errorMessage : "");
     }
   };
 
@@ -70,7 +84,7 @@ const Index = () => {
       
       setExtractedData(validatedData);
       setStatus("success");
-      setStatusMessage(t.jsonImport.success);
+      setStatusMessageKey("jsonSuccess");
       toast.success(t.jsonImport.successToast);
     } catch (error) {
       // Log generic error without exposing details

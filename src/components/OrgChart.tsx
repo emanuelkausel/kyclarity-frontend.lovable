@@ -53,8 +53,22 @@ interface Entity {
   [key: string]: unknown;
 }
 
+// Parse birth date embedded in entity name (e.g. "Martin Sponring, geb. 14.08.1965")
+const parseNameAndBirthDate = (name: string): { cleanName: string; birthDate?: string } => {
+  // Match patterns like ", geb. 14.08.1965" or ", geboren am 14.08.1965" or ", *14.08.1965"
+  const birthMatch = name.match(/,?\s*(?:geb\.?|geboren\s+(?:am\s+)?|\*)\s*(\d{1,2}[./]\d{1,2}[./]\d{2,4})/i);
+  if (birthMatch) {
+    const cleanName = name.replace(birthMatch[0], "").trim();
+    return { cleanName, birthDate: birthMatch[1] };
+  }
+  return { cleanName: name };
+};
+
 // Helper to extract entity info from various JSON formats
 const getEntityInfo = (entity: Entity) => {
+  // Parse birth date from name if embedded
+  const { cleanName, birthDate: nameEmbeddedBirthDate } = parseNameAndBirthDate(entity.name || "");
+
   // Check if data is nested in "attributes" object
   const attrs = (entity.attributes && typeof entity.attributes === "object") 
     ? entity.attributes as Record<string, unknown>
@@ -182,7 +196,8 @@ const getEntityInfo = (entity: Entity) => {
   });
 
   return {
-    birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]),
+    cleanName,
+    birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]) || nameEmbeddedBirthDate,
     roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions", "Rollen", "Funktion"]),
     legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "Rechtsform", "LegalForm", "form"]),
     seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office", "jurisdiction"]),
@@ -1192,7 +1207,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <h4 className="font-semibold text-foreground leading-tight" style={{ fontSize: '1em' }}>
-                {entity.name}
+                {info.cleanName || entity.name}
               </h4>
               {isUBO && (
                 <span 
@@ -1525,7 +1540,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               >
                 <User className="w-4 h-4 text-primary" />
                 <span className="text-sm font-medium text-foreground">
-                  {ubo.name}
+                  {parseNameAndBirthDate(ubo.name).cleanName || ubo.name}
                 </span>
               </div>
             ))}
