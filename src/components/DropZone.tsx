@@ -8,6 +8,7 @@ interface DropZoneProps {
   onFilesSelected: (files: File[]) => void;
   isProcessing: boolean;
   disabled?: boolean;
+  estimatedSeconds?: number;
 }
 
 export const DropZone = ({ onFilesSelected, isProcessing, disabled }: DropZoneProps) => {
