@@ -143,11 +143,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         };
       });
 
-    // Debug: log data flow for troubleshooting
-    console.log("[OrgChart] Entities:", data.entities.length, "Relationships:", data.relationships.length);
-    console.log("[OrgChart] Relationship types:", [...new Set(data.relationships.map(r => r.type))]);
-    console.log("[OrgChart] Ownership rels found:", ownershipRels.length, ownershipRels.map(r => ({ from: r.from, to: r.to, pct: r.percentage, type: r.type })));
-    console.log("[OrgChart] Name resolution map:", Object.fromEntries(nameToId));
 
     // Merge ownership chains from ubo_analysis
     const dataWithAnalysis = data as OrgChartData & {
@@ -261,8 +256,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       return { fromId: r.from, toId: r.to, percentage: pct };
     });
 
-    // Debug: log final ownership links
-    console.log("[OrgChart] Ownership links:", ownershipLinks.map(l => ({ from: l.fromId, to: l.toId, pct: l.percentage })));
 
     // Build DAG levels with UBOs at the top (hierarchical structure)
     // Level 0 = UBOs (Ultimate Beneficial Owners)
