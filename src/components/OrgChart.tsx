@@ -892,21 +892,15 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
   const renderEntityCard = (entity: Entity) => {
     const entityType = String(entity.type || "").toLowerCase();
-    const isPerson = entityType === "person";
+    const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
     const isFoundation = entity.name.toLowerCase().includes("stiftung") || entityType === "foundation";
     const isUBO = uboIds.has(entity.id);
 
-    // Extract info using flexible helper
     const info = getEntityInfo(entity);
 
-    // Find owners and owned entities
     const owners = ownershipLinks.filter((l) => l.toId === entity.id);
     const owned = ownershipLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
-    const isExpanded = expandedNodes.has(entity.id);
-
-    // Don't use compact mode anymore - show all info
-    const hasLotsOfInfo = Object.keys(info.rawAttributes).length > 3 || info.address || info.registration;
 
     return (
       <div
@@ -952,7 +946,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <h4 className="font-semibold text-foreground leading-tight" style={{ fontSize: '1em' }}>
-                {info.cleanName || entity.name}
+                {info.name || entity.name}
               </h4>
               {isUBO && (
                 <span 
@@ -965,99 +959,21 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             </div>
 
             <div className="space-y-1 text-muted-foreground" style={{ fontSize: '0.85em' }}>
-              {/* Person: birthDate */}
-              {visibleCategories.has("birthDate") && info.birthDate && (
-                <p>Geb.: {info.birthDate}</p>
+              {info.jurisdiction && (
+                <p>Sitz: {info.jurisdiction}</p>
               )}
-              {/* Person: nationality */}
-              {visibleCategories.has("nationality") && info.nationality && (
-                <p>Nat.: {info.nationality}</p>
+              {info.registrationNumber && (
+                <p>Reg.: {info.registrationNumber}</p>
               )}
-              {/* Person: roles */}
-              {visibleCategories.has("roles") && info.roles && info.roles.length > 0 && (
-                <p>{info.roles.join(", ")}</p>
-              )}
-              {/* Company: legalForm + seat */}
-              {((visibleCategories.has("legalForm") && info.legalForm) || (visibleCategories.has("seat") && info.seat)) && (
-                <p>
-                  {[
-                    visibleCategories.has("legalForm") && info.legalForm,
-                    visibleCategories.has("seat") && info.seat && `Sitz: ${info.seat}`
-                  ].filter(Boolean).join(" • ")}
-                </p>
-              )}
-              {/* Company: registration */}
-              {visibleCategories.has("registration") && info.registration && (
-                <p>Reg.: {info.registration}</p>
-              )}
-              {/* Company: shareCapital */}
-              {visibleCategories.has("shareCapital") && info.shareCapital && (
-                <p>
-                  Stammkapital: {info.shareCapital.amount.toLocaleString("de-DE")} {info.shareCapital.currency}
-                </p>
-              )}
-              {/* Company: foundingDate */}
-              {visibleCategories.has("foundingDate") && info.foundingDate && (
-                <p>Gegründet: {info.foundingDate}</p>
-              )}
-              {/* Address */}
-              {visibleCategories.has("address") && info.address && (
+              {info.address && (
                 <p>Adresse: {info.address}</p>
-              )}
-              {/* Status */}
-              {visibleCategories.has("status") && info.status && (
-                <p>Status: {info.status}</p>
-              )}
-              {/* Business Purpose */}
-              {visibleCategories.has("purpose") && info.purpose && (
-                <p className="max-w-[350px]">Zweck: {info.purpose}</p>
-              )}
-              {/* Financial Year End */}
-              {visibleCategories.has("financialYearEnd") && info.financialYearEnd && (
-                <p>Geschäftsjahresende: {info.financialYearEnd}</p>
-              )}
-              {/* Identifiers (EUID, OENB, etc.) */}
-              {visibleCategories.has("identifiers") && info.identifiers && Object.keys(info.identifiers).length > 0 && (
-                <div className="space-y-0.5">
-                  {Object.entries(info.identifiers).map(([key, value]) => (
-                    <p key={key}>
-                      {key}: {String(value)}
-                    </p>
-                  ))}
-                </div>
-              )}
-              {/* Show extra top-level fields from backend that weren't matched to standard fields */}
-              {Object.keys(info.extraFields).length > 0 && (
-                <div className="space-y-0.5">
-                  {Object.entries(info.extraFields)
-                    .filter(([key]) => !["entity_type", "entity_id"].includes(key))
-                    .map(([key, value]) => {
-                      // Format key: snake_case to readable
-                      const label = key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-                      return (
-                        <p key={key}>
-                          <span className="text-muted-foreground/70">{label}:</span> {value}
-                        </p>
-                      );
-                    })}
-                </div>
-              )}
-              {/* Show raw attributes if they exist but no standard fields found */}
-              {!info.birthDate && !info.legalForm && !info.registration && !info.address && !info.roles && !info.purpose && Object.keys(info.rawAttributes).length > 0 && Object.keys(info.extraFields).length === 0 && (
-                <div className="space-y-1">
-                  {Object.entries(info.rawAttributes).map(([key, value]) => (
-                    <p key={key}>
-                      <span className="text-muted-foreground/70">{key}:</span> {String(value)}
-                    </p>
-                  ))}
-                </div>
               )}
             </div>
           </div>
 
           {hasRelationships && (
             <div className="shrink-0 rounded-full bg-muted flex items-center justify-center w-6 h-6">
-              {isExpanded ? (
+              {expandedNodes.has(entity.id) ? (
                 <ChevronUp className="w-4 h-4 text-muted-foreground" />
               ) : (
                 <ChevronDown className="w-4 h-4 text-muted-foreground" />
@@ -1079,18 +995,14 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       
       if (!fromPos || !toPos) return;
 
-      // Arrow anchors: bottom-center of owner, top-center of owned
       const startX = fromPos.x;
-      const startY = fromPos.y + fromPos.height / 2 + 2; // +2 for slight gap below card
+      const startY = fromPos.y + fromPos.height / 2 + 2;
       const endX = toPos.x;
-      const endY = toPos.y - toPos.height / 2 - 2; // -2 for slight gap above card
-
-      // Control points for curved line
+      const endY = toPos.y - toPos.height / 2 - 2;
       const midY = (startY + endY) / 2;
 
       arrows.push(
         <g key={`arrow-${index}`}>
-          {/* Line */}
           <path
             d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
             fill="none"
@@ -1099,7 +1011,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             strokeOpacity="0.7"
             markerEnd="url(#arrowhead)"
           />
-          {/* Percentage label */}
           {link.percentage !== undefined && (
             <g>
               <rect
@@ -1148,56 +1059,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Filter Button */}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8"
-              >
-                <Filter className="w-4 h-4 mr-1" />
-                {language === "de" ? "Filter" : "Filter"}
-                {visibleCategories.size < ALL_INFO_CATEGORIES.length && (
-                  <span className="ml-1.5 text-[10px] bg-primary text-primary-foreground px-1.5 rounded-full">
-                    {visibleCategories.size}/{ALL_INFO_CATEGORIES.length}
-                  </span>
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-64 p-3 bg-popover border border-border shadow-lg z-50" align="end">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-medium text-sm text-foreground">
-                    {language === "de" ? "Angezeigte Felder" : "Visible Fields"}
-                  </h4>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={toggleAllCategories}
-                    className="h-6 text-xs px-2"
-                  >
-                    {visibleCategories.size === ALL_INFO_CATEGORIES.length
-                      ? (language === "de" ? "Keine" : "None")
-                      : (language === "de" ? "Alle" : "All")}
-                  </Button>
-                </div>
-                <div className="space-y-2">
-                  {ALL_INFO_CATEGORIES.map((category) => (
-                    <div key={category} className="flex items-center gap-2">
-                      <Checkbox
-                        id={category}
-                        checked={visibleCategories.has(category)}
-                        onCheckedChange={() => toggleCategory(category)}
-                      />
-                      <label
-                        htmlFor={category}
-                        className="text-sm text-foreground cursor-pointer select-none"
-                      >
-                        {INFO_CATEGORY_LABELS[category][language === "de" ? "de" : "en"]}
-                      </label>
-                    </div>
-                  ))}
+          {/* Style Customizer */}
+          <OrgChartStyleCustomizer style={chartStyle} onChange={setChartStyle} language={language} />
                 </div>
               </div>
             </PopoverContent>
