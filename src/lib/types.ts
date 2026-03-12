@@ -73,7 +73,7 @@ export type ProcessingStatus = "idle" | "files_selected" | "analyzing" | "succes
 // File validation
 export const ALLOWED_EXTENSIONS = [
   ".pdf", ".txt", ".csv", ".json", ".md", ".docx", ".pptx",
-  ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp",
+  ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp",
 ];
 
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
