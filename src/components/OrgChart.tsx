@@ -438,7 +438,14 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             }));
         }) ?? [];
 
-    const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis];
+    // Deduplicate ownership rels (main relationships + ubo_analysis chains may overlap)
+    const seenOwnershipKeys = new Set<string>();
+    const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis].filter((rel) => {
+      const key = `${rel.from}→${rel.to}`;
+      if (seenOwnershipKeys.has(key)) return false;
+      seenOwnershipKeys.add(key);
+      return true;
+    });
 
     // Create placeholder entities for missing IDs — only if ref wasn't resolved to a known entity
     // Use the raw reference string as name (don't mangle it)
