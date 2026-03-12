@@ -312,6 +312,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                            inferredPct;
         return {
           ...r,
+          from: resolveEntityRef(r.from),
+          to: resolveEntityRef(r.to),
           percentage: ownershipPct,
         };
       });
