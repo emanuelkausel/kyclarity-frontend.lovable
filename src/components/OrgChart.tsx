@@ -200,6 +200,8 @@ interface Relationship {
   from: string;
   to: string;
   percentage?: number;
+  ownership_percent?: number | null;
+  ownership_basis?: string;
   attributes?: {
     ownership_pct?: number;
     [key: string]: unknown;
@@ -281,6 +283,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         const attrs = r.attributes || {};
         const computed = (attrs.computed || {}) as Record<string, unknown>;
         const ownershipPct = r.percentage ?? 
+                           r.ownership_percent ??
                            attrs.ownership_pct ?? 
                            computed.ownership_pct ?? 
                            inferredPct;
@@ -293,9 +296,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     // Merge ownership chains from ubo_analysis
     const dataWithAnalysis = data as OrgChartData & {
       ubo_analysis?: {
-        ubo_list?: { entity_id?: string; ubo_entity_id?: string }[];
+        ubo_list?: { entity_id?: string; ubo_entity_id?: string; person_name?: string; canonical_name?: string }[];
         chains?: {
           chain_type?: string;
+          basis?: string;
+          ubo_name?: string;
+          path?: string[];
+          effective_ownership_percent?: number | null;
           links?: {
             from: string;
             to: string;
@@ -308,17 +315,34 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     const ownershipRelsFromAnalysis =
       dataWithAnalysis.ubo_analysis?.chains
-        ?.filter((c) => (c.chain_type || "").toLowerCase().includes("ownership"))
-        .flatMap((c) =>
-          (c.links || [])
+        ?.filter((c) => {
+          const chainType = (c.chain_type || c.basis || "").toLowerCase();
+          return chainType.includes("ownership") || chainType.includes("direct") || chainType.includes("indirect");
+        })
+        .flatMap((c) => {
+          // New format: path-based chains
+          if (c.path && c.path.length >= 2 && typeof c.effective_ownership_percent === "number") {
+            const links: { type: string; from: string; to: string; percentage: number | undefined }[] = [];
+            for (let i = 0; i < c.path.length - 1; i++) {
+              links.push({
+                type: "ownership",
+                from: c.path[i],
+                to: c.path[i + 1],
+                percentage: i === 0 ? c.effective_ownership_percent ?? undefined : undefined,
+              });
+            }
+            return links;
+          }
+          // Old format: links-based chains
+          return (c.links || [])
             .filter((l) => typeof l.ownership_percentage === "number")
             .map((l) => ({
               type: l.relationship_type || "ownership",
               from: l.from,
               to: l.to,
               percentage: l.ownership_percentage,
-            }))
-        ) ?? [];
+            }));
+        }) ?? [];
 
     const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis];
 
@@ -344,8 +368,22 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
     const uboIds = new Set(uboRels.map((r) => r.from));
     (dataWithAnalysis.ubo_analysis?.ubo_list || []).forEach((ubo) => {
+      // Support both old format (entity_id/ubo_entity_id) and new format (person_name/canonical_name)
       const id = (ubo.ubo_entity_id || ubo.entity_id || "").toString();
       if (id) uboIds.add(id);
+      
+      // New format: match by person_name or canonical_name against entity names
+      const personName = ubo.person_name || ubo.canonical_name;
+      if (personName) {
+        const nameNormalized = personName.toLowerCase().trim();
+        entityMap.forEach((entity, entityId) => {
+          const entityName = (entity.name || "").toLowerCase().trim();
+          const entityCanonical = ((entity as any).canonical_name || "").toLowerCase().trim();
+          if (entityName === nameNormalized || entityCanonical === nameNormalized) {
+            uboIds.add(entityId);
+          }
+        });
+      }
     });
 
     // Build ownership links (normalized)
