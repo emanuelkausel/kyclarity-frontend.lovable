@@ -415,46 +415,53 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           return chainType.includes("ownership") || chainType.includes("direct") || chainType.includes("indirect");
         })
         .flatMap((c) => {
-          // New format: path-based chains
-          if (c.path && c.path.length >= 2 && typeof c.effective_ownership_percent === "number") {
+          // New format: path-based chains (allow null percentage)
+          if (c.path && c.path.length >= 2) {
             const links: { type: string; from: string; to: string; percentage: number | undefined }[] = [];
             for (let i = 0; i < c.path.length - 1; i++) {
               links.push({
                 type: "ownership",
                 from: resolveEntityRef(c.path[i]),
                 to: resolveEntityRef(c.path[i + 1]),
-                percentage: i === 0 ? c.effective_ownership_percent ?? undefined : undefined,
+                percentage: i === 0 && typeof c.effective_ownership_percent === "number" ? c.effective_ownership_percent : undefined,
               });
             }
             return links;
           }
           // Old format: links-based chains
           return (c.links || [])
-            .filter((l) => typeof l.ownership_percentage === "number")
             .map((l) => ({
               type: l.relationship_type || "ownership",
               from: resolveEntityRef(l.from),
               to: resolveEntityRef(l.to),
-              percentage: l.ownership_percentage,
+              percentage: typeof l.ownership_percentage === "number" ? l.ownership_percentage : undefined,
             }));
         }) ?? [];
 
-    const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis];
+    // Deduplicate ownership rels (main relationships + ubo_analysis chains may overlap)
+    const seenOwnershipKeys = new Set<string>();
+    const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis].filter((rel) => {
+      const key = `${rel.from}→${rel.to}`;
+      if (seenOwnershipKeys.has(key)) return false;
+      seenOwnershipKeys.add(key);
+      return true;
+    });
 
-    // Create placeholder entities for missing IDs
+    // Create placeholder entities for missing IDs — only if ref wasn't resolved to a known entity
+    // Use the raw reference string as name (don't mangle it)
     allOwnershipRels.forEach((rel) => {
       if (!entityMap.has(rel.from)) {
         entityMap.set(rel.from, {
           id: rel.from,
-          type: rel.from.startsWith("person_") ? "person" : "organization",
-          name: rel.from.replace(/_/g, " ").replace(/^(org|person|ent)\s*/i, ""),
+          type: "unknown",
+          name: rel.from,
         });
       }
       if (!entityMap.has(rel.to)) {
         entityMap.set(rel.to, {
           id: rel.to,
-          type: rel.to.startsWith("person_") ? "person" : "organization",
-          name: rel.to.replace(/_/g, " ").replace(/^(org|person|ent)\s*/i, ""),
+          type: "unknown",
+          name: rel.to,
         });
       }
     });
