@@ -68,6 +68,12 @@ interface Translations {
   demo: {
     loadDemo: string;
   };
+  jsonImport: {
+    success: string;
+    successToast: string;
+    error: string;
+    button: string;
+  };
 }
 
 const translations: Record<Language, Translations> = {
