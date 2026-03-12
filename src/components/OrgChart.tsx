@@ -151,7 +151,29 @@ const getEntityInfo = (entity: Entity) => {
   };
 
   // Collect all non-standard top-level fields for fallback display
-  const standardKeys = new Set(["id", "type", "name", "canonical_name", "attributes", "source_file", "page", "evidence_text", "confidence"]);
+  // Exclude fields already extracted by getEntityInfo above AND known backend fields
+  const standardKeys = new Set([
+    "id", "type", "name", "canonical_name", "attributes", "source_file", "page", "evidence_text", "confidence",
+    // Backend entity fields already handled by getEntityInfo
+    "address", "jurisdiction", "registration_number", "registrationNumber", "entity_type", "entity_id",
+    // Field name variants already searched by getEntityInfo
+    "birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob",
+    "nationality", "nationalität", "staatsangehörigkeit", "citizenship",
+    "roles", "role", "funktion", "funktionen", "position", "positions",
+    "legalForm", "legal_form", "rechtsform", "companyType", "company_type",
+    "seat", "sitz", "headquarters", "location", "standort", "registeredOffice", "registered_office",
+    "business_address", "businessAddress", "geschaeftsadresse",
+    "company_register_number", "companyRegisterNumber", "firmenbuchnummer", "fn_number",
+    "shareCapital", "share_capital", "stammkapital", "share_capital_eur", "shareCapitalEur",
+    "shareCapitalAmount", "share_capital_amount", "stammkapital_betrag",
+    "foundingDate", "founding_date", "gründungsdatum", "gruendungsdatum",
+    "status", "state", "companyStatus", "company_status",
+    "purpose", "zweck", "businessPurpose", "business_purpose",
+    "financial_year_end", "financialYearEnd", "geschaeftsjahresende",
+    "euid", "EUID", "lei", "LEI", "oenb_identnumber", "duns", "DUNS",
+    "identifiers", "identifier", "ids",
+    "registerInfo", "register_info", "registration",
+  ]);
   const extraFields: Record<string, string> = {};
   Object.entries(entity).forEach(([key, val]) => {
     if (!standardKeys.has(key) && val !== undefined && val !== null && val !== "") {
