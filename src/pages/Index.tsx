@@ -129,6 +129,7 @@ const Index = () => {
             onFilesSelected={handleFilesSelected} 
             isProcessing={status === "analyzing"} 
             disabled={status === "analyzing"}
+            estimatedSeconds={getEstimatedSeconds(selectedFiles)}
           />
         </div>
 
