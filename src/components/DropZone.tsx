@@ -28,7 +28,7 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
     return () => clearInterval(interval);
   }, [isProcessing]);
 
-  const remainingSeconds = Math.max(0, ESTIMATED_SECONDS - elapsedSeconds);
+  const remainingSeconds = Math.max(0, estimatedSeconds - elapsedSeconds);
 
   const formatTime = (s: number) => {
     if (s <= 0) return t.dropzone.almostDone;
