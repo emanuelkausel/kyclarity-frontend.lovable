@@ -109,7 +109,7 @@ const getEntityInfo = (entity: Entity) => {
   // Try to extract nested registration info
   const extractRegistration = (): string | undefined => {
     // First check for direct registration number fields
-    const directReg = get(["company_register_number", "companyRegisterNumber", "firmenbuchnummer", "fn_number"]);
+    const directReg = get(["company_register_number", "companyRegisterNumber", "firmenbuchnummer", "fn_number", "registration_number", "registrationNumber"]);
     if (directReg) return directReg;
     
     const reg = searchObj.registration || searchObj.registerInfo || searchObj.register_info;
@@ -154,7 +154,7 @@ const getEntityInfo = (entity: Entity) => {
     birthDate: get(["birthDate", "birth_date", "dateOfBirth", "date_of_birth", "geburtsdatum", "dob", "Geburtsdatum", "DateOfBirth"]),
     roles: getArray(["roles", "role", "funktion", "funktionen", "position", "positions", "Rollen", "Funktion"]),
     legalForm: get(["legalForm", "legal_form", "rechtsform", "companyType", "company_type", "entityType", "Rechtsform", "LegalForm", "form"]),
-    seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office"]),
+    seat: get(["seat", "sitz", "headquarters", "location", "standort", "Sitz", "registeredOffice", "registered_office", "jurisdiction"]),
     address: extractAddress(),
     registration: extractRegistration(),
     shareCapital: (() => {
@@ -261,6 +261,29 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const entityMap = new Map<string, Entity>();
     data.entities.forEach((e) => entityMap.set(e.id, e));
 
+    // Build name-to-ID lookup for resolving name-based relationship references
+    // The backend may send entity names in from/to fields instead of IDs
+    const nameToId = new Map<string, string>();
+    data.entities.forEach((e) => {
+      if (e.name) {
+        const nameLower = e.name.toLowerCase().trim();
+        nameToId.set(nameLower, e.id);
+      }
+      // Also index by canonical_name if available
+      const canonical = (e as any).canonical_name;
+      if (canonical) {
+        nameToId.set(canonical.toLowerCase().trim(), e.id);
+      }
+    });
+
+    // Resolve a from/to value to an entity ID (handles both ID and name references)
+    const resolveEntityRef = (ref: string): string => {
+      if (entityMap.has(ref)) return ref;
+      const byName = nameToId.get(ref.toLowerCase().trim());
+      if (byName) return byName;
+      return ref; // fallback to original value
+    };
+
     // Find ownership relationships
     const isOwnershipType = (type: string) => {
       const t = (type || "").toLowerCase();
@@ -289,6 +312,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                            inferredPct;
         return {
           ...r,
+          from: resolveEntityRef(r.from),
+          to: resolveEntityRef(r.to),
           percentage: ownershipPct,
         };
       });
@@ -326,8 +351,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             for (let i = 0; i < c.path.length - 1; i++) {
               links.push({
                 type: "ownership",
-                from: c.path[i],
-                to: c.path[i + 1],
+                from: resolveEntityRef(c.path[i]),
+                to: resolveEntityRef(c.path[i + 1]),
                 percentage: i === 0 ? c.effective_ownership_percent ?? undefined : undefined,
               });
             }
@@ -338,8 +363,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             .filter((l) => typeof l.ownership_percentage === "number")
             .map((l) => ({
               type: l.relationship_type || "ownership",
-              from: l.from,
-              to: l.to,
+              from: resolveEntityRef(l.from),
+              to: resolveEntityRef(l.to),
               percentage: l.ownership_percentage,
             }));
         }) ?? [];
@@ -366,7 +391,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     // Find UBOs
     const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
-    const uboIds = new Set(uboRels.map((r) => r.from));
+    const uboIds = new Set(uboRels.map((r) => resolveEntityRef(r.from)));
     (dataWithAnalysis.ubo_analysis?.ubo_list || []).forEach((ubo) => {
       // Support both old format (entity_id/ubo_entity_id) and new format (person_name/canonical_name)
       const id = (ubo.ubo_entity_id || ubo.entity_id || "").toString();
