@@ -36,7 +36,7 @@ const Index = () => {
       if (error) {
         const errorBody = typeof error === 'object' && 'message' in error ? error.message : String(error);
         if (errorBody.includes("401") || errorBody.includes("API-Key")) {
-          throw new Error("Backend API-Key fehlt oder ungültig (Server-Konfiguration)");
+          throw new Error(t.errors.serverError + " (API-Key)");
         }
         throw new Error(`${t.errors.serverError}`);
       }
