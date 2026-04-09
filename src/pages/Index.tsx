@@ -12,8 +12,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { extractDocuments, isExtractError } from "@/lib/api";
+import type { ExtractError, AnalysisPhase } from "@/lib/api";
 import { validateKycData } from "@/lib/validation";
-import type { ExtractError } from "@/lib/api";
 import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
 import { validateFile } from "@/lib/types";
 
@@ -48,16 +48,30 @@ const Index = () => {
     });
   };
 
+  const handlePhaseChange = (phase: AnalysisPhase) => {
+    switch (phase) {
+      case "uploading":
+        setStatusMessage(t.status.uploading);
+        break;
+      case "queued":
+        setStatusMessage(t.status.queued);
+        break;
+      case "processing":
+        setStatusMessage(t.status.extracting);
+        break;
+    }
+  };
+
   const handleAnalyze = async () => {
     if (!hasValidFiles) return;
 
     setStatus("analyzing");
-    setStatusMessage(`${selectedFiles.length} ${t.status.processingFiles}`);
+    setStatusMessage(t.status.uploading);
     setExtractedData(null);
     setError(null);
 
     try {
-      const result = await extractDocuments(selectedFiles);
+      const result = await extractDocuments(selectedFiles, handlePhaseChange);
       setExtractedData(result.data);
       setStatus("success");
       setStatusMessage(t.status.extractionSuccess);

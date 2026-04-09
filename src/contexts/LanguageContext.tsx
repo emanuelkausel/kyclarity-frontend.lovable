@@ -19,6 +19,10 @@ interface Translations {
     error: string;
     processingFiles: string;
     extractionSuccess: string;
+    uploading: string;
+    queued: string;
+    extracting: string;
+    scannedHint: string;
     analyzing: string;
   };
   dropzone: {
@@ -104,6 +108,10 @@ const translations: Record<Language, Translations> = {
       error: "Error",
       processingFiles: "file(s) being processed…",
       extractionSuccess: "Extraction completed successfully",
+      uploading: "Uploading documents…",
+      queued: "Analysis queued…",
+      extracting: "Extracting data – scanned PDFs may take several minutes…",
+      scannedHint: "Scanned PDFs may take several minutes.",
       analyzing: "Documents are being analyzed…",
     },
     dropzone: {
@@ -196,6 +204,10 @@ const translations: Record<Language, Translations> = {
       error: "Fehler",
       processingFiles: "Datei(en) werden verarbeitet…",
       extractionSuccess: "Extraktion erfolgreich abgeschlossen",
+      uploading: "Dokumente werden hochgeladen…",
+      queued: "Analyse in Warteschlange…",
+      extracting: "Daten werden extrahiert – bei gescannten PDFs kann das mehrere Minuten dauern…",
+      scannedHint: "Bei gescannten PDFs kann die Analyse mehrere Minuten dauern.",
       analyzing: "Dokumente werden analysiert…",
     },
     dropzone: {
