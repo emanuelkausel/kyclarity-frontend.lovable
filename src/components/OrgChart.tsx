@@ -986,54 +986,112 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const arrows: JSX.Element[] = [];
     if (entityPositions.size === 0 || ownershipLinks.length === 0) return arrows;
 
-    // Collect all label positions first to detect overlaps
-    const labelInfos: { index: number; rawX: number; rawY: number; link: OwnershipLink; startX: number; startY: number; endX: number; endY: number; midY: number }[] = [];
+    const chartBounds = chartRef.current?.getBoundingClientRect();
+    const chartWidth = chartBounds?.width ?? 0;
+    const chartHeight = chartBounds?.height ?? 0;
+    const LABEL_W = 64;
+    const LABEL_H = 28;
+    const LABEL_MARGIN = 10;
+    const LABEL_PADDING = 18;
+    const placedLabels: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+    const nodeBoxes = Array.from(entityPositions.values()).map((pos) => ({
+      left: pos.x - pos.width / 2,
+      right: pos.x + pos.width / 2,
+      top: pos.y - pos.height / 2,
+      bottom: pos.y + pos.height / 2,
+    }));
 
-    ownershipLinks.forEach((link, index) => {
-      const fromPos = entityPositions.get(link.fromId);
-      const toPos = entityPositions.get(link.toId);
-      if (!fromPos || !toPos) return;
+    const overlapsRect = (
+      a: { left: number; right: number; top: number; bottom: number },
+      b: { left: number; right: number; top: number; bottom: number },
+      padding = 0,
+    ) =>
+      !(a.right + padding <= b.left || a.left - padding >= b.right || a.bottom + padding <= b.top || a.top - padding >= b.bottom);
 
-      const startX = fromPos.x;
-      const startY = fromPos.y + fromPos.height / 2 + 2;
-      const endX = toPos.x;
-      const endY = toPos.y - toPos.height / 2 - 2;
+    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+    const getLabelPosition = (startX: number, startY: number, endX: number, endY: number) => {
       const midY = (startY + endY) / 2;
+      const controlPoints = [
+        { x: (startX + endX) / 2, y: midY },
+        { x: startX + (endX - startX) * 0.22, y: startY + (midY - startY) * 0.7 },
+        { x: startX + (endX - startX) * 0.78, y: midY + (endY - midY) * 0.3 },
+        { x: startX, y: midY - 18 },
+        { x: endX, y: midY + 18 },
+        { x: (startX + endX) / 2, y: startY + 24 },
+      ];
 
-      if (link.percentage !== undefined) {
-        labelInfos.push({ index, rawX: (startX + endX) / 2, rawY: midY, link, startX, startY, endX, endY, midY });
-      }
-    });
+      const seen = new Set<string>();
+      const candidates: Array<{ x: number; y: number }> = [];
 
-    // Resolve overlapping labels: shift labels that are too close to each other
-    const LABEL_W = 48;
-    const LABEL_H = 22;
-    const resolvedLabels = new Map<number, { x: number; y: number }>();
+      controlPoints.forEach((point) => {
+        [
+          { x: point.x, y: point.y },
+          { x: point.x, y: point.y - 22 },
+          { x: point.x, y: point.y + 22 },
+          { x: point.x - 36, y: point.y },
+          { x: point.x + 36, y: point.y },
+          { x: point.x - 52, y: point.y - 18 },
+          { x: point.x + 52, y: point.y - 18 },
+        ].forEach((candidate) => {
+          const clamped = {
+            x: clamp(candidate.x, LABEL_W / 2 + LABEL_MARGIN, Math.max(LABEL_W / 2 + LABEL_MARGIN, chartWidth - LABEL_W / 2 - LABEL_MARGIN)),
+            y: clamp(candidate.y, LABEL_H / 2 + LABEL_MARGIN, Math.max(LABEL_H / 2 + LABEL_MARGIN, chartHeight - LABEL_H / 2 - LABEL_MARGIN)),
+          };
+          const key = `${Math.round(clamped.x)}:${Math.round(clamped.y)}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            candidates.push(clamped);
+          }
+        });
+      });
 
-    // Sort by x so we can push overlapping labels apart
-    const sorted = [...labelInfos].sort((a, b) => a.rawX - b.rawX || a.rawY - b.rawY);
-    sorted.forEach((info) => {
-      let lx = info.rawX;
-      let ly = info.rawY;
+      const fallback = {
+        x: clamp((startX + endX) / 2, LABEL_W / 2 + LABEL_MARGIN, Math.max(LABEL_W / 2 + LABEL_MARGIN, chartWidth - LABEL_W / 2 - LABEL_MARGIN)),
+        y: clamp(midY - 24, LABEL_H / 2 + LABEL_MARGIN, Math.max(LABEL_H / 2 + LABEL_MARGIN, chartHeight - LABEL_H / 2 - LABEL_MARGIN)),
+      };
 
-      // Check against already-placed labels
-      for (const placed of resolvedLabels.values()) {
-        const overlapX = Math.abs(lx - placed.x) < LABEL_W;
-        const overlapY = Math.abs(ly - placed.y) < LABEL_H;
-        if (overlapX && overlapY) {
-          // Shift this label along the arrow curve — offset toward the source
-          const dx = info.startX - info.endX;
-          const dy = info.startY - info.endY;
-          const len = Math.sqrt(dx * dx + dy * dy) || 1;
-          // Move 30% toward the source along the line
-          lx = info.rawX + (dx / len) * 40;
-          ly = info.rawY + (dy / len) * 20;
+      const scoreCandidate = (candidate: { x: number; y: number }) => {
+        const rect = {
+          left: candidate.x - LABEL_W / 2,
+          right: candidate.x + LABEL_W / 2,
+          top: candidate.y - LABEL_H / 2,
+          bottom: candidate.y + LABEL_H / 2,
+        };
+
+        let penalty = 0;
+        nodeBoxes.forEach((box) => {
+          if (overlapsRect(rect, box, LABEL_PADDING)) penalty += 1000;
+        });
+        placedLabels.forEach((box) => {
+          if (overlapsRect(rect, box, 4)) penalty += 800;
+        });
+
+        const dxStart = candidate.x - startX;
+        const dyStart = candidate.y - startY;
+        const dxEnd = candidate.x - endX;
+        const dyEnd = candidate.y - endY;
+        const centerDx = candidate.x - fallback.x;
+        const centerDy = candidate.y - fallback.y;
+
+        penalty += Math.hypot(centerDx, centerDy);
+        penalty += Math.min(Math.hypot(dxStart, dyStart), Math.hypot(dxEnd, dyEnd)) * 0.15;
+
+        return { rect, penalty };
+      };
+
+      let best = { ...fallback, rect: scoreCandidate(fallback).rect, penalty: Number.POSITIVE_INFINITY };
+      [...candidates, fallback].forEach((candidate) => {
+        const scored = scoreCandidate(candidate);
+        if (scored.penalty < best.penalty) {
+          best = { ...candidate, rect: scored.rect, penalty: scored.penalty };
         }
-      }
-      resolvedLabels.set(info.index, { x: lx, y: ly });
-    });
+      });
 
-    // Now render all arrows with adjusted label positions
+      placedLabels.push(best.rect);
+      return { x: best.x, y: best.y, midY };
+    };
+
     ownershipLinks.forEach((link, index) => {
       const fromPos = entityPositions.get(link.fromId);
       const toPos = entityPositions.get(link.toId);
@@ -1043,11 +1101,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       const startY = fromPos.y + fromPos.height / 2 + 2;
       const endX = toPos.x;
       const endY = toPos.y - toPos.height / 2 - 2;
-      const midY = (startY + endY) / 2;
-
-      const labelPos = resolvedLabels.get(index);
-      const labelX = labelPos?.x ?? (startX + endX) / 2;
-      const labelY = labelPos?.y ?? midY;
+      const { x: labelX, y: labelY, midY } = getLabelPosition(startX, startY, endX, endY);
 
       arrows.push(
         <g key={`arrow-${index}`}>
@@ -1062,21 +1116,21 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           {link.percentage !== undefined && (
             <g>
               <rect
-                x={labelX - 24}
-                y={labelY - 12}
-                width="48"
-                height="22"
-                rx="4"
+                x={labelX - LABEL_W / 2}
+                y={labelY - LABEL_H / 2}
+                width={LABEL_W}
+                height={LABEL_H}
+                rx="6"
                 fill="hsl(var(--background))"
                 stroke="hsl(var(--border))"
                 strokeWidth="1"
               />
               <text
                 x={labelX}
-                y={labelY + 3}
+                y={labelY + 4}
                 textAnchor="middle"
-                fontSize="11"
-                fontWeight="600"
+                fontSize="12"
+                fontWeight="700"
                 fill={chartStyle.primaryColor}
               >
                 {Number.isInteger(link.percentage) ? link.percentage : link.percentage.toFixed(2)}%
