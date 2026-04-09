@@ -100,8 +100,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       }
     });
 
-    // Resolve a from/to value to an entity ID (handles both ID and name references)
-    const resolveEntityRef = (ref: string): string => {
+    // Resolve a from/to value to an entity ID
+    // Prefer from_entity_id/to_entity_id (stable IDs from backend), fall back to name resolution
+    const resolveEntityRef = (ref: string, stableId?: string | null): string => {
+      // Use stable entity ID if provided and it maps to a known entity
+      if (stableId && entityMap.has(stableId)) return stableId;
       if (entityMap.has(ref)) return ref;
       const byName = nameToId.get(ref.toLowerCase().trim());
       if (byName) return byName;
