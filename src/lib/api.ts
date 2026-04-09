@@ -1,5 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
-import type { ExtractResponse, ApiErrorResponse } from "./types";
+import type { ExtractResponse } from "./types";
 
 export interface ExtractResult {
   data: ExtractResponse;
@@ -12,121 +11,132 @@ export interface ExtractError {
   requestId: string | null;
 }
 
-// Dynamic timeout based on total file size.
-// Base: 3 min, +30s per MB, capped at 10 min.
-function getTimeoutMs(files: File[]): number {
-  const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
-  const totalMB = totalBytes / (1024 * 1024);
-  const timeoutMs = 180_000 + totalMB * 30_000;
-  return Math.min(timeoutMs, 600_000);
-}
+/** Phase updates emitted during async processing */
+export type AnalysisPhase = "uploading" | "queued" | "processing" | "completed" | "failed";
+
+const POLL_INTERVAL_MS = 3_000;
+const MAX_POLL_DURATION_MS = 660_000; // 11 minutes
 
 /**
- * Calls the extract edge function with multipart/form-data.
- * Uses direct fetch instead of supabase.functions.invoke to control timeout.
+ * Async job-based document extraction.
+ *
+ * 1. POST files to extract-start → get job_id
+ * 2. Poll extract-status until completed or failed
+ * 3. Return result
  */
-export async function extractDocuments(files: File[]): Promise<ExtractResult> {
+export async function extractDocuments(
+  files: File[],
+  onPhaseChange?: (phase: AnalysisPhase) => void,
+): Promise<ExtractResult> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+  // --- Step 1: Start the job ---
+  onPhaseChange?.("uploading");
+
   const formData = new FormData();
   files.forEach((file) => formData.append("files", file));
 
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  const url = `${supabaseUrl}/functions/v1/extract`;
-
-  const controller = new AbortController();
-  const timeoutMs = getTimeoutMs(files);
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  let response: Response;
+  let startResponse: Response;
   try {
-    response = await fetch(url, {
+    startResponse = await fetch(`${supabaseUrl}/functions/v1/extract-start`, {
       method: "POST",
       headers: {
         apikey: supabaseKey,
         Authorization: `Bearer ${supabaseKey}`,
       },
       body: formData,
-      signal: controller.signal,
     });
   } catch (fetchError) {
-    clearTimeout(timeoutId);
-    if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
-      throw {
-        code: "timeout",
-        message: "Die Analyse dauert länger als erwartet oder der Proxy hat die Verbindung abgebrochen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern.",
-        requestId: null,
-      } as ExtractError;
-    }
-    // Provide a clear message instead of generic "Failed to fetch"
     const rawMessage = fetchError instanceof Error ? fetchError.message : String(fetchError);
-    console.error("[extractDocuments] Network error:", rawMessage);
+    console.error("[extractDocuments] Upload network error:", rawMessage);
     throw {
       code: "network_error",
-      message: "Die Verbindung zum Backend ist fehlgeschlagen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern.",
+      message: "Die Verbindung zum Backend ist fehlgeschlagen. Bitte erneut versuchen.",
       requestId: null,
     } as ExtractError;
   }
-  clearTimeout(timeoutId);
 
-  const requestId = response.headers.get("X-Request-ID") || null;
+  if (!startResponse.ok) {
+    let body: any = null;
+    try { body = await startResponse.json(); } catch { /* ignore */ }
+    throw {
+      code: body?.error?.code || `http_${startResponse.status}`,
+      message: body?.error?.message || `Upload fehlgeschlagen (Status ${startResponse.status})`,
+      requestId: null,
+    } as ExtractError;
+  }
 
-  if (!response.ok) {
-    let structured: ApiErrorResponse | null = null;
-    try {
-      const body = await response.json();
-      if (body?.error?.code) {
-        structured = body as ApiErrorResponse;
-      }
-    } catch {
-      // ignore parse errors
-    }
+  const { job_id } = await startResponse.json();
+  if (!job_id) {
+    throw { code: "invalid_response", message: "Keine Job-ID vom Server erhalten.", requestId: null } as ExtractError;
+  }
 
-    if (structured) {
+  // --- Step 2: Poll for results ---
+  onPhaseChange?.("queued");
+  const pollStart = Date.now();
+
+  while (true) {
+    if (Date.now() - pollStart > MAX_POLL_DURATION_MS) {
       throw {
-        code: structured.error.code,
-        message: structured.error.message,
-        requestId: structured.error.request_id || requestId,
+        code: "timeout",
+        message: "Die Analyse hat das Zeitlimit überschritten. Bitte erneut versuchen.",
+        requestId: job_id,
       } as ExtractError;
     }
 
-    // Provide user-friendly messages for common proxy/timeout HTTP errors
-    const isProxyTimeout = response.status === 502 || response.status === 503 || response.status === 504;
-    const userMessage = isProxyTimeout
-      ? "Die Analyse dauert länger als erwartet oder der Proxy hat die Verbindung abgebrochen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern."
-      : response.status === 401
-        ? "Unauthorized – bitte API-Key prüfen."
-        : `Request fehlgeschlagen (Status ${response.status})`;
-    console.error(`[extractDocuments] HTTP error ${response.status}`);
-    throw {
-      code: isProxyTimeout ? "proxy_timeout" : response.status === 401 ? "unauthorized" : `http_${response.status}`,
-      message: userMessage,
-      requestId,
-    } as ExtractError;
-  }
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
 
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    throw {
-      code: "invalid_response",
-      message: "Failed to parse response JSON",
-      requestId,
-    } as ExtractError;
-  }
+    let statusResponse: Response;
+    try {
+      statusResponse = await fetch(
+        `${supabaseUrl}/functions/v1/extract-status?job_id=${job_id}`,
+        { headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` } },
+      );
+    } catch {
+      // Transient network error during polling — keep trying
+      console.warn("[extractDocuments] Polling network error, retrying…");
+      continue;
+    }
 
-  if (!data || !Array.isArray(data.entities) || !Array.isArray(data.relationships)) {
-    throw {
-      code: "invalid_response",
-      message: "Invalid response structure from backend",
-      requestId,
-    } as ExtractError;
-  }
+    if (!statusResponse.ok) {
+      // Transient server error — keep trying
+      console.warn(`[extractDocuments] Poll returned ${statusResponse.status}, retrying…`);
+      await statusResponse.text(); // consume body
+      continue;
+    }
 
-  return {
-    data: data as ExtractResponse,
-    requestId,
-  };
+    const job = await statusResponse.json();
+
+    if (job.status === "completed") {
+      onPhaseChange?.("completed");
+
+      const data = job.result as ExtractResponse;
+      if (!data || !Array.isArray(data.entities) || !Array.isArray(data.relationships)) {
+        throw {
+          code: "invalid_response",
+          message: "Ungültige Antwortstruktur vom Backend.",
+          requestId: job_id,
+        } as ExtractError;
+      }
+
+      return { data, requestId: job_id };
+    }
+
+    if (job.status === "failed") {
+      onPhaseChange?.("failed");
+      throw {
+        code: job.error_code || "processing_error",
+        message: job.error_message || "Die Analyse ist fehlgeschlagen. Bitte erneut versuchen.",
+        requestId: job_id,
+      } as ExtractError;
+    }
+
+    // Update phase for UI
+    if (job.status === "processing") {
+      onPhaseChange?.("processing");
+    }
+  }
 }
 
 export function isExtractError(err: unknown): err is ExtractError {
