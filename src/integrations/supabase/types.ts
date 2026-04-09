@@ -19,9 +19,12 @@ export type Database = {
           created_at: string
           error_code: string | null
           error_message: string | null
+          failed_at: string | null
           file_count: number
           id: string
+          last_error: string | null
           result: Json | null
+          retry_count: number
           status: string
           updated_at: string
         }
@@ -29,9 +32,12 @@ export type Database = {
           created_at?: string
           error_code?: string | null
           error_message?: string | null
+          failed_at?: string | null
           file_count?: number
           id?: string
+          last_error?: string | null
           result?: Json | null
+          retry_count?: number
           status?: string
           updated_at?: string
         }
@@ -39,9 +45,12 @@ export type Database = {
           created_at?: string
           error_code?: string | null
           error_message?: string | null
+          failed_at?: string | null
           file_count?: number
           id?: string
+          last_error?: string | null
           result?: Json | null
+          retry_count?: number
           status?: string
           updated_at?: string
         }
