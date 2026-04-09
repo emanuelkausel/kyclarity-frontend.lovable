@@ -53,13 +53,16 @@ export async function extractDocuments(files: File[]): Promise<ExtractResult> {
     if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
       throw {
         code: "timeout",
-        message: "Request timed out. The document may be too complex — try with fewer pages.",
+        message: "Die Analyse dauert länger als erwartet oder der Proxy hat die Verbindung abgebrochen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern.",
         requestId: null,
       } as ExtractError;
     }
+    // Provide a clear message instead of generic "Failed to fetch"
+    const rawMessage = fetchError instanceof Error ? fetchError.message : String(fetchError);
+    console.error("[extractDocuments] Network error:", rawMessage);
     throw {
       code: "network_error",
-      message: fetchError instanceof Error ? fetchError.message : "Network request failed",
+      message: "Die Verbindung zum Backend ist fehlgeschlagen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern.",
       requestId: null,
     } as ExtractError;
   }
@@ -86,9 +89,17 @@ export async function extractDocuments(files: File[]): Promise<ExtractResult> {
       } as ExtractError;
     }
 
+    // Provide user-friendly messages for common proxy/timeout HTTP errors
+    const isProxyTimeout = response.status === 502 || response.status === 503 || response.status === 504;
+    const userMessage = isProxyTimeout
+      ? "Die Analyse dauert länger als erwartet oder der Proxy hat die Verbindung abgebrochen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern."
+      : response.status === 401
+        ? "Unauthorized – bitte API-Key prüfen."
+        : `Request fehlgeschlagen (Status ${response.status})`;
+    console.error(`[extractDocuments] HTTP error ${response.status}`);
     throw {
-      code: response.status === 401 ? "unauthorized" : `http_${response.status}`,
-      message: `Request failed with status ${response.status}`,
+      code: isProxyTimeout ? "proxy_timeout" : response.status === 401 ? "unauthorized" : `http_${response.status}`,
+      message: userMessage,
       requestId,
     } as ExtractError;
   }
