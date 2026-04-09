@@ -204,6 +204,10 @@ const translations: Record<Language, Translations> = {
       error: "Fehler",
       processingFiles: "Datei(en) werden verarbeitet…",
       extractionSuccess: "Extraktion erfolgreich abgeschlossen",
+      uploading: "Dokumente werden hochgeladen…",
+      queued: "Analyse in Warteschlange…",
+      extracting: "Daten werden extrahiert – bei gescannten PDFs kann das mehrere Minuten dauern…",
+      scannedHint: "Bei gescannten PDFs kann die Analyse mehrere Minuten dauern.",
       analyzing: "Dokumente werden analysiert…",
     },
     dropzone: {
