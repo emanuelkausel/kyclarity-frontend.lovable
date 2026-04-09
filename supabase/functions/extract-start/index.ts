@@ -15,6 +15,7 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
     const formData = await req.formData();
@@ -27,7 +28,7 @@ serve(async (req) => {
       );
     }
 
-    // Create job record — the DB trigger will fire pg_net to extract-process
+    // Create job record
     const { data: job, error: jobError } = await supabase
       .from("extract_jobs")
       .insert({ file_count: files.length, status: "queued" })
@@ -39,7 +40,7 @@ serve(async (req) => {
       throw new Error(`Failed to create job: ${jobError?.message}`);
     }
 
-    // Upload files to storage
+    // Upload files to storage FIRST
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const filePath = `${job.id}/${i}_${file.name}`;
@@ -49,7 +50,6 @@ serve(async (req) => {
 
       if (uploadError) {
         console.error("Failed to upload file:", uploadError.message);
-        // Clean up job on failure
         await supabase.from("extract_jobs").update({
           status: "failed",
           error_code: "upload_failed",
@@ -59,7 +59,32 @@ serve(async (req) => {
       }
     }
 
-    console.log(`Job ${job.id} created with ${files.length} file(s). Trigger will start processing.`);
+    console.log(`Job ${job.id} created with ${files.length} file(s). Files uploaded, triggering processing...`);
+
+    // Directly invoke extract-process AFTER files are uploaded (don't rely on DB trigger)
+    const processUrl = `${supabaseUrl}/functions/v1/extract-process`;
+    try {
+      const processResponse = await fetch(processUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${anonKey}`,
+          "apikey": anonKey,
+        },
+        body: JSON.stringify({ job_id: job.id }),
+      });
+
+      if (!processResponse.ok) {
+        const errText = await processResponse.text();
+        console.error(`extract-process invocation failed (${processResponse.status}):`, errText);
+        // Don't fail the job creation — extract-process may still run via other means
+      } else {
+        console.log(`extract-process invoked successfully for job ${job.id}`);
+      }
+    } catch (invokeErr) {
+      console.error("Failed to invoke extract-process:", invokeErr);
+      // Non-fatal: the job is created and files are uploaded
+    }
 
     return new Response(
       JSON.stringify({ job_id: job.id }),
