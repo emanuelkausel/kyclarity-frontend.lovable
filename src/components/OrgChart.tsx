@@ -39,6 +39,8 @@ interface Relationship {
   type: string;
   from: string;
   to: string;
+  from_entity_id?: string | null;
+  to_entity_id?: string | null;
   percentage?: number;
   ownership_percent?: number | null;
   ownership_basis?: string;
