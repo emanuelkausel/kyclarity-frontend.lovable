@@ -39,6 +39,8 @@ interface Relationship {
   type: string;
   from: string;
   to: string;
+  from_entity_id?: string | null;
+  to_entity_id?: string | null;
   percentage?: number;
   ownership_percent?: number | null;
   ownership_basis?: string;
@@ -98,8 +100,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       }
     });
 
-    // Resolve a from/to value to an entity ID (handles both ID and name references)
-    const resolveEntityRef = (ref: string): string => {
+    // Resolve a from/to value to an entity ID
+    // Prefer from_entity_id/to_entity_id (stable IDs from backend), fall back to name resolution
+    const resolveEntityRef = (ref: string, stableId?: string | null): string => {
+      // Use stable entity ID if provided and it maps to a known entity
+      if (stableId && entityMap.has(stableId)) return stableId;
       if (entityMap.has(ref)) return ref;
       const byName = nameToId.get(ref.toLowerCase().trim());
       if (byName) return byName;
@@ -126,10 +131,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       .map((r) => {
         const t = (r.type || "").toLowerCase();
         const inferredPct = t.includes("sole_shareholder") ? 100 : undefined;
-        // Extract ownership percentage from various possible locations
         const attrs = r.attributes || {};
         const computed = (attrs.computed || {}) as Record<string, unknown>;
-        // Try percentage field, then ownership_percent, then nested attrs
         const rawPct = r.percentage ?? r.ownership_percent;
         const ownershipPct = (typeof rawPct === 'number' ? rawPct : null) ?? 
                            (typeof attrs.ownership_pct === 'number' ? attrs.ownership_pct : null) ?? 
@@ -137,8 +140,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                            inferredPct;
         return {
           ...r,
-          from: resolveEntityRef(r.from),
-          to: resolveEntityRef(r.to),
+          from: resolveEntityRef(r.from, r.from_entity_id),
+          to: resolveEntityRef(r.to, r.to_entity_id),
           percentage: ownershipPct,
         };
       });

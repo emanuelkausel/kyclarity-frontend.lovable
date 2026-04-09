@@ -6,6 +6,7 @@ export interface Entity {
   id: string;
   type: string;
   name: string;
+  display_name?: string;
   canonical_name: string;
   jurisdiction: string | null;
   registration_number: string | null;
@@ -20,6 +21,8 @@ export interface Relationship {
   id: string;
   from: string;
   to: string;
+  from_entity_id?: string | null;
+  to_entity_id?: string | null;
   type: string;
   ownership_percent: number | null;
   ownership_basis: string | null;
@@ -56,6 +59,9 @@ export interface ExtractResponse {
   entities: Entity[];
   relationships: Relationship[];
   ubo_analysis: UboAnalysis;
+  graph?: { target_entity_id?: string | null };
+  partial?: boolean;
+  processing_errors?: unknown[];
 }
 
 export interface ApiError {
