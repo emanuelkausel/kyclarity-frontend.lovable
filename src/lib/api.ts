@@ -89,9 +89,17 @@ export async function extractDocuments(files: File[]): Promise<ExtractResult> {
       } as ExtractError;
     }
 
+    // Provide user-friendly messages for common proxy/timeout HTTP errors
+    const isProxyTimeout = response.status === 502 || response.status === 503 || response.status === 504;
+    const userMessage = isProxyTimeout
+      ? "Die Analyse dauert länger als erwartet oder der Proxy hat die Verbindung abgebrochen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern."
+      : response.status === 401
+        ? "Unauthorized – bitte API-Key prüfen."
+        : `Request fehlgeschlagen (Status ${response.status})`;
+    console.error(`[extractDocuments] HTTP error ${response.status}`);
     throw {
-      code: response.status === 401 ? "unauthorized" : `http_${response.status}`,
-      message: `Request failed with status ${response.status}`,
+      code: isProxyTimeout ? "proxy_timeout" : response.status === 401 ? "unauthorized" : `http_${response.status}`,
+      message: userMessage,
       requestId,
     } as ExtractError;
   }
