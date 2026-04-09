@@ -7,7 +7,12 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const BACKEND_TIMEOUT_MS = 540_000; // 9 minutes
+/** How long to poll the backend before giving up (8 minutes). */
+const POLL_TIMEOUT_MS = 480_000;
+/** Interval between status polls. */
+const POLL_INTERVAL_MS = 4_000;
+/** Timeout for individual HTTP requests (upload / poll). */
+const HTTP_TIMEOUT_MS = 30_000;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -36,11 +41,30 @@ serve(async (req) => {
     );
   }
 
+  // Return 202 immediately; do the real work in the background via waitUntil.
+  const processingPromise = processJob(supabase, jobId);
+
+  // @ts-ignore — EdgeRuntime.waitUntil keeps the isolate alive after response
+  if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
+    EdgeRuntime.waitUntil(processingPromise);
+  }
+
+  return new Response(
+    JSON.stringify({ accepted: true, job_id: jobId }),
+    { status: 202, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Background processing
+// ---------------------------------------------------------------------------
+
+async function processJob(supabase: any, jobId: string) {
   try {
-    // Update status to processing
+    // Mark as processing
     await supabase.from("extract_jobs").update({ status: "processing" }).eq("id", jobId);
 
-    // List files in storage
+    // 1. Download files from storage
     const { data: fileList, error: listError } = await supabase.storage
       .from("extract-uploads")
       .list(jobId);
@@ -49,10 +73,8 @@ serve(async (req) => {
       throw new Error(`No files found in storage for job ${jobId}: ${listError?.message || "empty"}`);
     }
 
-    // Download files and build FormData
     const formData = new FormData();
     for (const fileInfo of fileList) {
-      // Skip .emptyFolderPlaceholder
       if (fileInfo.name.startsWith(".")) continue;
 
       const { data: fileData, error: dlError } = await supabase.storage
@@ -64,12 +86,11 @@ serve(async (req) => {
         continue;
       }
 
-      // Remove the index prefix (e.g., "0_document.pdf" → "document.pdf")
       const originalName = fileInfo.name.replace(/^\d+_/, "");
       formData.append("files", fileData, originalName);
     }
 
-    // Call the KYClarity backend
+    // 2. POST /jobs on the KYClarity backend → get backend_job_id
     const apiKey = Deno.env.get("KYCLARITY_API_KEY")?.trim();
     const backendUrl = (Deno.env.get("KYCLARITY_BACKEND_URL") ?? Deno.env.get("BACKEND_URL"))?.trim();
 
@@ -78,62 +99,122 @@ serve(async (req) => {
     }
 
     const normalizedBase = backendUrl.replace(/\/+$/, "");
-    const targetUrl = normalizedBase.endsWith("/extract") ? normalizedBase : `${normalizedBase}/extract`;
+    const jobsUrl = `${normalizedBase}/jobs`;
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), BACKEND_TIMEOUT_MS);
+    const createController = new AbortController();
+    const createTimeout = setTimeout(() => createController.abort(), HTTP_TIMEOUT_MS);
 
-    let backendResponse: Response;
+    let createResponse: Response;
     try {
-      backendResponse = await fetch(targetUrl, {
+      createResponse = await fetch(jobsUrl, {
         method: "POST",
         headers: {
           "X-API-Key": apiKey,
           Authorization: `Bearer ${apiKey}`,
         },
         body: formData,
-        signal: controller.signal,
+        signal: createController.signal,
       });
     } catch (fetchError) {
-      clearTimeout(timeoutId);
+      clearTimeout(createTimeout);
       if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
-        throw new Error("Backend processing timed out after 9 minutes");
+        throw new Error("Backend job creation timed out");
       }
       throw fetchError;
     }
-    clearTimeout(timeoutId);
+    clearTimeout(createTimeout);
 
-    if (!backendResponse.ok) {
-      const errorText = await backendResponse.text();
-      throw new Error(`Backend returned ${backendResponse.status}: ${errorText.substring(0, 500)}`);
+    if (!createResponse.ok) {
+      const errorText = await createResponse.text();
+      throw new Error(`Backend POST /jobs returned ${createResponse.status}: ${errorText.substring(0, 500)}`);
     }
 
-    const result = await backendResponse.json();
+    const createResult = await createResponse.json();
+    const backendJobId = createResult.job_id;
+    if (!backendJobId) {
+      throw new Error("Backend did not return a job_id");
+    }
 
-    // Store result
-    await supabase.from("extract_jobs").update({
-      status: "completed",
-      result,
-    }).eq("id", jobId);
+    console.log(`Job ${jobId}: backend job created → ${backendJobId}`);
 
-    console.log(`Job ${jobId} completed successfully`);
+    // 3. Poll GET /jobs/{backend_job_id} until terminal state
+    const pollUrl = `${normalizedBase}/jobs/${backendJobId}`;
+    const pollStart = Date.now();
 
-    // Clean up storage files
-    try {
-      const filePaths = fileList
-        .filter((f) => !f.name.startsWith("."))
-        .map((f) => `${jobId}/${f.name}`);
-      if (filePaths.length > 0) {
-        await supabase.storage.from("extract-uploads").remove(filePaths);
+    while (true) {
+      if (Date.now() - pollStart > POLL_TIMEOUT_MS) {
+        throw new Error(`Backend job ${backendJobId} did not complete within ${POLL_TIMEOUT_MS / 1000}s`);
       }
-    } catch (cleanupErr) {
-      console.error("Storage cleanup error (non-fatal):", cleanupErr);
+
+      await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+
+      let statusResponse: Response;
+      try {
+        const pollController = new AbortController();
+        const pollTimeout = setTimeout(() => pollController.abort(), HTTP_TIMEOUT_MS);
+        statusResponse = await fetch(pollUrl, {
+          headers: {
+            "X-API-Key": apiKey,
+            Authorization: `Bearer ${apiKey}`,
+          },
+          signal: pollController.signal,
+        });
+        clearTimeout(pollTimeout);
+      } catch {
+        console.warn(`Job ${jobId}: poll network error, retrying…`);
+        continue;
+      }
+
+      if (!statusResponse.ok) {
+        console.warn(`Job ${jobId}: poll returned ${statusResponse.status}, retrying…`);
+        await statusResponse.text();
+        continue;
+      }
+
+      const backendJob = await statusResponse.json();
+      const status = backendJob.status;
+
+      if (status === "completed") {
+        const result = backendJob.result;
+        if (!result || !Array.isArray(result.entities) || !Array.isArray(result.relationships)) {
+          throw new Error("Backend returned completed but with invalid result structure");
+        }
+
+        await supabase.from("extract_jobs").update({
+          status: "completed",
+          result,
+        }).eq("id", jobId);
+
+        console.log(`Job ${jobId} completed successfully`);
+        break;
+      }
+
+      if (status === "failed" || status === "timed_out") {
+        const lastError = backendJob.last_error;
+        const errorMessage = typeof lastError === "object" && lastError?.details
+          ? lastError.details
+          : (backendJob.error_message || "Backend processing failed");
+
+        await supabase.from("extract_jobs").update({
+          status: "failed",
+          error_code: lastError?.type || "processing_error",
+          error_message: errorMessage,
+          last_error: typeof lastError === "object" ? JSON.stringify(lastError) : errorMessage,
+          failed_at: new Date().toISOString(),
+        }).eq("id", jobId);
+
+        console.error(`Job ${jobId} failed: ${errorMessage}`);
+        break;
+      }
+
+      // Still processing — update our timestamp so stale detection doesn't trigger
+      await supabase.from("extract_jobs").update({
+        status: status === "queued" ? "queued" : "processing",
+      }).eq("id", jobId);
     }
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    // Clean up storage
+    cleanupStorage(supabase, jobId, fileList);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown processing error";
     console.error(`extract-process error for job ${jobId}:`, message);
@@ -142,22 +223,31 @@ serve(async (req) => {
       status: "failed",
       error_code: "processing_error",
       error_message: message,
+      last_error: message,
+      failed_at: new Date().toISOString(),
     }).eq("id", jobId);
 
-    // Clean up storage
+    // Clean up storage on failure too
     try {
       const { data: fileList } = await supabase.storage.from("extract-uploads").list(jobId);
       if (fileList?.length) {
-        const paths = fileList.filter((f) => !f.name.startsWith(".")).map((f) => `${jobId}/${f.name}`);
-        if (paths.length > 0) await supabase.storage.from("extract-uploads").remove(paths);
+        cleanupStorage(supabase, jobId, fileList);
       }
     } catch {
-      // ignore cleanup errors
+      // ignore
     }
-
-    return new Response(
-      JSON.stringify({ error: message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
   }
-});
+}
+
+async function cleanupStorage(supabase: any, jobId: string, fileList: any[]) {
+  try {
+    const paths = fileList
+      .filter((f: any) => !f.name.startsWith("."))
+      .map((f: any) => `${jobId}/${f.name}`);
+    if (paths.length > 0) {
+      await supabase.storage.from("extract-uploads").remove(paths);
+    }
+  } catch (err) {
+    console.error("Storage cleanup error (non-fatal):", err);
+  }
+}
