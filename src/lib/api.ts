@@ -53,13 +53,16 @@ export async function extractDocuments(files: File[]): Promise<ExtractResult> {
     if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
       throw {
         code: "timeout",
-        message: "Request timed out. The document may be too complex — try with fewer pages.",
+        message: "Die Analyse dauert länger als erwartet oder der Proxy hat die Verbindung abgebrochen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern.",
         requestId: null,
       } as ExtractError;
     }
+    // Provide a clear message instead of generic "Failed to fetch"
+    const rawMessage = fetchError instanceof Error ? fetchError.message : String(fetchError);
+    console.error("[extractDocuments] Network error:", rawMessage);
     throw {
       code: "network_error",
-      message: fetchError instanceof Error ? fetchError.message : "Network request failed",
+      message: "Die Verbindung zum Backend ist fehlgeschlagen. Bitte erneut versuchen; die Backend-Analyse kann bei gescannten PDFs länger dauern.",
       requestId: null,
     } as ExtractError;
   }
