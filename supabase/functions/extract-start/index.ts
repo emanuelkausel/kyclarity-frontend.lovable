@@ -61,29 +61,28 @@ serve(async (req) => {
 
     console.log(`Job ${job.id} created with ${files.length} file(s). Files uploaded, triggering processing...`);
 
-    // Directly invoke extract-process AFTER files are uploaded (don't rely on DB trigger)
+    // Fire-and-forget: invoke extract-process AFTER files are uploaded
+    // Do NOT await — extract-process runs for minutes; we return immediately
     const processUrl = `${supabaseUrl}/functions/v1/extract-process`;
-    try {
-      const processResponse = await fetch(processUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${anonKey}`,
-          "apikey": anonKey,
-        },
-        body: JSON.stringify({ job_id: job.id }),
-      });
+    const fireAndForget = fetch(processUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${anonKey}`,
+        "apikey": anonKey,
+      },
+      body: JSON.stringify({ job_id: job.id }),
+    }).then((res) => {
+      if (!res.ok) console.error(`extract-process returned ${res.status} for job ${job.id}`);
+      else console.log(`extract-process accepted job ${job.id}`);
+    }).catch((err) => {
+      console.error("Failed to invoke extract-process:", err);
+    });
 
-      if (!processResponse.ok) {
-        const errText = await processResponse.text();
-        console.error(`extract-process invocation failed (${processResponse.status}):`, errText);
-        // Don't fail the job creation — extract-process may still run via other means
-      } else {
-        console.log(`extract-process invoked successfully for job ${job.id}`);
-      }
-    } catch (invokeErr) {
-      console.error("Failed to invoke extract-process:", invokeErr);
-      // Non-fatal: the job is created and files are uploaded
+    // Keep edge function alive until the fire-and-forget fetch completes its handshake
+    // @ts-ignore — EdgeRuntime.waitUntil is available in Supabase Edge Functions
+    if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
+      EdgeRuntime.waitUntil(fireAndForget);
     }
 
     return new Response(
