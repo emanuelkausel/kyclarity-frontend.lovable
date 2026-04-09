@@ -124,21 +124,28 @@ async function processJob(supabase: any, jobId: string) {
     }
     clearTimeout(createTimeout);
 
+    const createResponseText = await createResponse.text();
+    console.log(`Job ${jobId}: POST /jobs → status=${createResponse.status}, url=${jobsUrl}, body=${createResponseText.substring(0, 500)}`);
+
     if (!createResponse.ok) {
-      const errorText = await createResponse.text();
-      throw new Error(`Backend POST /jobs returned ${createResponse.status}: ${errorText.substring(0, 500)}`);
+      throw new Error(`Backend POST /jobs returned ${createResponse.status}: ${createResponseText.substring(0, 500)}`);
     }
 
-    const createResult = await createResponse.json();
+    let createResult: any;
+    try {
+      createResult = JSON.parse(createResponseText);
+    } catch {
+      throw new Error(`Backend POST /jobs returned non-JSON: ${createResponseText.substring(0, 200)}`);
+    }
+
     const backendJobId = createResult.job_id;
     if (!backendJobId) {
-      throw new Error("Backend did not return a job_id");
+      throw new Error(`Backend did not return a job_id. Response keys: ${Object.keys(createResult).join(", ")}, body: ${createResponseText.substring(0, 300)}`);
     }
-
-    console.log(`Job ${jobId}: backend job created → ${backendJobId}`);
 
     // 3. Poll GET /jobs/{backend_job_id} until terminal state
     const pollUrl = `${normalizedBase}/jobs/${backendJobId}`;
+    console.log(`Job ${jobId}: backend job created → ${backendJobId}, polling at ${pollUrl}`);
     const pollStart = Date.now();
 
     while (true) {
