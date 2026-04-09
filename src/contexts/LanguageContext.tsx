@@ -19,6 +19,10 @@ interface Translations {
     error: string;
     processingFiles: string;
     extractionSuccess: string;
+    uploading: string;
+    queued: string;
+    extracting: string;
+    scannedHint: string;
     analyzing: string;
   };
   dropzone: {
