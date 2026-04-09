@@ -984,11 +984,14 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   // Render SVG arrows between levels
   const renderArrows = () => {
     const arrows: JSX.Element[] = [];
-    
+    if (entityPositions.size === 0 || ownershipLinks.length === 0) return arrows;
+
+    // Collect all label positions first to detect overlaps
+    const labelInfos: { index: number; rawX: number; rawY: number; link: OwnershipLink; startX: number; startY: number; endX: number; endY: number; midY: number }[] = [];
+
     ownershipLinks.forEach((link, index) => {
       const fromPos = entityPositions.get(link.fromId);
       const toPos = entityPositions.get(link.toId);
-      
       if (!fromPos || !toPos) return;
 
       const startX = fromPos.x;
@@ -996,6 +999,55 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       const endX = toPos.x;
       const endY = toPos.y - toPos.height / 2 - 2;
       const midY = (startY + endY) / 2;
+
+      if (link.percentage !== undefined) {
+        labelInfos.push({ index, rawX: (startX + endX) / 2, rawY: midY, link, startX, startY, endX, endY, midY });
+      }
+    });
+
+    // Resolve overlapping labels: shift labels that are too close to each other
+    const LABEL_W = 48;
+    const LABEL_H = 22;
+    const resolvedLabels = new Map<number, { x: number; y: number }>();
+
+    // Sort by x so we can push overlapping labels apart
+    const sorted = [...labelInfos].sort((a, b) => a.rawX - b.rawX || a.rawY - b.rawY);
+    sorted.forEach((info) => {
+      let lx = info.rawX;
+      let ly = info.rawY;
+
+      // Check against already-placed labels
+      for (const placed of resolvedLabels.values()) {
+        const overlapX = Math.abs(lx - placed.x) < LABEL_W;
+        const overlapY = Math.abs(ly - placed.y) < LABEL_H;
+        if (overlapX && overlapY) {
+          // Shift this label along the arrow curve — offset toward the source
+          const dx = info.startX - info.endX;
+          const dy = info.startY - info.endY;
+          const len = Math.sqrt(dx * dx + dy * dy) || 1;
+          // Move 30% toward the source along the line
+          lx = info.rawX + (dx / len) * 40;
+          ly = info.rawY + (dy / len) * 20;
+        }
+      }
+      resolvedLabels.set(info.index, { x: lx, y: ly });
+    });
+
+    // Now render all arrows with adjusted label positions
+    ownershipLinks.forEach((link, index) => {
+      const fromPos = entityPositions.get(link.fromId);
+      const toPos = entityPositions.get(link.toId);
+      if (!fromPos || !toPos) return;
+
+      const startX = fromPos.x;
+      const startY = fromPos.y + fromPos.height / 2 + 2;
+      const endX = toPos.x;
+      const endY = toPos.y - toPos.height / 2 - 2;
+      const midY = (startY + endY) / 2;
+
+      const labelPos = resolvedLabels.get(index);
+      const labelX = labelPos?.x ?? (startX + endX) / 2;
+      const labelY = labelPos?.y ?? midY;
 
       arrows.push(
         <g key={`arrow-${index}`}>
@@ -1010,18 +1062,18 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           {link.percentage !== undefined && (
             <g>
               <rect
-                x={(startX + endX) / 2 - 20}
-                y={midY - 10}
-                width="40"
-                height="20"
+                x={labelX - 24}
+                y={labelY - 12}
+                width="48"
+                height="22"
                 rx="4"
                 fill="hsl(var(--background))"
                 stroke="hsl(var(--border))"
                 strokeWidth="1"
               />
               <text
-                x={(startX + endX) / 2}
-                y={midY + 4}
+                x={labelX}
+                y={labelY + 3}
                 textAnchor="middle"
                 fontSize="11"
                 fontWeight="600"
