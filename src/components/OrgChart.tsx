@@ -131,10 +131,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       .map((r) => {
         const t = (r.type || "").toLowerCase();
         const inferredPct = t.includes("sole_shareholder") ? 100 : undefined;
-        // Extract ownership percentage from various possible locations
         const attrs = r.attributes || {};
         const computed = (attrs.computed || {}) as Record<string, unknown>;
-        // Try percentage field, then ownership_percent, then nested attrs
         const rawPct = r.percentage ?? r.ownership_percent;
         const ownershipPct = (typeof rawPct === 'number' ? rawPct : null) ?? 
                            (typeof attrs.ownership_pct === 'number' ? attrs.ownership_pct : null) ?? 
@@ -142,8 +140,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                            inferredPct;
         return {
           ...r,
-          from: resolveEntityRef(r.from),
-          to: resolveEntityRef(r.to),
+          from: resolveEntityRef(r.from, r.from_entity_id),
+          to: resolveEntityRef(r.to, r.to_entity_id),
           percentage: ownershipPct,
         };
       });
