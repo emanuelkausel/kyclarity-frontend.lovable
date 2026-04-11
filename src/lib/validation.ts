@@ -5,14 +5,16 @@ export const EntitySchema = z.object({
   id: z.string(),
   type: z.string(),
   name: z.string(),
+  display_name: z.string().optional(),
   canonical_name: z.string().optional().default(""),
   jurisdiction: z.union([z.string(), z.null()]).optional().default(null),
   registration_number: z.union([z.string(), z.null()]).optional().default(null),
   address: z.union([z.string(), z.null()]).optional().default(null),
   source_file: z.union([z.string(), z.null()]).optional().default(null),
   page: z.union([z.number(), z.null()]).optional().default(null),
-  evidence_text: z.string().optional().default(""),
+  evidence_text: z.union([z.string(), z.null()]).optional().default(null),
   confidence: z.enum(["high", "medium", "low"]).optional().default("medium"),
+  legacy_id: z.union([z.string(), z.null()]).optional().default(null),
 }).passthrough();
 
 // Schema for relationship
@@ -20,13 +22,16 @@ export const RelationshipSchema = z.object({
   id: z.string(),
   from: z.string(),
   to: z.string(),
+  from_entity_id: z.union([z.string(), z.null()]).optional().default(null),
+  to_entity_id: z.union([z.string(), z.null()]).optional().default(null),
   type: z.string(),
   ownership_percent: z.union([z.number(), z.null()]).optional().default(null),
   ownership_basis: z.union([z.string(), z.null()]).optional().default(null),
   source_file: z.union([z.string(), z.null()]).optional().default(null),
   page: z.union([z.number(), z.null()]).optional().default(null),
-  evidence_text: z.string().optional().default(""),
+  evidence_text: z.union([z.string(), z.null()]).optional().default(null),
   confidence: z.enum(["high", "medium", "low"]).optional().default("medium"),
+  legacy_id: z.union([z.string(), z.null()]).optional().default(null),
 }).passthrough();
 
 // UBO Analysis schemas
