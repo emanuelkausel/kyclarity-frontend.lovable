@@ -28,7 +28,7 @@ interface Entity {
 // Helper to extract display info from backend entity
 const getEntityInfo = (entity: Entity) => {
   return {
-    name: entity.name || "",
+    name: (entity as any).display_name || entity.name || "",
     jurisdiction: entity.jurisdiction || undefined,
     registrationNumber: entity.registration_number || undefined,
     address: typeof entity.address === "string" ? entity.address : undefined,
