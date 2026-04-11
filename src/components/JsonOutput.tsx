@@ -1,29 +1,36 @@
-import { Copy, Check, Download } from "lucide-react";
+import { Copy, Check, Download, Shield, ShieldOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { sanitizeForExport } from "@/lib/gdpr";
+import type { ExtractResponse } from "@/lib/types";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface JsonOutputProps {
-  data: object | null;
+  data: ExtractResponse | null;
   isProcessing: boolean;
 }
 
 export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
   const [copied, setCopied] = useState(false);
-  const { t } = useLanguage();
+  const [privacyMode, setPrivacyMode] = useState(true);
+  const { t, language } = useLanguage();
+  const de = language === "de";
+
+  const displayData = data && privacyMode ? sanitizeForExport(data) : data;
 
   const handleCopy = async () => {
-    if (data) {
-      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
+    if (displayData) {
+      await navigator.clipboard.writeText(JSON.stringify(displayData, null, 2));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
   };
 
   const handleDownload = () => {
-    if (data) {
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    if (displayData) {
+      const blob = new Blob([JSON.stringify(displayData, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -62,6 +69,37 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
         
         {data && !isProcessing && (
           <div className="flex items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={privacyMode ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setPrivacyMode(!privacyMode)}
+                  className="h-8 px-3 gap-1.5"
+                >
+                  {privacyMode ? (
+                    <Shield className="w-4 h-4" />
+                  ) : (
+                    <ShieldOff className="w-4 h-4" />
+                  )}
+                  <span className="text-xs">
+                    {de ? "DSGVO" : "GDPR"}
+                  </span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="max-w-[220px] text-xs">
+                  {privacyMode
+                    ? (de
+                        ? "DSGVO-Modus aktiv: Personenbezogene Daten (Adressen, Evidenztexte, Quelldateien) werden ausgeblendet."
+                        : "GDPR mode active: Personal data (addresses, evidence texts, source files) are hidden.")
+                    : (de
+                        ? "DSGVO-Modus deaktiviert: Alle Felder werden angezeigt. Achtung bei Weitergabe!"
+                        : "GDPR mode off: All fields are shown. Be careful when sharing!")}
+                </p>
+              </TooltipContent>
+            </Tooltip>
+
             <Button
               variant="ghost"
               size="sm"
@@ -100,10 +138,21 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
         <pre className="text-sm font-mono text-foreground whitespace-pre-wrap">
           {isProcessing 
             ? t.output.analyzing
-            : JSON.stringify(data, null, 2)
+            : JSON.stringify(displayData, null, 2)
           }
         </pre>
       </div>
+
+      {data && !isProcessing && privacyMode && (
+        <div className="px-4 py-2 border-t border-border bg-primary/5 flex items-center gap-2">
+          <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
+          <p className="text-xs text-muted-foreground">
+            {de
+              ? "Personenbezogene Felder (Adressen, Evidenztexte, Quelldateien) wurden gemäß DSGVO-Datenminimierung entfernt."
+              : "Personal data fields (addresses, evidence texts, source files) removed per GDPR data minimization."}
+          </p>
+        </div>
+      )}
     </div>
   );
 };

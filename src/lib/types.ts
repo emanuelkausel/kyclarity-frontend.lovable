@@ -13,8 +13,9 @@ export interface Entity {
   address: string | null;
   source_file: string | null;
   page: number | null;
-  evidence_text: string;
+  evidence_text: string | null;
   confidence: Confidence;
+  legacy_id?: string | null;
 }
 
 export interface Relationship {
@@ -28,8 +29,9 @@ export interface Relationship {
   ownership_basis: string | null;
   source_file: string | null;
   page: number | null;
-  evidence_text: string;
+  evidence_text: string | null;
   confidence: Confidence;
+  legacy_id?: string | null;
 }
 
 export interface UboListItem {

@@ -29,7 +29,7 @@ const Index = () => {
   const [extractedData, setExtractedData] = useState<ExtractResponse | null>(null);
   const [error, setError] = useState<ExtractError | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
   const hasValidFiles = selectedFiles.length > 0 && selectedFiles.every((f) => validateFile(f) === null);
@@ -254,8 +254,13 @@ const Index = () => {
 
       {/* Footer */}
       <footer className="border-t border-border mt-24 py-8">
-        <div className="container mx-auto px-6 text-center text-sm text-muted-foreground">
-          {t.footer}
+        <div className="container mx-auto px-6 text-center space-y-2">
+          <p className="text-sm text-muted-foreground">{t.footer}</p>
+          <p className="text-xs text-muted-foreground/70">
+            {language === "de"
+              ? "Hochgeladene Dokumente werden ausschließlich zur Analyse verarbeitet und unmittelbar nach Abschluss gelöscht. Es erfolgt keine dauerhafte Speicherung personenbezogener Daten."
+              : "Uploaded documents are processed solely for analysis and deleted immediately after completion. No personal data is stored permanently."}
+          </p>
         </div>
       </footer>
     </div>
