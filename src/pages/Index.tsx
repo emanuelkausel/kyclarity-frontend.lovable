@@ -29,7 +29,7 @@ const Index = () => {
   const [extractedData, setExtractedData] = useState<ExtractResponse | null>(null);
   const [error, setError] = useState<ExtractError | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
   const hasValidFiles = selectedFiles.length > 0 && selectedFiles.every((f) => validateFile(f) === null);
