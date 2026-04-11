@@ -284,44 +284,54 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       owns.get(link.fromId)!.add(link.toId);
     });
 
-    // Build hierarchical levels starting with UBOs at the top
-    // UBOs = all natural persons (type: "person") who directly hold shares
+    // Build hierarchical levels
+    // Strategy: Find the target entity (most-owned company), put all its direct
+    // owners on Level 0 together (persons AND companies side by side), then BFS down.
     const levels: Level[] = [];
     const assigned = new Set<string>();
-    
-    // Level 0: UBOs = natural persons who own shares in entities
-    const personsWhoOwnShares = Array.from(allEntityIds).filter((id) => {
-      const entity = entityMap.get(id);
-      if (!entity) return false;
-      const entityType = String(entity.type || "").toLowerCase();
-      const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
-      const ownsEntities = owns.has(id) && owns.get(id)!.size > 0;
-      return isPerson && ownsEntities;
-    });
-    
-    // Also include entities explicitly marked as UBOs
-    const explicitUbos = Array.from(uboIds).filter((id) => entityMap.has(id) && !personsWhoOwnShares.includes(id));
-    const uboLevel = [...personsWhoOwnShares, ...explicitUbos];
-    
-    if (uboLevel.length > 0) {
-      levels.push({ entityIds: uboLevel, label: "UBOs (Wirtschaftlich Berechtigte)" });
-      uboLevel.forEach((id) => assigned.add(id));
+
+    // Identify target entity: the entity owned by the most other entities,
+    // or the graph.target_entity_id if provided
+    const dataWithGraph = data as OrgChartData & { graph?: { target_entity_id?: string | null } };
+    let targetEntityId: string | null = dataWithGraph.graph?.target_entity_id || null;
+
+    if (!targetEntityId) {
+      // Heuristic: entity with most incoming ownership links
+      let maxOwners = 0;
+      allEntityIds.forEach((id) => {
+        const ownerCount = ownedBy.get(id)?.size ?? 0;
+        if (ownerCount > maxOwners) {
+          maxOwners = ownerCount;
+          targetEntityId = id;
+        }
+      });
     }
-    
-    // Then find remaining root entities (own others but not owned by anyone, excluding UBOs)
-    // These are typically holding companies or other legal entities at the top
+
+    // Level 0: All direct owners of the target entity, side by side
+    const directOwners = targetEntityId ? Array.from(ownedBy.get(targetEntityId) || []) : [];
+
+    // Also find root entities that are not direct owners of target but own other things
     const rootEntities = Array.from(allEntityIds).filter(
-      (id) => !assigned.has(id) && (!ownedBy.has(id) || ownedBy.get(id)!.size === 0)
+      (id) => !directOwners.includes(id) && (!ownedBy.has(id) || ownedBy.get(id)!.size === 0)
     );
-    
-    // Add root entities as next level if they exist
-    if (rootEntities.length > 0) {
-      levels.push({ entityIds: rootEntities, label: "Holdinggesellschaften" });
-      rootEntities.forEach((id) => assigned.add(id));
+
+    // Combine all top-level owners into one level
+    const topLevel = [...directOwners, ...rootEntities.filter((id) => !directOwners.includes(id))];
+
+    if (topLevel.length > 0) {
+      // Check if any are UBOs for labeling
+      const hasUbos = topLevel.some((id) => {
+        const entity = entityMap.get(id);
+        if (!entity) return false;
+        const entityType = String(entity.type || "").toLowerCase();
+        return entityType === "person" || entityType === "natural_person" || entityType === "individual" || uboIds.has(id);
+      });
+      levels.push({ entityIds: topLevel, label: hasUbos ? "Eigentümer / UBOs" : "Eigentümer" });
+      topLevel.forEach((id) => assigned.add(id));
     }
 
     // Build remaining levels via BFS (owned entities)
-    let currentLevelIds = [...uboLevel, ...rootEntities];
+    let currentLevelIds = [...topLevel];
 
     while (currentLevelIds.length > 0) {
       const nextLevel: string[] = [];
