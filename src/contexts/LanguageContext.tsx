@@ -144,7 +144,7 @@ const translations: Record<Language, Translations> = {
         description: "Your data is processed securely and not stored.",
       },
     },
-    footer: "© 2024 KYClarity. Enterprise KYC Document Processing.",
+    footer: "© 2026 KYClarity. Enterprise KYC Document Processing.",
     errors: {
       serverError: "Server error",
       processingError: "Error during processing",
@@ -240,7 +240,7 @@ const translations: Record<Language, Translations> = {
         description: "Ihre Daten werden sicher verarbeitet und nicht gespeichert.",
       },
     },
-    footer: "© 2024 KYClarity. Enterprise KYC Document Processing.",
+    footer: "© 2026 KYClarity. Enterprise KYC Document Processing.",
     errors: {
       serverError: "Server-Fehler",
       processingError: "Fehler bei der Verarbeitung",
