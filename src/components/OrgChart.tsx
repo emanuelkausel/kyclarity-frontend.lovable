@@ -331,7 +331,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     }
 
     // Build remaining levels via BFS (owned entities)
-    let currentLevelIds = [...uboLevel, ...rootEntities];
+    let currentLevelIds = [...topLevel];
 
     while (currentLevelIds.length > 0) {
       const nextLevel: string[] = [];
