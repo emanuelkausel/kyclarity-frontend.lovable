@@ -1,5 +1,6 @@
 import { FileText, Shield } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export const Header = () => {
@@ -18,11 +19,12 @@ export const Header = () => {
               <p className="text-xs text-muted-foreground">{t.header.subtitle}</p>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground mr-2">
               <FileText className="w-4 h-4" />
               <span>{t.header.tagline}</span>
             </div>
+            <ThemeToggle />
             <LanguageSwitcher />
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Header } from "@/components/Header";
 import { DropZone } from "@/components/DropZone";
 import { FileList } from "@/components/FileList";
@@ -6,7 +7,8 @@ import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
 import { UboAnalysisPanel } from "@/components/UboAnalysisPanel";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
-import { StatusBadge } from "@/components/StatusBadge";
+import { ProgressStepper } from "@/components/ProgressStepper";
+import { ResultDashboard } from "@/components/ResultDashboard";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -17,11 +19,22 @@ import { validateKycData } from "@/lib/validation";
 import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
 import { validateFile } from "@/lib/types";
 
-/** Estimate processing time based on total file size: 30s base + 15s per MB, min 30s */
+/** Estimate processing time based on total file size */
 function getEstimatedSeconds(files: File[]): number {
   const totalMB = files.reduce((sum, f) => sum + f.size, 0) / (1024 * 1024);
   return Math.max(30, Math.round(30 + totalMB * 15));
 }
+
+const fadeUp = {
+  initial: { opacity: 0, y: 16 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] },
+};
+
+const stagger = {
+  animate: { transition: { staggerChildren: 0.1 } },
+};
 
 const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
@@ -29,6 +42,7 @@ const Index = () => {
   const [extractedData, setExtractedData] = useState<ExtractResponse | null>(null);
   const [error, setError] = useState<ExtractError | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
+  const [currentPhase, setCurrentPhase] = useState<AnalysisPhase | undefined>();
   const { t, language } = useLanguage();
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
@@ -49,6 +63,7 @@ const Index = () => {
   };
 
   const handlePhaseChange = (phase: AnalysisPhase) => {
+    setCurrentPhase(phase);
     switch (phase) {
       case "uploading":
         setStatusMessage(t.status.uploading);
@@ -66,6 +81,7 @@ const Index = () => {
     if (!hasValidFiles) return;
 
     setStatus("analyzing");
+    setCurrentPhase("uploading");
     setStatusMessage(t.status.uploading);
     setExtractedData(null);
     setError(null);
@@ -74,6 +90,7 @@ const Index = () => {
       const result = await extractDocuments(selectedFiles, handlePhaseChange);
       setExtractedData(result.data);
       setStatus("success");
+      setCurrentPhase("completed");
       setStatusMessage(t.status.extractionSuccess);
     } catch (err) {
       setStatus("error");
@@ -94,6 +111,7 @@ const Index = () => {
     setExtractedData(null);
     setError(null);
     setStatusMessage("");
+    setCurrentPhase(undefined);
   };
 
   const handleJsonImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -118,67 +136,69 @@ const Index = () => {
     if (jsonInputRef.current) jsonInputRef.current.value = "";
   };
 
-  // Map internal status to StatusBadge status
-  const badgeStatus = status === "files_selected" ? "idle" : status === "analyzing" ? "processing" : status;
-
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      
+
       <main className="container mx-auto px-6 py-12 max-w-4xl">
-        {/* Hero Section */}
-        <div className="text-center mb-12">
-          <h2 className="text-3xl font-semibold text-foreground mb-3">
-            {t.hero.title}
-          </h2>
-          <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            {t.hero.description}
-          </p>
+        {/* Hero Section with gradient */}
+        <div className="relative mb-12">
+          {/* Subtle radial gradient background */}
+          <div className="absolute inset-0 -top-12 -mx-6 overflow-hidden pointer-events-none" aria-hidden>
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] rounded-full bg-primary/5 blur-3xl" />
+            <div className="absolute top-8 left-1/3 w-[400px] h-[200px] rounded-full bg-primary/3 blur-2xl" />
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }}
+            className="relative text-center"
+          >
+            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-3 tracking-tight">
+              {t.hero.title}
+            </h2>
+            <p className="text-muted-foreground text-lg max-w-2xl mx-auto leading-relaxed">
+              {t.hero.description}
+            </p>
+          </motion.div>
         </div>
 
-        {/* Status */}
-        <div className="flex justify-center mb-8">
-          <StatusBadge status={badgeStatus} message={statusMessage || undefined} />
+        {/* Progress Stepper (replaces StatusBadge) */}
+        <div className="mb-8">
+          <ProgressStepper status={status} phase={currentPhase} message={statusMessage || undefined} />
         </div>
 
         {/* Drop Zone */}
-        <div className="mb-6">
-          <DropZone 
-            onFilesSelected={handleFilesSelected} 
-            isProcessing={status === "analyzing"} 
+        <motion.div {...fadeUp} className="mb-6">
+          <DropZone
+            onFilesSelected={handleFilesSelected}
+            isProcessing={status === "analyzing"}
             disabled={status === "analyzing"}
             estimatedSeconds={getEstimatedSeconds(selectedFiles)}
           />
-        </div>
+        </motion.div>
 
         {/* File List */}
-        {selectedFiles.length > 0 && status !== "analyzing" && (
-          <div className="mb-6">
-            <FileList files={selectedFiles} onRemove={handleRemoveFile} />
-          </div>
-        )}
+        <AnimatePresence>
+          {selectedFiles.length > 0 && status !== "analyzing" && (
+            <motion.div {...fadeUp} className="mb-6">
+              <FileList files={selectedFiles} onRemove={handleRemoveFile} />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Action Buttons */}
-        <div className="flex justify-center gap-3 mb-8">
+        <motion.div {...fadeUp} className="flex justify-center gap-3 mb-8">
           {(status === "files_selected" || (status === "error" && selectedFiles.length > 0)) && (
-            <Button
-              onClick={handleAnalyze}
-              disabled={!hasValidFiles}
-              size="lg"
-              className="gap-2"
-            >
+            <Button onClick={handleAnalyze} disabled={!hasValidFiles} size="lg" className="gap-2">
               <Play className="w-4 h-4" />
               {t.actions.analyze}
             </Button>
           )}
 
           {(status === "success" || status === "error") && (
-            <Button
-              variant="outline"
-              onClick={handleReset}
-              size="lg"
-              className="gap-2"
-            >
+            <Button variant="outline" onClick={handleReset} size="lg" className="gap-2">
               <RotateCcw className="w-4 h-4" />
               {t.actions.reset}
             </Button>
@@ -193,63 +213,67 @@ const Index = () => {
                 onChange={handleJsonImport}
                 className="hidden"
               />
-              <Button
-                variant="outline"
-                onClick={() => jsonInputRef.current?.click()}
-                className="gap-2"
-              >
+              <Button variant="outline" onClick={() => jsonInputRef.current?.click()} className="gap-2">
                 <FileJson className="w-4 h-4" />
                 {t.jsonImport.button}
               </Button>
             </>
           )}
-        </div>
+        </motion.div>
 
         {/* Error Display */}
-        {status === "error" && error && (
-          <div className="mb-8">
-            <ErrorDisplay error={error} />
-          </div>
-        )}
+        <AnimatePresence>
+          {status === "error" && error && (
+            <motion.div {...fadeUp} className="mb-8">
+              <ErrorDisplay error={error} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Result Dashboard */}
+        <AnimatePresence>
+          {extractedData && status === "success" && (
+            <motion.div {...fadeUp} className="mb-8">
+              <ResultDashboard data={extractedData} />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* UBO Analysis */}
-        {extractedData?.ubo_analysis && (
-          <div className="mb-8">
-            <UboAnalysisPanel analysis={extractedData.ubo_analysis} />
-          </div>
-        )}
+        <AnimatePresence>
+          {extractedData?.ubo_analysis && (
+            <motion.div {...fadeUp} className="mb-8">
+              <UboAnalysisPanel analysis={extractedData.ubo_analysis} />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Org Chart */}
-        {extractedData && extractedData.entities.length > 0 && (
-          <div className="mb-8">
-            <OrgChart data={extractedData} />
-          </div>
-        )}
+        <AnimatePresence>
+          {extractedData && extractedData.entities.length > 0 && (
+            <motion.div {...fadeUp} className="mb-8">
+              <OrgChart data={extractedData} />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* JSON Output */}
-        <JsonOutput 
-          data={extractedData} 
-          isProcessing={status === "analyzing"} 
-        />
+        <motion.div {...fadeUp}>
+          <JsonOutput data={extractedData} isProcessing={status === "analyzing"} />
+        </motion.div>
 
         {/* Features */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16">
-          <FeatureCard 
-            icon={Zap}
-            title={t.features.fast.title}
-            description={t.features.fast.description}
-          />
-          <FeatureCard 
-            icon={FileText}
-            title={t.features.formats.title}
-            description={t.features.formats.description}
-          />
-          <FeatureCard 
-            icon={Lock}
-            title={t.features.gdpr.title}
-            description={t.features.gdpr.description}
-          />
-        </div>
+        <motion.div
+          variants={stagger}
+          initial="initial"
+          whileInView="animate"
+          viewport={{ once: true, amount: 0.3 }}
+          className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16"
+        >
+          <FeatureCard icon={Zap} title={t.features.fast.title} description={t.features.fast.description} delay={0} />
+          <FeatureCard icon={FileText} title={t.features.formats.title} description={t.features.formats.description} delay={0.1} />
+          <FeatureCard icon={Lock} title={t.features.gdpr.title} description={t.features.gdpr.description} delay={0.2} />
+        </motion.div>
       </main>
 
       {/* Footer */}
@@ -271,16 +295,24 @@ interface FeatureCardProps {
   icon: React.ElementType;
   title: string;
   description: string;
+  delay?: number;
 }
 
-const FeatureCard = ({ icon: Icon, title, description }: FeatureCardProps) => (
-  <div className="p-6 rounded-xl border border-border bg-card hover:shadow-card transition-all duration-200">
+const FeatureCard = ({ icon: Icon, title, description, delay = 0 }: FeatureCardProps) => (
+  <motion.div
+    initial={{ opacity: 0, y: 16 }}
+    whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true }}
+    transition={{ duration: 0.4, delay, ease: [0.25, 0.46, 0.45, 0.94] }}
+    whileHover={{ y: -4, transition: { duration: 0.2 } }}
+    className="p-6 rounded-xl border border-border bg-card hover:shadow-card-hover transition-shadow duration-200"
+  >
     <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
       <Icon className="w-5 h-5 text-primary" />
     </div>
     <h3 className="font-medium text-foreground mb-2">{title}</h3>
     <p className="text-sm text-muted-foreground">{description}</p>
-  </div>
+  </motion.div>
 );
 
 export default Index;
