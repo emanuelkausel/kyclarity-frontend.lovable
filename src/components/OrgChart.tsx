@@ -65,6 +65,7 @@ interface OwnershipLink {
   fromId: string;
   toId: string;
   percentage?: number;
+  relationType?: string;
 }
 
 interface Level {
@@ -267,7 +268,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         const parsed = parseFloat(r.percentage);
         if (!isNaN(parsed)) pct = parsed;
       }
-      return { fromId: r.from, toId: r.to, percentage: pct };
+      return { fromId: r.from, toId: r.to, percentage: pct, relationType: r.type };
     });
 
 
