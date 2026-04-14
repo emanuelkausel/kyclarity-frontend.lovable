@@ -544,7 +544,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     try {
       const previousExpanded = new Set(expandedNodes);
       setExpandedNodes(new Set(allNodeIds));
-      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // Reset zoom/pan to 1:1 so getBoundingClientRect is accurate
+      const prevZoom = zoom;
+      const prevPan = { ...pan };
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      await new Promise((resolve) => setTimeout(resolve, 400));
 
       // Force position recalculation for arrows
       const chartRect = chartRef.current.getBoundingClientRect();
@@ -571,7 +577,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         },
       });
 
+      // Restore previous state
       setExpandedNodes(previousExpanded);
+      setZoom(prevZoom);
+      setPan(prevPan);
 
       const link = document.createElement("a");
       link.download = "organigramm.png";
@@ -591,7 +600,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     try {
       const previousExpanded = new Set(expandedNodes);
       setExpandedNodes(new Set(allNodeIds));
-      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // Reset zoom/pan to 1:1 so getBoundingClientRect is accurate
+      const prevZoom = zoom;
+      const prevPan = { ...pan };
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      await new Promise((resolve) => setTimeout(resolve, 400));
 
       // Force position recalculation for arrows
       const chartRect = chartRef.current.getBoundingClientRect();
@@ -619,7 +634,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         },
       });
 
+      // Restore previous state
       setExpandedNodes(previousExpanded);
+      setZoom(prevZoom);
+      setPan(prevPan);
 
       const img = new Image();
       img.src = dataUrl;
