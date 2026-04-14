@@ -760,15 +760,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             textY += 0.18;
           };
 
-          // Add visible info
-          if (info.jurisdiction) {
-            addInfoLine("Sitz", info.jurisdiction);
-          }
-          if (info.registrationNumber) {
-            addInfoLine("Reg.", info.registrationNumber);
-          }
-          if (info.address) {
-            addInfoLine("Adresse", info.address);
+          // Add visible info — person vs company
+          if (isPerson) {
+            if (info.address) addInfoLine("Adresse", info.address);
+          } else {
+            if (info.jurisdiction) addInfoLine("Sitz", info.jurisdiction);
+            if (info.registrationNumber) addInfoLine("Reg.", info.registrationNumber);
+            if (info.address) addInfoLine("Adresse", info.address);
           }
         });
 
