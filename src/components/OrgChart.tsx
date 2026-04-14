@@ -1321,7 +1321,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       </div>
 
       {/* UBO Section */}
-      {ubos.length > 0 && (
+      {hasConfirmedUbos && ubos.length > 0 && (
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
           <div className="flex items-center gap-2 mb-3">
             <Users className="w-4 h-4 text-primary" />
