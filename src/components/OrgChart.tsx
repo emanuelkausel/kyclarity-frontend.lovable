@@ -655,7 +655,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           const entityType = String(entity.type || "").toLowerCase();
           const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
           const isFoundation = entity.name.toLowerCase().includes("stiftung") || entityType === "foundation";
-          const isUBO = uboIds.has(entity.id);
+          const isUBO = hasConfirmedUbos && uboIds.has(entity.id);
 
           // Determine colors
           let fillColor = "FFFFFF";
