@@ -1,5 +1,5 @@
-import { useMemo, useState, useRef, useEffect } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation } from "lucide-react";
+import { useMemo, useState, useRef, useEffect, useCallback } from "react";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -420,10 +420,95 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     return { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount: allOwnershipRels.length };
   }, [data]);
 
-  // Get all node IDs for expand/collapse
+  // Detect connected components (separate structures) for multi-page rendering
+  const graphs = useMemo(() => {
+    if (levels.length === 0) return [{ levels, ownershipLinks, entityIds: new Set<string>() }];
+
+    const allIds = new Set<string>();
+    levels.forEach((l) => l.entityIds.forEach((id) => allIds.add(id)));
+
+    // Build undirected adjacency
+    const adj = new Map<string, Set<string>>();
+    allIds.forEach((id) => adj.set(id, new Set()));
+    ownershipLinks.forEach((link) => {
+      if (!adj.has(link.fromId)) adj.set(link.fromId, new Set());
+      if (!adj.has(link.toId)) adj.set(link.toId, new Set());
+      adj.get(link.fromId)!.add(link.toId);
+      adj.get(link.toId)!.add(link.fromId);
+    });
+
+    // BFS to find connected components
+    const visited = new Set<string>();
+    const components: Set<string>[] = [];
+
+    allIds.forEach((id) => {
+      if (visited.has(id)) return;
+      const component = new Set<string>();
+      const queue = [id];
+      while (queue.length > 0) {
+        const current = queue.shift()!;
+        if (visited.has(current)) continue;
+        visited.add(current);
+        component.add(current);
+        adj.get(current)?.forEach((neighbor) => {
+          if (!visited.has(neighbor) && allIds.has(neighbor)) queue.push(neighbor);
+        });
+      }
+      if (component.size > 0) components.push(component);
+    });
+
+    if (components.length <= 1) {
+      return [{ levels, ownershipLinks, entityIds: allIds }];
+    }
+
+    // Sort components by size (largest first)
+    components.sort((a, b) => b.size - a.size);
+
+    return components.map((compIds) => ({
+      levels: levels
+        .map((l) => ({ ...l, entityIds: l.entityIds.filter((id) => compIds.has(id)) }))
+        .filter((l) => l.entityIds.length > 0),
+      ownershipLinks: ownershipLinks.filter((l) => compIds.has(l.fromId) || compIds.has(l.toId)),
+      entityIds: compIds,
+    }));
+  }, [levels, ownershipLinks]);
+
+  const [currentGraphIndex, setCurrentGraphIndex] = useState(0);
+
+  // Reset page when data changes
+  useEffect(() => {
+    setCurrentGraphIndex(0);
+  }, [graphs.length]);
+
+  const safeIndex = Math.min(currentGraphIndex, graphs.length - 1);
+  const currentGraph = graphs[safeIndex] || graphs[0];
+  const currentLevels = currentGraph?.levels ?? [];
+  const currentLinks = currentGraph?.ownershipLinks ?? [];
+
+  // Get a label for the current graph (use the most prominent entity name)
+  const getGraphLabel = useCallback(
+    (graph: typeof graphs[0], idx: number) => {
+      if (!graph || graph.levels.length === 0) return `${language === "de" ? "Struktur" : "Structure"} ${idx + 1}`;
+      // Find the "target" entity — the one with most incoming links, or first company
+      const companyIds = graph.levels
+        .flatMap((l) => l.entityIds)
+        .filter((id) => {
+          const e = entityMap.get(id);
+          if (!e) return false;
+          const t = (e.type || "").toLowerCase();
+          return t !== "person" && t !== "natural_person" && t !== "individual";
+        });
+      const targetId = companyIds[companyIds.length - 1] || graph.levels[0]?.entityIds[0];
+      const entity = targetId ? entityMap.get(targetId) : undefined;
+      return entity ? ((entity as any).display_name || entity.name) : `${language === "de" ? "Struktur" : "Structure"} ${idx + 1}`;
+    },
+    [entityMap, language],
+  );
+
+  // Get all node IDs for expand/collapse (scoped to current graph)
   const allNodeIds = useMemo(() => {
-    return levels.flatMap((level) => level.entityIds);
-  }, [levels]);
+    return currentLevels.flatMap((level) => level.entityIds);
+  }, [currentLevels]);
 
   // Auto-expand all nodes on initial load
   useEffect(() => {
@@ -920,7 +1005,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       window.removeEventListener("resize", updatePositions);
       resizeObserver?.disconnect();
     };
-  }, [levels, expandedNodes, chartStyle]);
+  }, [currentLevels, expandedNodes, chartStyle, safeIndex]);
 
   const ubos = useMemo(() => {
     return Array.from(uboIds)
@@ -953,7 +1038,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     );
   }
 
-  if (levels.length === 0) {
+  if (currentLevels.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center">
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
@@ -978,8 +1063,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     const info = getEntityInfo(entity);
 
-    const owners = ownershipLinks.filter((l) => l.toId === entity.id);
-    const owned = ownershipLinks.filter((l) => l.fromId === entity.id);
+    const owners = currentLinks.filter((l) => l.toId === entity.id);
+    const owned = currentLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
 
     return (
@@ -1071,7 +1156,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   // Render SVG arrows between levels
   const renderArrows = () => {
     const arrows: JSX.Element[] = [];
-    if (entityPositions.size === 0 || ownershipLinks.length === 0) return arrows;
+    if (entityPositions.size === 0 || currentLinks.length === 0) return arrows;
 
     const chartBounds = chartRef.current?.getBoundingClientRect();
     const chartWidth = chartBounds?.width ?? 0;
@@ -1179,7 +1264,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       return { x: best.x, y: best.y, midY };
     };
 
-    ownershipLinks.forEach((link, index) => {
+    currentLinks.forEach((link, index) => {
       const fromPos = entityPositions.get(link.fromId);
       const toPos = entityPositions.get(link.toId);
       if (!fromPos || !toPos) return;
@@ -1254,7 +1339,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <div>
             <h3 className="font-semibold text-foreground">{t.orgChart.title}</h3>
             <p className="text-xs text-muted-foreground">
-              {entityMap.size} {t.orgChart.entities} • {ownershipConnectionCount} {t.orgChart.connections}
+              {currentGraph.entityIds.size || entityMap.size} {t.orgChart.entities} • {currentLinks.length} {t.orgChart.connections}
+              {graphs.length > 1 && ` • ${language === "de" ? "Struktur" : "Structure"} ${safeIndex + 1}/${graphs.length}`}
             </p>
           </div>
         </div>
@@ -1352,13 +1438,56 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </div>
       )}
 
+      {/* Pagination for multiple structures */}
+      {graphs.length > 1 && (
+        <div className="flex items-center justify-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCurrentGraphIndex((i) => Math.max(0, i - 1))}
+            disabled={safeIndex === 0}
+            className="h-8"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+
+          <div className="flex items-center gap-2 flex-wrap justify-center">
+            {graphs.map((g, i) => (
+              <button
+                key={i}
+                onClick={() => setCurrentGraphIndex(i)}
+                className={cn(
+                  "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border truncate max-w-[180px]",
+                  i === safeIndex
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-card text-muted-foreground border-border hover:bg-muted"
+                )}
+                title={getGraphLabel(g, i)}
+              >
+                {getGraphLabel(g, i)}
+              </button>
+            ))}
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCurrentGraphIndex((i) => Math.min(graphs.length - 1, i + 1))}
+            disabled={safeIndex === graphs.length - 1}
+            className="h-8"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+      )}
+
       {/* DAG Chart */}
       <div
         ref={chartRef}
         className="rounded-xl border border-border bg-card p-6 overflow-x-auto relative"
         style={{ 
-          minHeight: levels.length > 1 
-            ? `${Math.max(300, levels.length * 200 + 100)}px` 
+          minHeight: currentLevels.length > 1 
+            ? `${Math.max(300, currentLevels.length * 200 + 100)}px` 
             : "200px",
           minWidth: "fit-content",
           fontFamily: chartStyle.fontFamily,
@@ -1393,13 +1522,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         <div 
           className="relative z-10 flex flex-col items-center py-8"
           style={{
-            gap: entityMap.size <= 4 ? "100px" : entityMap.size <= 8 ? "140px" : "120px"
+            gap: currentGraph.entityIds.size <= 4 ? "100px" : currentGraph.entityIds.size <= 8 ? "140px" : "120px"
           }}
         >
-          {levels.map((level, levelIndex) => {
+          {currentLevels.map((level, levelIndex) => {
             const entitiesInLevel = level.entityIds.length;
-            // Limit entities per row for better layout
-            const maxPerRow = entityMap.size > 8 ? 4 : 3;
+            const maxPerRow = currentGraph.entityIds.size > 8 ? 4 : 3;
             
             return (
               <div key={levelIndex} className="flex flex-col items-center w-full">
@@ -1416,7 +1544,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                   className={cn(
                     "flex justify-center",
                     entitiesInLevel <= 4 ? "flex-nowrap" : "flex-wrap",
-                    entityMap.size > 8 ? "gap-3" : "gap-4"
+                    currentGraph.entityIds.size > 8 ? "gap-3" : "gap-4"
                   )}
                   style={{
                     maxWidth: entitiesInLevel > maxPerRow ? `${maxPerRow * 320}px` : undefined,
