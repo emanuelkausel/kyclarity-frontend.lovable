@@ -1199,9 +1199,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           />
           {(() => {
             const roleLabel = formatRelationshipLabel(link.relationType, language);
-            const labelText = link.percentage !== undefined
-              ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
-              : roleLabel;
+            // For partnership roles, always show role label, never percentage
+            const isPartnershipRole = ["general_partner_of", "limited_partner_of"].includes((link.relationType || "").toLowerCase());
+            const labelText = isPartnershipRole
+              ? roleLabel
+              : (link.percentage !== undefined
+                ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
+                : roleLabel);
             if (!labelText) return null;
             const textWidth = Math.max(LABEL_W, labelText.length * 7 + 16);
             return (
