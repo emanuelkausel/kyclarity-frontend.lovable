@@ -18,6 +18,23 @@ serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
+    const ALLOWED_MIME_TYPES = new Set([
+      "application/pdf",
+      "text/plain",
+      "text/csv",
+      "application/json",
+      "text/markdown",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/tiff",
+      "image/bmp",
+    ]);
+    const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+    const MAX_FILE_COUNT = 10;
+
     const formData = await req.formData();
     const files = formData.getAll("files") as File[];
 
@@ -26,6 +43,28 @@ serve(async (req) => {
         JSON.stringify({ error: { code: "no_files", message: "No files provided" } }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
+    }
+
+    if (files.length > MAX_FILE_COUNT) {
+      return new Response(
+        JSON.stringify({ error: { code: "too_many_files", message: `Maximum ${MAX_FILE_COUNT} files allowed` } }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    for (const file of files) {
+      if (file.size > MAX_FILE_BYTES) {
+        return new Response(
+          JSON.stringify({ error: { code: "file_too_large", message: `File "${file.name}" exceeds 10 MB limit` } }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      if (file.type && !ALLOWED_MIME_TYPES.has(file.type)) {
+        return new Response(
+          JSON.stringify({ error: { code: "invalid_file_type", message: `File type "${file.type}" is not allowed` } }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
     }
 
     // Create job record
