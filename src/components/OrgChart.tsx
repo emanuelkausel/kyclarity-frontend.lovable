@@ -65,12 +65,35 @@ interface OwnershipLink {
   fromId: string;
   toId: string;
   percentage?: number;
+  relationType?: string;
 }
 
 interface Level {
   entityIds: string[];
   label?: string;
 }
+
+const formatRelationshipLabel = (type: string | undefined, lang: string): string | undefined => {
+  if (!type) return undefined;
+  const t = type.toLowerCase();
+  const de = lang === "de";
+  const labels: Record<string, [string, string]> = {
+    general_partner_of: ["Komplementär", "General Partner"],
+    limited_partner_of: ["Kommanditist", "Limited Partner"],
+    managing_director_of: ["Geschäftsführer", "Managing Director"],
+    director_of: ["Direktor", "Director"],
+    beneficiary_of: ["Begünstigter", "Beneficiary"],
+    beneficiary_of_foundation: ["Begünstigter", "Beneficiary"],
+    founder_of_foundation: ["Stifter", "Founder"],
+    foundation_board_member_of: ["Stiftungsvorstand", "Board Member"],
+    trustee_of: ["Treuhänder", "Trustee"],
+    settlor_of: ["Treugeber", "Settlor"],
+    supervisory_board_member_of: ["Aufsichtsrat", "Supervisory Board"],
+    controls: ["Kontrolle", "Control"],
+  };
+  const pair = labels[t];
+  return pair ? (de ? pair[0] : pair[1]) : undefined;
+};
 
 export const OrgChart = ({ data }: OrgChartProps) => {
   const { t, language } = useLanguage();
@@ -118,16 +141,33 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         t === "ownership" ||
         t === "owns" ||
         t === "shareholding" ||
+        t === "shareholder_of" ||
         t === "owns_share_capital" ||
+        t === "general_partner_of" ||
+        t === "limited_partner_of" ||
+        t === "beneficiary_of" ||
+        t === "beneficiary_of_foundation" ||
+        t === "founder_of_foundation" ||
+        t === "foundation_board_member_of" ||
+        t === "trustee_of" ||
+        t === "settlor_of" ||
+        t === "controls" ||
         t.includes("ownership") ||
         t.includes("owns") ||
         t.includes("shareholder") ||
-        t.includes("shareholding")
+        t.includes("shareholding") ||
+        t.includes("partner")
       );
     };
 
     const ownershipRels = data.relationships
-      .filter((r) => isOwnershipType(r.type))
+      .filter((r) => {
+        // Skip self-referencing and non-structural relationships
+        if (r.from_entity_id && r.to_entity_id && r.from_entity_id === r.to_entity_id) return false;
+        const rt = (r.type || "").toLowerCase();
+        if (rt === "registered_at" || rt === "mentioned_in" || rt === "other_role") return false;
+        return isOwnershipType(rt);
+      })
       .map((r) => {
         const t = (r.type || "").toLowerCase();
         const inferredPct = t.includes("sole_shareholder") ? 100 : undefined;
@@ -145,7 +185,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           percentage: ownershipPct,
         };
       });
-
 
     // Merge ownership chains from ubo_analysis
     const dataWithAnalysis = data as OrgChartData & {
@@ -256,7 +295,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         const parsed = parseFloat(r.percentage);
         if (!isNaN(parsed)) pct = parsed;
       }
-      return { fromId: r.from, toId: r.to, percentage: pct };
+      return { fromId: r.from, toId: r.to, percentage: pct, relationType: r.type };
     });
 
 
@@ -772,26 +811,28 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               });
             }
 
-            // Add percentage label
-            if (link.percentage !== undefined) {
-              const labelX = (fromCenterX + toCenterX) / 2 - 0.35;
+            // Add label (percentage or relationship type)
+            const roleLabel = formatRelationshipLabel(link.relationType, language);
+            const pptLabelText = link.percentage !== undefined
+              ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
+              : roleLabel;
+            if (pptLabelText) {
+              const labelW = Math.max(0.7, pptLabelText.length * 0.08 + 0.2);
+              const labelX = (fromCenterX + toCenterX) / 2 - labelW / 2;
               const labelY = midY - 0.14;
 
               slide.addShape("roundRect", {
                 x: labelX,
                 y: labelY,
-                w: 0.7,
+                w: labelW,
                 h: 0.28,
                 fill: { color: "6366F1" },
                 rectRadius: 0.1,
               });
-              const pctText = Number.isInteger(link.percentage) 
-                ? `${link.percentage}%` 
-                : `${link.percentage.toFixed(2)}%`;
-              slide.addText(pctText, {
+              slide.addText(pptLabelText, {
                 x: labelX,
                 y: labelY,
-                w: 0.7,
+                w: labelW,
                 h: 0.28,
                 fontSize: 9,
                 bold: true,
@@ -1123,30 +1164,38 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             strokeOpacity="0.7"
             markerEnd="url(#arrowhead)"
           />
-          {link.percentage !== undefined && (
-            <g>
-              <rect
-                x={labelX - LABEL_W / 2}
-                y={labelY - LABEL_H / 2}
-                width={LABEL_W}
-                height={LABEL_H}
-                rx="6"
-                fill="hsl(var(--background))"
-                stroke="hsl(var(--border))"
-                strokeWidth="1"
-              />
-              <text
-                x={labelX}
-                y={labelY + 4}
-                textAnchor="middle"
-                fontSize="12"
-                fontWeight="700"
-                fill={chartStyle.primaryColor}
-              >
-                {Number.isInteger(link.percentage) ? link.percentage : link.percentage.toFixed(2)}%
-              </text>
-            </g>
-          )}
+          {(() => {
+            const roleLabel = formatRelationshipLabel(link.relationType, language);
+            const labelText = link.percentage !== undefined
+              ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
+              : roleLabel;
+            if (!labelText) return null;
+            const textWidth = Math.max(LABEL_W, labelText.length * 7 + 16);
+            return (
+              <g>
+                <rect
+                  x={labelX - textWidth / 2}
+                  y={labelY - LABEL_H / 2}
+                  width={textWidth}
+                  height={LABEL_H}
+                  rx="6"
+                  fill="hsl(var(--background))"
+                  stroke="hsl(var(--border))"
+                  strokeWidth="1"
+                />
+                <text
+                  x={labelX}
+                  y={labelY + 4}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight="600"
+                  fill={chartStyle.primaryColor}
+                >
+                  {labelText}
+                </text>
+              </g>
+            );
+          })()}
         </g>
       );
     });

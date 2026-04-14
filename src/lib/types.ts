@@ -52,9 +52,16 @@ export interface UboChain {
 
 export interface UboAnalysis {
   ubo_list: UboListItem[];
+  ownership_ubos?: UboListItem[];
+  foundation_ubos?: UboListItem[];
+  control_ubos?: UboListItem[];
+  fallback_ubos?: UboListItem[];
   chains: UboChain[];
   notes: string[];
   unresolved_ambiguities: string[];
+  target_entity?: string | null;
+  target_entity_id?: string | null;
+  methodology_version?: string | null;
 }
 
 export interface ExtractResponse {
