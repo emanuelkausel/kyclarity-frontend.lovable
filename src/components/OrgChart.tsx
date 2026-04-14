@@ -1294,80 +1294,34 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     const getLabelPosition = (startX: number, startY: number, endX: number, endY: number) => {
       const midY = (startY + endY) / 2;
-      const controlPoints = [
-        { x: (startX + endX) / 2, y: midY },
-        { x: startX + (endX - startX) * 0.22, y: startY + (midY - startY) * 0.7 },
-        { x: startX + (endX - startX) * 0.78, y: midY + (endY - midY) * 0.3 },
-        { x: startX, y: midY - 18 },
-        { x: endX, y: midY + 18 },
-        { x: (startX + endX) / 2, y: startY + 24 },
-      ];
+      // Compute actual bezier midpoint (t=0.5): for cubic M sx sy C sx midY, ex midY, ex ey
+      const bezMidX = (startX + endX) / 2;
+      const bezMidY = startY * 0.125 + midY * 0.375 + midY * 0.375 + endY * 0.125;
 
-      const seen = new Set<string>();
-      const candidates: Array<{ x: number; y: number }> = [];
+      // Only try positions very close to the bezier midpoint
+      const candidates = [
+        { x: bezMidX, y: bezMidY },
+        { x: bezMidX - 28, y: bezMidY },
+        { x: bezMidX + 28, y: bezMidY },
+        { x: bezMidX, y: bezMidY - 16 },
+        { x: bezMidX, y: bezMidY + 16 },
+      ].map((c) => ({
+        x: clamp(c.x, LABEL_W / 2 + 4, Math.max(LABEL_W / 2 + 4, chartWidth - LABEL_W / 2 - 4)),
+        y: clamp(c.y, LABEL_H / 2 + 4, Math.max(LABEL_H / 2 + 4, chartHeight - LABEL_H / 2 - 4)),
+      }));
 
-      controlPoints.forEach((point) => {
-        [
-          { x: point.x, y: point.y },
-          { x: point.x, y: point.y - 22 },
-          { x: point.x, y: point.y + 22 },
-          { x: point.x - 36, y: point.y },
-          { x: point.x + 36, y: point.y },
-          { x: point.x - 52, y: point.y - 18 },
-          { x: point.x + 52, y: point.y - 18 },
-        ].forEach((candidate) => {
-          const clamped = {
-            x: clamp(candidate.x, LABEL_W / 2 + LABEL_MARGIN, Math.max(LABEL_W / 2 + LABEL_MARGIN, chartWidth - LABEL_W / 2 - LABEL_MARGIN)),
-            y: clamp(candidate.y, LABEL_H / 2 + LABEL_MARGIN, Math.max(LABEL_H / 2 + LABEL_MARGIN, chartHeight - LABEL_H / 2 - LABEL_MARGIN)),
-          };
-          const key = `${Math.round(clamped.x)}:${Math.round(clamped.y)}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            candidates.push(clamped);
-          }
-        });
-      });
-
-      const fallback = {
-        x: clamp((startX + endX) / 2, LABEL_W / 2 + LABEL_MARGIN, Math.max(LABEL_W / 2 + LABEL_MARGIN, chartWidth - LABEL_W / 2 - LABEL_MARGIN)),
-        y: clamp(midY - 24, LABEL_H / 2 + LABEL_MARGIN, Math.max(LABEL_H / 2 + LABEL_MARGIN, chartHeight - LABEL_H / 2 - LABEL_MARGIN)),
-      };
-
-      const scoreCandidate = (candidate: { x: number; y: number }) => {
+      let best = { x: candidates[0].x, y: candidates[0].y, rect: { left: 0, right: 0, top: 0, bottom: 0 }, penalty: Infinity };
+      candidates.forEach((c) => {
         const rect = {
-          left: candidate.x - LABEL_W / 2,
-          right: candidate.x + LABEL_W / 2,
-          top: candidate.y - LABEL_H / 2,
-          bottom: candidate.y + LABEL_H / 2,
+          left: c.x - LABEL_W / 2,
+          right: c.x + LABEL_W / 2,
+          top: c.y - LABEL_H / 2,
+          bottom: c.y + LABEL_H / 2,
         };
-
-        let penalty = 0;
-        nodeBoxes.forEach((box) => {
-          if (overlapsRect(rect, box, LABEL_PADDING)) penalty += 1000;
-        });
-        placedLabels.forEach((box) => {
-          if (overlapsRect(rect, box, 4)) penalty += 800;
-        });
-
-        const dxStart = candidate.x - startX;
-        const dyStart = candidate.y - startY;
-        const dxEnd = candidate.x - endX;
-        const dyEnd = candidate.y - endY;
-        const centerDx = candidate.x - fallback.x;
-        const centerDy = candidate.y - fallback.y;
-
-        penalty += Math.hypot(centerDx, centerDy);
-        penalty += Math.min(Math.hypot(dxStart, dyStart), Math.hypot(dxEnd, dyEnd)) * 0.15;
-
-        return { rect, penalty };
-      };
-
-      let best = { ...fallback, rect: scoreCandidate(fallback).rect, penalty: Number.POSITIVE_INFINITY };
-      [...candidates, fallback].forEach((candidate) => {
-        const scored = scoreCandidate(candidate);
-        if (scored.penalty < best.penalty) {
-          best = { ...candidate, rect: scored.rect, penalty: scored.penalty };
-        }
+        let penalty = Math.hypot(c.x - bezMidX, c.y - bezMidY) * 2;
+        nodeBoxes.forEach((box) => { if (overlapsRect(rect, box, 6)) penalty += 500; });
+        placedLabels.forEach((box) => { if (overlapsRect(rect, box, 4)) penalty += 400; });
+        if (penalty < best.penalty) best = { x: c.x, y: c.y, rect, penalty };
       });
 
       placedLabels.push(best.rect);
