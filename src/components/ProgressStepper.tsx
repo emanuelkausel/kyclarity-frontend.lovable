@@ -84,9 +84,9 @@ export const ProgressStepper = ({ status, phase, message }: ProgressStepperProps
                 className={cn(
                   "w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300",
                   state === "completed" && "bg-primary border-primary text-primary-foreground",
-                  state === "active" && "bg-primary/10 border-primary text-primary",
+                  state === "active" && "bg-card border-primary text-primary",
                   state === "pending" && "bg-card border-border text-muted-foreground",
-                  state === "error" && "bg-destructive/10 border-destructive text-destructive"
+                  state === "error" && "bg-card border-destructive text-destructive"
                 )}
               >
                 <Icon className="w-4 h-4" />
