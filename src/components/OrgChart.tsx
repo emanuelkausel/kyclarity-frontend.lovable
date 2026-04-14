@@ -323,19 +323,28 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       owns.get(link.fromId)!.add(link.toId);
     });
 
+    // Detect graph type: ownership vs partnership vs mixed
+    const partnershipTypes = new Set(["general_partner_of", "limited_partner_of"]);
+    const ownershipTypes = new Set(["ownership", "owns", "shareholding", "shareholder_of", "owns_share_capital"]);
+    let hasOwnership = false;
+    let hasPartnership = false;
+    allOwnershipRels.forEach((r) => {
+      const rt = (r.type || "").toLowerCase();
+      if (ownershipTypes.has(rt) || rt.includes("ownership") || rt.includes("owns") || rt.includes("shareholder")) hasOwnership = true;
+      if (partnershipTypes.has(rt)) hasPartnership = true;
+    });
+    const graphType: "ownership" | "partnership" | "mixed" = 
+      hasPartnership && !hasOwnership ? "partnership" :
+      hasPartnership && hasOwnership ? "mixed" : "ownership";
+
     // Build hierarchical levels
-    // Strategy: Find the target entity (most-owned company), put all its direct
-    // owners on Level 0 together (persons AND companies side by side), then BFS down.
     const levels: Level[] = [];
     const assigned = new Set<string>();
 
-    // Identify target entity: the entity owned by the most other entities,
-    // or the graph.target_entity_id if provided
     const dataWithGraph = data as OrgChartData & { graph?: { target_entity_id?: string | null } };
     let targetEntityId: string | null = dataWithGraph.graph?.target_entity_id || null;
 
     if (!targetEntityId) {
-      // Heuristic: entity with most incoming ownership links
       let maxOwners = 0;
       allEntityIds.forEach((id) => {
         const ownerCount = ownedBy.get(id)?.size ?? 0;
@@ -346,26 +355,30 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       });
     }
 
-    // Level 0: All direct owners of the target entity, side by side
     const directOwners = targetEntityId ? Array.from(ownedBy.get(targetEntityId) || []) : [];
-
-    // Also find root entities that are not direct owners of target but own other things
     const rootEntities = Array.from(allEntityIds).filter(
       (id) => !directOwners.includes(id) && (!ownedBy.has(id) || ownedBy.get(id)!.size === 0)
     );
-
-    // Combine all top-level owners into one level
     const topLevel = [...directOwners, ...rootEntities.filter((id) => !directOwners.includes(id))];
 
     if (topLevel.length > 0) {
-      // Check if any are UBOs for labeling
-      const hasUbos = topLevel.some((id) => {
-        const entity = entityMap.get(id);
-        if (!entity) return false;
-        const entityType = String(entity.type || "").toLowerCase();
-        return entityType === "person" || entityType === "natural_person" || entityType === "individual" || uboIds.has(id);
-      });
-      levels.push({ entityIds: topLevel, label: hasUbos ? "Eigentümer / UBOs" : "Eigentümer" });
+      // Determine dynamic label based on graph type
+      const hasConfirmedUbos = uboIds.size > 0 && topLevel.some((id) => uboIds.has(id));
+      let topLabel: string;
+      if (graphType === "partnership") {
+        // Check for specific partner types
+        const hasGP = allOwnershipRels.some((r) => (r.type || "").toLowerCase() === "general_partner_of");
+        const hasLP = allOwnershipRels.some((r) => (r.type || "").toLowerCase() === "limited_partner_of");
+        if (hasGP && hasLP) topLabel = language === "de" ? "Komplementäre / Kommanditisten" : "General / Limited Partners";
+        else topLabel = language === "de" ? "Gesellschafter / Partnerstruktur" : "Partners";
+      } else if (graphType === "mixed") {
+        topLabel = hasConfirmedUbos
+          ? (language === "de" ? "Eigentümer / Gesellschafter" : "Owners / Partners")
+          : (language === "de" ? "Eigentümer / Gesellschafter" : "Owners / Partners");
+      } else {
+        topLabel = hasConfirmedUbos ? "Eigentümer / UBOs" : "Eigentümer";
+      }
+      levels.push({ entityIds: topLevel, label: topLabel });
       topLevel.forEach((id) => assigned.add(id));
     }
 
@@ -619,10 +632,16 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             return;
           }
           const info = getEntityInfo(entity);
+          const eType = String(entity.type || "").toLowerCase();
+          const eIsPerson = eType === "person" || eType === "natural_person" || eType === "individual";
           let lineCount = 1; // Name
-          if (info.jurisdiction) lineCount++;
-          if (info.registrationNumber) lineCount++;
-          if (info.address) lineCount++;
+          if (eIsPerson) {
+            if (info.address) lineCount++;
+          } else {
+            if (info.jurisdiction) lineCount++;
+            if (info.registrationNumber) lineCount++;
+            if (info.address) lineCount++;
+          }
           cardHeights.push(Math.max(0.8, 0.5 + lineCount * 0.18));
         });
         const maxCardHeight = Math.max(...cardHeights, 0.8);
@@ -642,7 +661,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           const entityType = String(entity.type || "").toLowerCase();
           const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
           const isFoundation = entity.name.toLowerCase().includes("stiftung") || entityType === "foundation";
-          const isUBO = uboIds.has(entity.id);
+          const isUBO = hasConfirmedUbos && uboIds.has(entity.id);
 
           // Determine colors
           let fillColor = "FFFFFF";
@@ -741,15 +760,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             textY += 0.18;
           };
 
-          // Add visible info
-          if (info.jurisdiction) {
-            addInfoLine("Sitz", info.jurisdiction);
-          }
-          if (info.registrationNumber) {
-            addInfoLine("Reg.", info.registrationNumber);
-          }
-          if (info.address) {
-            addInfoLine("Adresse", info.address);
+          // Add visible info — person vs company
+          if (isPerson) {
+            if (info.address) addInfoLine("Adresse", info.address);
+          } else {
+            if (info.jurisdiction) addInfoLine("Sitz", info.jurisdiction);
+            if (info.registrationNumber) addInfoLine("Reg.", info.registrationNumber);
+            if (info.address) addInfoLine("Adresse", info.address);
           }
         });
 
@@ -813,9 +830,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
             // Add label (percentage or relationship type)
             const roleLabel = formatRelationshipLabel(link.relationType, language);
-            const pptLabelText = link.percentage !== undefined
-              ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
-              : roleLabel;
+            const isPartnershipRole = ["general_partner_of", "limited_partner_of"].includes((link.relationType || "").toLowerCase());
+            const pptLabelText = isPartnershipRole
+              ? roleLabel
+              : (link.percentage !== undefined
+                ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
+                : roleLabel);
             if (pptLabelText) {
               const labelW = Math.max(0.7, pptLabelText.length * 0.08 + 0.2);
               const labelX = (fromCenterX + toCenterX) / 2 - labelW / 2;
@@ -908,6 +928,18 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       .filter(Boolean) as Entity[];
   }, [uboIds, entityMap]);
 
+  // Check if backend actually confirmed UBOs
+  const hasConfirmedUbos = useMemo(() => {
+    const uboAnalysis = (data as any)?.ubo_analysis;
+    if (!uboAnalysis) return false;
+    const uboList = uboAnalysis.ubo_list || [];
+    const ownershipUbos = uboAnalysis.ownership_ubos || [];
+    const controlUbos = uboAnalysis.control_ubos || [];
+    const foundationUbos = uboAnalysis.foundation_ubos || [];
+    const fallbackUbos = uboAnalysis.fallback_ubos || [];
+    return uboList.length > 0 || ownershipUbos.length > 0 || controlUbos.length > 0 || foundationUbos.length > 0 || fallbackUbos.length > 0;
+  }, [data]);
+
   if (!data) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center">
@@ -941,7 +973,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const entityType = String(entity.type || "").toLowerCase();
     const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
     const isFoundation = entity.name.toLowerCase().includes("stiftung") || entityType === "foundation";
-    const isUBO = uboIds.has(entity.id);
+    // Only show UBO badge if backend confirmed UBOs
+    const isUBO = hasConfirmedUbos && uboIds.has(entity.id);
 
     const info = getEntityInfo(entity);
 
@@ -1006,14 +1039,17 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             </div>
 
             <div className="space-y-1 text-muted-foreground" style={{ fontSize: '0.85em' }}>
-              {info.jurisdiction && (
-                <p>Sitz: {info.jurisdiction}</p>
-              )}
-              {info.registrationNumber && (
-                <p>Reg.: {info.registrationNumber}</p>
-              )}
-              {info.address && (
-                <p>Adresse: {info.address}</p>
+              {/* Person: only show address, no Sitz/Reg */}
+              {isPerson ? (
+                <>
+                  {info.address && <p>Adresse: {info.address}</p>}
+                </>
+              ) : (
+                <>
+                  {info.jurisdiction && <p>Sitz: {info.jurisdiction}</p>}
+                  {info.registrationNumber && <p>Reg.: {info.registrationNumber}</p>}
+                  {info.address && <p>Adresse: {info.address}</p>}
+                </>
               )}
             </div>
           </div>
@@ -1166,9 +1202,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           />
           {(() => {
             const roleLabel = formatRelationshipLabel(link.relationType, language);
-            const labelText = link.percentage !== undefined
-              ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
-              : roleLabel;
+            // For partnership roles, always show role label, never percentage
+            const isPartnershipRole = ["general_partner_of", "limited_partner_of"].includes((link.relationType || "").toLowerCase());
+            const labelText = isPartnershipRole
+              ? roleLabel
+              : (link.percentage !== undefined
+                ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
+                : roleLabel);
             if (!labelText) return null;
             const textWidth = Math.max(LABEL_W, labelText.length * 7 + 16);
             return (
@@ -1279,14 +1319,16 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <div className="w-3 h-3 rounded bg-secondary border border-secondary-foreground/20" />
           <span>{t.orgChart.person}</span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded ring-2 ring-primary ring-offset-1" />
-          <span>UBO</span>
-        </div>
+        {hasConfirmedUbos && (
+          <div className="flex items-center gap-1.5">
+            <div className="w-3 h-3 rounded ring-2 ring-primary ring-offset-1" />
+            <span>UBO</span>
+          </div>
+        )}
       </div>
 
       {/* UBO Section */}
-      {ubos.length > 0 && (
+      {hasConfirmedUbos && ubos.length > 0 && (
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
           <div className="flex items-center gap-2 mb-3">
             <Users className="w-4 h-4 text-primary" />
