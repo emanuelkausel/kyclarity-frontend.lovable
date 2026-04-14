@@ -112,20 +112,14 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
         
         <div className="space-y-1">
           <p className="text-base font-medium text-foreground">
-            {isProcessing ? t.dropzone.processing : t.dropzone.upload}
+            {isProcessing ? formatTime(remainingSeconds) : t.dropzone.upload}
           </p>
-          <p className="text-sm text-muted-foreground">
-            {isProcessing ? t.dropzone.processingHint : t.dropzone.dragHint}
-          </p>
+          {!isProcessing && (
+            <p className="text-sm text-muted-foreground">
+              {t.dropzone.dragHint}
+            </p>
+          )}
         </div>
-
-        {isProcessing && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="w-3 h-3 animate-spin" />
-            <span>{t.status.analyzing}</span>
-            <span>({formatTime(remainingSeconds)})</span>
-          </div>
-        )}
         
         {!isProcessing && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

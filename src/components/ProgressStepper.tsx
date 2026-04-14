@@ -107,15 +107,6 @@ export const ProgressStepper = ({ status, phase, message }: ProgressStepperProps
         })}
       </div>
 
-      {message && (
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-center text-sm text-muted-foreground mt-4"
-        >
-          {message}
-        </motion.p>
-      )}
     </motion.div>
   );
 };
