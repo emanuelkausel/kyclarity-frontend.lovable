@@ -323,19 +323,28 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       owns.get(link.fromId)!.add(link.toId);
     });
 
+    // Detect graph type: ownership vs partnership vs mixed
+    const partnershipTypes = new Set(["general_partner_of", "limited_partner_of"]);
+    const ownershipTypes = new Set(["ownership", "owns", "shareholding", "shareholder_of", "owns_share_capital"]);
+    let hasOwnership = false;
+    let hasPartnership = false;
+    allOwnershipRels.forEach((r) => {
+      const rt = (r.type || "").toLowerCase();
+      if (ownershipTypes.has(rt) || rt.includes("ownership") || rt.includes("owns") || rt.includes("shareholder")) hasOwnership = true;
+      if (partnershipTypes.has(rt)) hasPartnership = true;
+    });
+    const graphType: "ownership" | "partnership" | "mixed" = 
+      hasPartnership && !hasOwnership ? "partnership" :
+      hasPartnership && hasOwnership ? "mixed" : "ownership";
+
     // Build hierarchical levels
-    // Strategy: Find the target entity (most-owned company), put all its direct
-    // owners on Level 0 together (persons AND companies side by side), then BFS down.
     const levels: Level[] = [];
     const assigned = new Set<string>();
 
-    // Identify target entity: the entity owned by the most other entities,
-    // or the graph.target_entity_id if provided
     const dataWithGraph = data as OrgChartData & { graph?: { target_entity_id?: string | null } };
     let targetEntityId: string | null = dataWithGraph.graph?.target_entity_id || null;
 
     if (!targetEntityId) {
-      // Heuristic: entity with most incoming ownership links
       let maxOwners = 0;
       allEntityIds.forEach((id) => {
         const ownerCount = ownedBy.get(id)?.size ?? 0;
@@ -346,26 +355,30 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       });
     }
 
-    // Level 0: All direct owners of the target entity, side by side
     const directOwners = targetEntityId ? Array.from(ownedBy.get(targetEntityId) || []) : [];
-
-    // Also find root entities that are not direct owners of target but own other things
     const rootEntities = Array.from(allEntityIds).filter(
       (id) => !directOwners.includes(id) && (!ownedBy.has(id) || ownedBy.get(id)!.size === 0)
     );
-
-    // Combine all top-level owners into one level
     const topLevel = [...directOwners, ...rootEntities.filter((id) => !directOwners.includes(id))];
 
     if (topLevel.length > 0) {
-      // Check if any are UBOs for labeling
-      const hasUbos = topLevel.some((id) => {
-        const entity = entityMap.get(id);
-        if (!entity) return false;
-        const entityType = String(entity.type || "").toLowerCase();
-        return entityType === "person" || entityType === "natural_person" || entityType === "individual" || uboIds.has(id);
-      });
-      levels.push({ entityIds: topLevel, label: hasUbos ? "Eigentümer / UBOs" : "Eigentümer" });
+      // Determine dynamic label based on graph type
+      const hasConfirmedUbos = uboIds.size > 0 && topLevel.some((id) => uboIds.has(id));
+      let topLabel: string;
+      if (graphType === "partnership") {
+        // Check for specific partner types
+        const hasGP = allOwnershipRels.some((r) => (r.type || "").toLowerCase() === "general_partner_of");
+        const hasLP = allOwnershipRels.some((r) => (r.type || "").toLowerCase() === "limited_partner_of");
+        if (hasGP && hasLP) topLabel = language === "de" ? "Komplementäre / Kommanditisten" : "General / Limited Partners";
+        else topLabel = language === "de" ? "Gesellschafter / Partnerstruktur" : "Partners";
+      } else if (graphType === "mixed") {
+        topLabel = hasConfirmedUbos
+          ? (language === "de" ? "Eigentümer / Gesellschafter" : "Owners / Partners")
+          : (language === "de" ? "Eigentümer / Gesellschafter" : "Owners / Partners");
+      } else {
+        topLabel = hasConfirmedUbos ? "Eigentümer / UBOs" : "Eigentümer";
+      }
+      levels.push({ entityIds: topLevel, label: topLabel });
       topLevel.forEach((id) => assigned.add(id));
     }
 
