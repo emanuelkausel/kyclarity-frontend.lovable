@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useMemo, DragEvent, ChangeEvent } from "react";
-import { Upload, FileCheck } from "lucide-react";
+import { useState, useRef, useEffect, DragEvent, ChangeEvent } from "react";
+import { Upload, FileCheck, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ALLOWED_EXTENSIONS } from "@/lib/types";
@@ -10,38 +10,6 @@ interface DropZoneProps {
   disabled?: boolean;
   estimatedSeconds?: number;
 }
-
-/** Animated wave progress indicator */
-const WaveTimer = ({ remaining, total, label }: { remaining: number; total: number; label: string }) => {
-  const progress = Math.min(1, Math.max(0, 1 - remaining / total));
-  const barCount = 5;
-
-  return (
-    <div className="flex flex-col items-center gap-3 w-full max-w-[240px]">
-      {/* Wave bars */}
-      <div className="flex items-end justify-center gap-[3px] h-8">
-        {Array.from({ length: barCount }).map((_, i) => (
-          <div
-            key={i}
-            className="w-[4px] rounded-full bg-primary"
-            style={{
-              animation: `dropzone-wave 1.2s ease-in-out ${i * 0.15}s infinite`,
-            }}
-          />
-        ))}
-      </div>
-      {/* Progress bar */}
-      <div className="w-full h-1 rounded-full bg-muted overflow-hidden">
-        <div
-          className="h-full rounded-full bg-primary transition-all duration-1000 ease-out"
-          style={{ width: `${progress * 100}%` }}
-        />
-      </div>
-      {/* Label */}
-      <p className="text-sm font-medium text-muted-foreground">{label}</p>
-    </div>
-  );
-};
 
 export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSeconds = 45 }: DropZoneProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
@@ -62,11 +30,11 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
 
   const remainingSeconds = Math.max(0, estimatedSeconds - elapsedSeconds);
 
-  const timerLabel = useMemo(() => {
-    if (remainingSeconds <= 0) return t.dropzone.almostDone;
-    if (remainingSeconds < 60) return `~${remainingSeconds}s`;
-    return `~${Math.ceil(remainingSeconds / 60)} min`;
-  }, [remainingSeconds, t]);
+  const formatTime = (s: number) => {
+    if (s <= 0) return t.dropzone.almostDone;
+    if (s < 60) return `~${s}s`;
+    return `~${Math.ceil(s / 60)} min`;
+  };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -97,6 +65,7 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
     if (files.length > 0) {
       onFilesSelected(files);
     }
+    // Reset so same file can be re-selected
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -125,37 +94,41 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
         onChange={handleFileChange}
         accept={acceptStr}
       />
-
+      
       <div className="flex flex-col items-center gap-3">
-        {isProcessing ? (
-          <WaveTimer remaining={remainingSeconds} total={estimatedSeconds} label={timerLabel} />
-        ) : (
-          <>
-            <div className={cn(
-              "flex items-center justify-center w-14 h-14 rounded-2xl transition-all duration-300",
-              "bg-primary/10 group-hover:bg-primary/20",
-              isDragOver && "bg-primary/20 scale-110"
-            )}>
-              {isDragOver ? (
-                <FileCheck className="w-7 h-7 text-primary" />
-              ) : (
-                <Upload className="w-7 h-7 text-primary" />
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <p className="text-base font-medium text-foreground">{t.dropzone.upload}</p>
-              <p className="text-sm text-muted-foreground">{t.dropzone.dragHint}</p>
-            </div>
-
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="px-2 py-1 rounded-md bg-muted">PDF</span>
-              <span className="px-2 py-1 rounded-md bg-muted">JPG</span>
-              <span className="px-2 py-1 rounded-md bg-muted">PNG</span>
-              <span className="px-2 py-1 rounded-md bg-muted">DOC</span>
-              <span className="px-2 py-1 rounded-md bg-muted">PPT</span>
-            </div>
-          </>
+        <div className={cn(
+          "flex items-center justify-center w-14 h-14 rounded-2xl transition-all duration-300",
+          "bg-primary/10 group-hover:bg-primary/20",
+          isDragOver && "bg-primary/20 scale-110"
+        )}>
+          {isProcessing ? (
+            <Loader2 className="w-7 h-7 text-primary animate-spin" />
+          ) : isDragOver ? (
+            <FileCheck className="w-7 h-7 text-primary" />
+          ) : (
+            <Upload className="w-7 h-7 text-primary" />
+          )}
+        </div>
+        
+        <div className="space-y-1">
+          <p className="text-base font-medium text-foreground">
+            {isProcessing ? formatTime(remainingSeconds) : t.dropzone.upload}
+          </p>
+          {!isProcessing && (
+            <p className="text-sm text-muted-foreground">
+              {t.dropzone.dragHint}
+            </p>
+          )}
+        </div>
+        
+        {!isProcessing && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="px-2 py-1 rounded-md bg-muted">PDF</span>
+            <span className="px-2 py-1 rounded-md bg-muted">JPG</span>
+            <span className="px-2 py-1 rounded-md bg-muted">PNG</span>
+            <span className="px-2 py-1 rounded-md bg-muted">DOC</span>
+            <span className="px-2 py-1 rounded-md bg-muted">PPT</span>
+          </div>
         )}
       </div>
     </div>
