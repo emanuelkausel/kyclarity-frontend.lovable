@@ -1038,7 +1038,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     );
   }
 
-  if (levels.length === 0) {
+  if (currentLevels.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center">
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
