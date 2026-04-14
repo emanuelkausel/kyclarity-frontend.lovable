@@ -999,11 +999,33 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     return () => clearTimeout(timer);
   }, [autoFitDone, fitToView]);
 
+  const zoomAroundPoint = useCallback((factor: number, cx: number, cy: number) => {
+    setZoom((prevZoom) => {
+      const newZoom = Math.min(Math.max(prevZoom * factor, 0.1), 3);
+      const ratio = newZoom / prevZoom;
+      setPan((prevPan) => ({
+        x: cx - ratio * (cx - prevPan.x),
+        y: cy - ratio * (cy - prevPan.y),
+      }));
+      return newZoom;
+    });
+  }, []);
+
+  const zoomAroundCenter = useCallback((factor: number) => {
+    if (!viewportRef.current) return;
+    const rect = viewportRef.current.getBoundingClientRect();
+    zoomAroundPoint(factor, rect.width / 2, rect.height / 2);
+  }, [zoomAroundPoint]);
+
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    setZoom((z) => Math.min(Math.max(z * delta, 0.1), 3));
-  }, []);
+    const factor = e.deltaY > 0 ? 0.9 : 1.1;
+    if (!viewportRef.current) return;
+    const rect = viewportRef.current.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+    zoomAroundPoint(factor, cx, cy);
+  }, [zoomAroundPoint]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     // Don't intercept clicks on buttons/cards
