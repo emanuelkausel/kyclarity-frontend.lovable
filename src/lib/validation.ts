@@ -53,10 +53,17 @@ export const UboChainSchema = z.object({
 
 export const UboAnalysisSchema = z.object({
   ubo_list: z.array(UboListItemSchema).optional().default([]),
+  ownership_ubos: z.array(UboListItemSchema).optional().default([]),
+  foundation_ubos: z.array(UboListItemSchema).optional().default([]),
+  control_ubos: z.array(UboListItemSchema).optional().default([]),
+  fallback_ubos: z.array(UboListItemSchema).optional().default([]),
   chains: z.array(UboChainSchema).optional().default([]),
   notes: z.array(z.string()).optional().default([]),
   unresolved_ambiguities: z.array(z.string()).optional().default([]),
-});
+  target_entity: z.union([z.string(), z.null()]).optional().default(null),
+  target_entity_id: z.union([z.string(), z.null()]).optional().default(null),
+  methodology_version: z.union([z.string(), z.null()]).optional().default(null),
+}).passthrough();
 
 // Main response schema
 export const ExtractResponseSchema = z.object({
