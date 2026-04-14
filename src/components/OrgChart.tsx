@@ -1248,9 +1248,9 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     const arrows: JSX.Element[] = [];
     if (entityPositions.size === 0 || currentLinks.length === 0) return arrows;
 
-    const chartBounds = chartRef.current?.getBoundingClientRect();
-    const chartWidth = chartBounds?.width ?? 0;
-    const chartHeight = chartBounds?.height ?? 0;
+    // Use layout dimensions (unaffected by transforms) for label clamping
+    const chartWidth = chartRef.current?.scrollWidth ?? 0;
+    const chartHeight = chartRef.current?.scrollHeight ?? 0;
     const LABEL_W = 64;
     const LABEL_H = 28;
     const LABEL_MARGIN = 10;
