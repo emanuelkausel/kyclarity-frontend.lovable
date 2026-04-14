@@ -420,10 +420,95 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     return { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount: allOwnershipRels.length };
   }, [data]);
 
-  // Get all node IDs for expand/collapse
+  // Detect connected components (separate structures) for multi-page rendering
+  const graphs = useMemo(() => {
+    if (levels.length === 0) return [{ levels, ownershipLinks, entityIds: new Set<string>() }];
+
+    const allIds = new Set<string>();
+    levels.forEach((l) => l.entityIds.forEach((id) => allIds.add(id)));
+
+    // Build undirected adjacency
+    const adj = new Map<string, Set<string>>();
+    allIds.forEach((id) => adj.set(id, new Set()));
+    ownershipLinks.forEach((link) => {
+      if (!adj.has(link.fromId)) adj.set(link.fromId, new Set());
+      if (!adj.has(link.toId)) adj.set(link.toId, new Set());
+      adj.get(link.fromId)!.add(link.toId);
+      adj.get(link.toId)!.add(link.fromId);
+    });
+
+    // BFS to find connected components
+    const visited = new Set<string>();
+    const components: Set<string>[] = [];
+
+    allIds.forEach((id) => {
+      if (visited.has(id)) return;
+      const component = new Set<string>();
+      const queue = [id];
+      while (queue.length > 0) {
+        const current = queue.shift()!;
+        if (visited.has(current)) continue;
+        visited.add(current);
+        component.add(current);
+        adj.get(current)?.forEach((neighbor) => {
+          if (!visited.has(neighbor) && allIds.has(neighbor)) queue.push(neighbor);
+        });
+      }
+      if (component.size > 0) components.push(component);
+    });
+
+    if (components.length <= 1) {
+      return [{ levels, ownershipLinks, entityIds: allIds }];
+    }
+
+    // Sort components by size (largest first)
+    components.sort((a, b) => b.size - a.size);
+
+    return components.map((compIds) => ({
+      levels: levels
+        .map((l) => ({ ...l, entityIds: l.entityIds.filter((id) => compIds.has(id)) }))
+        .filter((l) => l.entityIds.length > 0),
+      ownershipLinks: ownershipLinks.filter((l) => compIds.has(l.fromId) || compIds.has(l.toId)),
+      entityIds: compIds,
+    }));
+  }, [levels, ownershipLinks]);
+
+  const [currentGraphIndex, setCurrentGraphIndex] = useState(0);
+
+  // Reset page when data changes
+  useEffect(() => {
+    setCurrentGraphIndex(0);
+  }, [graphs.length]);
+
+  const safeIndex = Math.min(currentGraphIndex, graphs.length - 1);
+  const currentGraph = graphs[safeIndex] || graphs[0];
+  const currentLevels = currentGraph?.levels ?? [];
+  const currentLinks = currentGraph?.ownershipLinks ?? [];
+
+  // Get a label for the current graph (use the most prominent entity name)
+  const getGraphLabel = useCallback(
+    (graph: typeof graphs[0], idx: number) => {
+      if (!graph || graph.levels.length === 0) return `${language === "de" ? "Struktur" : "Structure"} ${idx + 1}`;
+      // Find the "target" entity — the one with most incoming links, or first company
+      const companyIds = graph.levels
+        .flatMap((l) => l.entityIds)
+        .filter((id) => {
+          const e = entityMap.get(id);
+          if (!e) return false;
+          const t = (e.type || "").toLowerCase();
+          return t !== "person" && t !== "natural_person" && t !== "individual";
+        });
+      const targetId = companyIds[companyIds.length - 1] || graph.levels[0]?.entityIds[0];
+      const entity = targetId ? entityMap.get(targetId) : undefined;
+      return entity ? ((entity as any).display_name || entity.name) : `${language === "de" ? "Struktur" : "Structure"} ${idx + 1}`;
+    },
+    [entityMap, language],
+  );
+
+  // Get all node IDs for expand/collapse (scoped to current graph)
   const allNodeIds = useMemo(() => {
-    return levels.flatMap((level) => level.entityIds);
-  }, [levels]);
+    return currentLevels.flatMap((level) => level.entityIds);
+  }, [currentLevels]);
 
   // Auto-expand all nodes on initial load
   useEffect(() => {
