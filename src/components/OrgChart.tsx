@@ -958,6 +958,74 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     }
   };
 
+  // Zoom & pan state
+  const [zoom, setZoom] = useState(1);
+  const [autoFitDone, setAutoFitDone] = useState(false);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const isPanning = useRef(false);
+  const panStart = useRef({ x: 0, y: 0 });
+  const panOrigin = useRef({ x: 0, y: 0 });
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+
+  // Auto-fit: scale chart to fit the viewport container
+  const fitToView = useCallback(() => {
+    if (!viewportRef.current || !innerRef.current) return;
+    const vw = viewportRef.current.clientWidth;
+    const vh = viewportRef.current.clientHeight;
+    const cw = innerRef.current.scrollWidth;
+    const ch = innerRef.current.scrollHeight;
+    if (cw === 0 || ch === 0) return;
+    const scale = Math.min(vw / cw, vh / ch, 1);
+    setZoom(scale);
+    // Center the chart
+    setPan({
+      x: (vw - cw * scale) / 2,
+      y: (vh - ch * scale) / 2,
+    });
+  }, []);
+
+  // Auto-fit on first render / data change
+  useEffect(() => {
+    setAutoFitDone(false);
+  }, [currentLevels, safeIndex]);
+
+  useEffect(() => {
+    if (autoFitDone) return;
+    const timer = setTimeout(() => {
+      fitToView();
+      setAutoFitDone(true);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [autoFitDone, fitToView]);
+
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    setZoom((z) => Math.min(Math.max(z * delta, 0.1), 3));
+  }, []);
+
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    // Don't intercept clicks on buttons/cards
+    if ((e.target as HTMLElement).closest('button, [role="button"]')) return;
+    isPanning.current = true;
+    panStart.current = { x: e.clientX, y: e.clientY };
+    panOrigin.current = { ...pan };
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  }, [pan]);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    if (!isPanning.current) return;
+    setPan({
+      x: panOrigin.current.x + (e.clientX - panStart.current.x),
+      y: panOrigin.current.y + (e.clientY - panStart.current.y),
+    });
+  }, []);
+
+  const handlePointerUp = useCallback(() => {
+    isPanning.current = false;
+  }, []);
+
   // Get entity positions for drawing arrows
   const [entityPositions, setEntityPositions] = useState<Map<string, { x: number; y: number; width: number; height: number }>>(new Map());
   const entityRefs = useRef<Map<string, HTMLDivElement>>(new Map());
