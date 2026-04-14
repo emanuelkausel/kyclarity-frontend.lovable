@@ -1063,8 +1063,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
     const info = getEntityInfo(entity);
 
-    const owners = ownershipLinks.filter((l) => l.toId === entity.id);
-    const owned = ownershipLinks.filter((l) => l.fromId === entity.id);
+    const owners = currentLinks.filter((l) => l.toId === entity.id);
+    const owned = currentLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
 
     return (
