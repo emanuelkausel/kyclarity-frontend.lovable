@@ -830,9 +830,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
             // Add label (percentage or relationship type)
             const roleLabel = formatRelationshipLabel(link.relationType, language);
-            const pptLabelText = link.percentage !== undefined
-              ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
-              : roleLabel;
+            const isPartnershipRole = ["general_partner_of", "limited_partner_of"].includes((link.relationType || "").toLowerCase());
+            const pptLabelText = isPartnershipRole
+              ? roleLabel
+              : (link.percentage !== undefined
+                ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
+                : roleLabel);
             if (pptLabelText) {
               const labelW = Math.max(0.7, pptLabelText.length * 0.08 + 0.2);
               const labelX = (fromCenterX + toCenterX) / 2 - labelW / 2;
