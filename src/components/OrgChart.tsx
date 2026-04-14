@@ -632,10 +632,16 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             return;
           }
           const info = getEntityInfo(entity);
+          const eType = String(entity.type || "").toLowerCase();
+          const eIsPerson = eType === "person" || eType === "natural_person" || eType === "individual";
           let lineCount = 1; // Name
-          if (info.jurisdiction) lineCount++;
-          if (info.registrationNumber) lineCount++;
-          if (info.address) lineCount++;
+          if (eIsPerson) {
+            if (info.address) lineCount++;
+          } else {
+            if (info.jurisdiction) lineCount++;
+            if (info.registrationNumber) lineCount++;
+            if (info.address) lineCount++;
+          }
           cardHeights.push(Math.max(0.8, 0.5 + lineCount * 0.18));
         });
         const maxCardHeight = Math.max(...cardHeights, 0.8);
