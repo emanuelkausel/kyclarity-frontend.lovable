@@ -545,29 +545,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       const previousExpanded = new Set(expandedNodes);
       setExpandedNodes(new Set(allNodeIds));
 
-      // Reset zoom/pan to 1:1 so getBoundingClientRect is accurate
+      // Reset zoom/pan to 1:1 for clean capture
       const prevZoom = zoom;
       const prevPan = { ...pan };
       setZoom(1);
       setPan({ x: 0, y: 0 });
       await new Promise((resolve) => setTimeout(resolve, 400));
-
-      // Force position recalculation for arrows
-      const chartRect = chartRef.current.getBoundingClientRect();
-      const newPositions = new Map<string, { x: number; y: number; width: number; height: number }>();
-      entityRefs.current.forEach((el, id) => {
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          newPositions.set(id, {
-            x: rect.left - chartRect.left + rect.width / 2,
-            y: rect.top - chartRect.top + rect.height / 2,
-            width: rect.width,
-            height: rect.height,
-          });
-        }
-      });
-      setEntityPositions(newPositions);
-      await new Promise((resolve) => setTimeout(resolve, 150));
 
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
