@@ -811,26 +811,28 @@ export const OrgChart = ({ data }: OrgChartProps) => {
               });
             }
 
-            // Add percentage label
-            if (link.percentage !== undefined) {
-              const labelX = (fromCenterX + toCenterX) / 2 - 0.35;
+            // Add label (percentage or relationship type)
+            const roleLabel = formatRelationshipLabel(link.relationType, language);
+            const pptLabelText = link.percentage !== undefined
+              ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
+              : roleLabel;
+            if (pptLabelText) {
+              const labelW = Math.max(0.7, pptLabelText.length * 0.08 + 0.2);
+              const labelX = (fromCenterX + toCenterX) / 2 - labelW / 2;
               const labelY = midY - 0.14;
 
               slide.addShape("roundRect", {
                 x: labelX,
                 y: labelY,
-                w: 0.7,
+                w: labelW,
                 h: 0.28,
                 fill: { color: "6366F1" },
                 rectRadius: 0.1,
               });
-              const pctText = Number.isInteger(link.percentage) 
-                ? `${link.percentage}%` 
-                : `${link.percentage.toFixed(2)}%`;
-              slide.addText(pctText, {
+              slide.addText(pptLabelText, {
                 x: labelX,
                 y: labelY,
-                w: 0.7,
+                w: labelW,
                 h: 0.28,
                 fontSize: 9,
                 bold: true,
