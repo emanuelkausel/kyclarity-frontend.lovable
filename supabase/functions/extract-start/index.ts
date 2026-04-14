@@ -82,7 +82,12 @@ serve(async (req) => {
     // Upload files to storage FIRST
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const filePath = `${job.id}/${i}_${file.name}`;
+      // Sanitize filename: replace non-ASCII and spaces with underscores, then collapse
+      const safeName = file.name
+        .replace(/[^\x20-\x7E]/g, '_')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_');
+      const filePath = `${job.id}/${i}_${safeName}`;
       const { error: uploadError } = await supabase.storage
         .from("extract-uploads")
         .upload(filePath, file, { contentType: file.type });
