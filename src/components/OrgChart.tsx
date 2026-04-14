@@ -1068,24 +1068,40 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     isPanning.current = false;
   }, []);
 
-  // Get entity positions for drawing arrows
+  // Get entity positions for drawing arrows — use layout-space offsets (not screen-space getBoundingClientRect)
+  // so positions are stable regardless of zoom/pan transforms
   const [entityPositions, setEntityPositions] = useState<Map<string, { x: number; y: number; width: number; height: number }>>(new Map());
   const entityRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  // Walk up offsetParent chain to accumulate position relative to a container
+  const getOffsetRelativeTo = useCallback((el: HTMLElement, container: HTMLElement) => {
+    let x = 0;
+    let y = 0;
+    let current: HTMLElement | null = el;
+    while (current && current !== container) {
+      x += current.offsetLeft;
+      y += current.offsetTop;
+      current = current.offsetParent as HTMLElement | null;
+    }
+    return { x, y };
+  }, []);
 
   useEffect(() => {
     const updatePositions = () => {
       if (!chartRef.current) return;
-      const chartRect = chartRef.current.getBoundingClientRect();
+      const container = chartRef.current;
       const newPositions = new Map<string, { x: number; y: number; width: number; height: number }>();
       
       entityRefs.current.forEach((el, id) => {
         if (el) {
-          const rect = el.getBoundingClientRect();
+          const offset = getOffsetRelativeTo(el, container);
+          const w = el.offsetWidth;
+          const h = el.offsetHeight;
           newPositions.set(id, {
-            x: rect.left - chartRect.left + rect.width / 2,
-            y: rect.top - chartRect.top + rect.height / 2,
-            width: rect.width,
-            height: rect.height,
+            x: offset.x + w / 2,
+            y: offset.y + h / 2,
+            width: w,
+            height: h,
           });
         }
       });
@@ -1096,7 +1112,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     // Update positions after render with multiple passes for stability
     const timeout = setTimeout(updatePositions, 100);
     const timeout2 = setTimeout(updatePositions, 350);
-    const timeout3 = setTimeout(updatePositions, 700);
     window.addEventListener("resize", updatePositions);
 
     // Use ResizeObserver for robust repositioning when cards change size
@@ -1111,11 +1126,10 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     return () => {
       clearTimeout(timeout);
       clearTimeout(timeout2);
-      clearTimeout(timeout3);
       window.removeEventListener("resize", updatePositions);
       resizeObserver?.disconnect();
     };
-  }, [currentLevels, expandedNodes, chartStyle, safeIndex]);
+  }, [currentLevels, expandedNodes, chartStyle, safeIndex, getOffsetRelativeTo]);
 
   const ubos = useMemo(() => {
     return Array.from(uboIds)
