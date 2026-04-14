@@ -961,9 +961,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       </div>
     );
   }
-    const fallbackUbos = uboAnalysis.fallback_ubos || [];
-    return uboList.length > 0 || ownershipUbos.length > 0 || controlUbos.length > 0 || foundationUbos.length > 0 || fallbackUbos.length > 0;
-  }, [data]);
 
   const renderEntityCard = (entity: Entity) => {
     const entityType = String(entity.type || "").toLowerCase();
