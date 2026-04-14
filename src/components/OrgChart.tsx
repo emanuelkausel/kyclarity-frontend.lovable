@@ -118,11 +118,22 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         t === "ownership" ||
         t === "owns" ||
         t === "shareholding" ||
+        t === "shareholder_of" ||
         t === "owns_share_capital" ||
+        t === "general_partner_of" ||
+        t === "limited_partner_of" ||
+        t === "beneficiary_of" ||
+        t === "beneficiary_of_foundation" ||
+        t === "founder_of_foundation" ||
+        t === "foundation_board_member_of" ||
+        t === "trustee_of" ||
+        t === "settlor_of" ||
+        t === "controls" ||
         t.includes("ownership") ||
         t.includes("owns") ||
         t.includes("shareholder") ||
-        t.includes("shareholding")
+        t.includes("shareholding") ||
+        t.includes("partner")
       );
     };
 
