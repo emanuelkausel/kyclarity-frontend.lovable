@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation, ChevronLeft, ChevronRight } from "lucide-react";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Locate } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -958,6 +958,74 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     }
   };
 
+  // Zoom & pan state
+  const [zoom, setZoom] = useState(1);
+  const [autoFitDone, setAutoFitDone] = useState(false);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const isPanning = useRef(false);
+  const panStart = useRef({ x: 0, y: 0 });
+  const panOrigin = useRef({ x: 0, y: 0 });
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+
+  // Auto-fit: scale chart to fit the viewport container
+  const fitToView = useCallback(() => {
+    if (!viewportRef.current || !innerRef.current) return;
+    const vw = viewportRef.current.clientWidth;
+    const vh = viewportRef.current.clientHeight;
+    const cw = innerRef.current.scrollWidth;
+    const ch = innerRef.current.scrollHeight;
+    if (cw === 0 || ch === 0) return;
+    const scale = Math.min(vw / cw, vh / ch, 1);
+    setZoom(scale);
+    // Center the chart
+    setPan({
+      x: (vw - cw * scale) / 2,
+      y: (vh - ch * scale) / 2,
+    });
+  }, []);
+
+  // Auto-fit on first render / data change
+  useEffect(() => {
+    setAutoFitDone(false);
+  }, [currentLevels, safeIndex]);
+
+  useEffect(() => {
+    if (autoFitDone) return;
+    const timer = setTimeout(() => {
+      fitToView();
+      setAutoFitDone(true);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [autoFitDone, fitToView]);
+
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    setZoom((z) => Math.min(Math.max(z * delta, 0.1), 3));
+  }, []);
+
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    // Don't intercept clicks on buttons/cards
+    if ((e.target as HTMLElement).closest('button, [role="button"]')) return;
+    isPanning.current = true;
+    panStart.current = { x: e.clientX, y: e.clientY };
+    panOrigin.current = { ...pan };
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  }, [pan]);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    if (!isPanning.current) return;
+    setPan({
+      x: panOrigin.current.x + (e.clientX - panStart.current.x),
+      y: panOrigin.current.y + (e.clientY - panStart.current.y),
+    });
+  }, []);
+
+  const handlePointerUp = useCallback(() => {
+    isPanning.current = false;
+  }, []);
+
   // Get entity positions for drawing arrows
   const [entityPositions, setEntityPositions] = useState<Map<string, { x: number; y: number; width: number; height: number }>>(new Map());
   const entityRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -1481,85 +1549,113 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </div>
       )}
 
-      {/* DAG Chart */}
-      <div
-        ref={chartRef}
-        className="rounded-xl border border-border bg-card p-6 overflow-x-auto relative"
-        style={{ 
-          minHeight: currentLevels.length > 1 
-            ? `${Math.max(300, currentLevels.length * 200 + 100)}px` 
-            : "200px",
-          minWidth: "fit-content",
-          fontFamily: chartStyle.fontFamily,
-          fontSize: `${chartStyle.fontSize}px`,
-        }}
-      >
-        {/* SVG for arrows */}
-        <svg
-          className="absolute inset-0 w-full h-full pointer-events-none"
-          style={{ zIndex: 1 }}
-        >
-          <defs>
-            <marker
-              id="arrowhead"
-              markerWidth="10"
-              markerHeight="7"
-              refX="9"
-              refY="3.5"
-              orient="auto"
-            >
-              <polygon
-                points="0 0, 10 3.5, 0 7"
-                fill={chartStyle.primaryColor}
-                fillOpacity="0.7"
-              />
-            </marker>
-          </defs>
-          {renderArrows()}
-        </svg>
+      {/* Zoom Controls */}
+      <div className="flex items-center gap-2 justify-end">
+        <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => setZoom((z) => Math.min(z * 1.2, 3))}>
+          <ZoomIn className="w-4 h-4" />
+        </Button>
+        <span className="text-xs text-muted-foreground w-12 text-center">{Math.round(zoom * 100)}%</span>
+        <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => setZoom((z) => Math.max(z * 0.8, 0.1))}>
+          <ZoomOut className="w-4 h-4" />
+        </Button>
+        <Button variant="outline" size="sm" className="h-8" onClick={fitToView}>
+          <Locate className="w-4 h-4 mr-1" />
+          {language === "de" ? "Einpassen" : "Fit"}
+        </Button>
+      </div>
 
-        {/* Entity levels - dynamic gap based on entity count */}
-        <div 
-          className="relative z-10 flex flex-col items-center py-8"
+      {/* DAG Chart with zoom/pan */}
+      <div
+        ref={viewportRef}
+        className="rounded-xl border border-border bg-card overflow-hidden relative cursor-grab active:cursor-grabbing"
+        style={{ height: "70vh", minHeight: "400px", touchAction: "none" }}
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+      >
+        <div
+          ref={(el) => {
+            innerRef.current = el;
+            (chartRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+          }}
+          className="relative"
           style={{
-            gap: currentGraph.entityIds.size <= 4 ? "100px" : currentGraph.entityIds.size <= 8 ? "140px" : "120px"
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transformOrigin: "0 0",
+            width: "max-content",
+            minWidth: "100%",
+            fontFamily: chartStyle.fontFamily,
+            fontSize: `${chartStyle.fontSize}px`,
           }}
         >
-          {currentLevels.map((level, levelIndex) => {
-            const entitiesInLevel = level.entityIds.length;
-            const maxPerRow = currentGraph.entityIds.size > 8 ? 4 : 3;
-            
-            return (
-              <div key={levelIndex} className="flex flex-col items-center w-full">
-                {/* Level Label */}
-                {level.label && (
-                  <div className="mb-3 px-4 py-1.5 rounded-full bg-muted/60 border border-border">
-                    <span className="font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: '0.75em' }}>
-                      {level.label}
-                    </span>
-                  </div>
-                )}
-                
-                <div
-                  className={cn(
-                    "flex justify-center",
-                    entitiesInLevel <= 4 ? "flex-nowrap" : "flex-wrap",
-                    currentGraph.entityIds.size > 8 ? "gap-3" : "gap-4"
+          {/* SVG for arrows */}
+          <svg
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            style={{ zIndex: 1 }}
+          >
+            <defs>
+              <marker
+                id="arrowhead"
+                markerWidth="10"
+                markerHeight="7"
+                refX="9"
+                refY="3.5"
+                orient="auto"
+              >
+                <polygon
+                  points="0 0, 10 3.5, 0 7"
+                  fill={chartStyle.primaryColor}
+                  fillOpacity="0.7"
+                />
+              </marker>
+            </defs>
+            {renderArrows()}
+          </svg>
+
+          {/* Entity levels */}
+          <div
+            className="relative z-10 flex flex-col items-center py-8 p-6"
+            style={{
+              gap: currentGraph.entityIds.size <= 4 ? "100px" : currentGraph.entityIds.size <= 8 ? "140px" : "120px"
+            }}
+          >
+            {currentLevels.map((level, levelIndex) => {
+              const entitiesInLevel = level.entityIds.length;
+              const maxPerRow = currentGraph.entityIds.size > 8 ? 4 : 3;
+
+              return (
+                <div key={levelIndex} className="flex flex-col items-center w-full">
+                  {level.label && (
+                    <div className="mb-3 px-4 py-1.5 rounded-full bg-muted/60 border border-border">
+                      <span className="font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: '0.75em' }}>
+                        {level.label}
+                      </span>
+                    </div>
                   )}
-                  style={{
-                    maxWidth: entitiesInLevel > maxPerRow ? `${maxPerRow * 320}px` : undefined,
-                    minWidth: entitiesInLevel <= 4 ? `${entitiesInLevel * 280}px` : undefined
-                  }}
-                >
-                  {level.entityIds.map((entityId) => {
-                    const entity = entityMap.get(entityId);
-                    if (!entity) return null;
-                    return renderEntityCard(entity);
-                  })}
+
+                  <div
+                    className={cn(
+                      "flex justify-center",
+                      entitiesInLevel <= 4 ? "flex-nowrap" : "flex-wrap",
+                      currentGraph.entityIds.size > 8 ? "gap-3" : "gap-4"
+                    )}
+                    style={{
+                      maxWidth: entitiesInLevel > maxPerRow ? `${maxPerRow * 320}px` : undefined,
+                      minWidth: entitiesInLevel <= 4 ? `${entitiesInLevel * 280}px` : undefined
+                    }}
+                  >
+                    {level.entityIds.map((entityId) => {
+                      const entity = entityMap.get(entityId);
+                      if (!entity) return null;
+                      return renderEntityCard(entity);
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
