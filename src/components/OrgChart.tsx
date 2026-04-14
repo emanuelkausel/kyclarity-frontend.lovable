@@ -1,5 +1,5 @@
-import { useMemo, useState, useRef, useEffect } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation } from "lucide-react";
+import { useMemo, useState, useRef, useEffect, useCallback } from "react";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
