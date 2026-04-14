@@ -37,16 +37,21 @@ export const UboAnalysisPanel = ({ analysis }: UboAnalysisPanelProps) => {
 
   return (
     <div className="space-y-4">
-      {/* UBO List */}
+    {!hasNoUbos && (
       <div className="rounded-xl border border-primary/30 bg-primary/5 p-5">
         <div className="flex items-center gap-2 mb-4">
           <Users className="w-5 h-5 text-primary" />
           <h3 className="font-semibold text-foreground">
             {t.orgChart.uboTitle}
           </h3>
+          {analysis.target_entity && (
+            <span className="text-xs text-muted-foreground ml-auto">
+              {analysis.target_entity}
+            </span>
+          )}
         </div>
         <div className="grid gap-3">
-          {analysis.ubo_list.map((ubo, i) => (
+          {uboList.map((ubo, i) => (
             <div
               key={i}
               className="flex items-start gap-3 p-3 rounded-lg bg-background border border-border"
