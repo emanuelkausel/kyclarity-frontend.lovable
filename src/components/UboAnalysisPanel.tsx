@@ -95,6 +95,7 @@ export const UboAnalysisPanel = ({ analysis }: UboAnalysisPanelProps) => {
           ))}
         </div>
       </div>
+    )}
 
       {/* Ownership Chains */}
       {analysis.chains.length > 0 && (
