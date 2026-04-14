@@ -1156,30 +1156,38 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             strokeOpacity="0.7"
             markerEnd="url(#arrowhead)"
           />
-          {link.percentage !== undefined && (
-            <g>
-              <rect
-                x={labelX - LABEL_W / 2}
-                y={labelY - LABEL_H / 2}
-                width={LABEL_W}
-                height={LABEL_H}
-                rx="6"
-                fill="hsl(var(--background))"
-                stroke="hsl(var(--border))"
-                strokeWidth="1"
-              />
-              <text
-                x={labelX}
-                y={labelY + 4}
-                textAnchor="middle"
-                fontSize="12"
-                fontWeight="700"
-                fill={chartStyle.primaryColor}
-              >
-                {Number.isInteger(link.percentage) ? link.percentage : link.percentage.toFixed(2)}%
-              </text>
-            </g>
-          )}
+          {(() => {
+            const roleLabel = formatRelationshipLabel(link.relationType, language);
+            const labelText = link.percentage !== undefined
+              ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
+              : roleLabel;
+            if (!labelText) return null;
+            const textWidth = Math.max(LABEL_W, labelText.length * 7 + 16);
+            return (
+              <g>
+                <rect
+                  x={labelX - textWidth / 2}
+                  y={labelY - LABEL_H / 2}
+                  width={textWidth}
+                  height={LABEL_H}
+                  rx="6"
+                  fill="hsl(var(--background))"
+                  stroke="hsl(var(--border))"
+                  strokeWidth="1"
+                />
+                <text
+                  x={labelX}
+                  y={labelY + 4}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight="600"
+                  fill={chartStyle.primaryColor}
+                >
+                  {labelText}
+                </text>
+              </g>
+            );
+          })()}
         </g>
       );
     });
