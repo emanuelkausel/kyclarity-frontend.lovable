@@ -158,6 +158,27 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         };
       });
 
+const formatRelationshipLabel = (type: string | undefined, lang: string): string | undefined => {
+  if (!type) return undefined;
+  const t = type.toLowerCase();
+  const de = lang === "de";
+  const labels: Record<string, [string, string]> = {
+    general_partner_of: ["Komplementär", "General Partner"],
+    limited_partner_of: ["Kommanditist", "Limited Partner"],
+    managing_director_of: ["Geschäftsführer", "Managing Director"],
+    director_of: ["Direktor", "Director"],
+    beneficiary_of: ["Begünstigter", "Beneficiary"],
+    beneficiary_of_foundation: ["Begünstigter", "Beneficiary"],
+    founder_of_foundation: ["Stifter", "Founder"],
+    foundation_board_member_of: ["Stiftungsvorstand", "Board Member"],
+    trustee_of: ["Treuhänder", "Trustee"],
+    settlor_of: ["Treugeber", "Settlor"],
+    supervisory_board_member_of: ["Aufsichtsrat", "Supervisory Board"],
+    controls: ["Kontrolle", "Control"],
+  };
+  const pair = labels[t];
+  return pair ? (de ? pair[0] : pair[1]) : undefined;
+};
 
     // Merge ownership chains from ubo_analysis
     const dataWithAnalysis = data as OrgChartData & {
