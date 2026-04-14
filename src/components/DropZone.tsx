@@ -29,11 +29,14 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
   }, [isProcessing]);
 
   const remainingSeconds = Math.max(0, estimatedSeconds - elapsedSeconds);
+  const progress = estimatedSeconds > 0 ? Math.min(100, (elapsedSeconds / estimatedSeconds) * 100) : 0;
 
   const formatTime = (s: number) => {
     if (s <= 0) return t.dropzone.almostDone;
-    if (s < 60) return `~${s}s`;
-    return `~${Math.ceil(s / 60)} min`;
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    if (mins > 0) return `${mins}:${String(secs).padStart(2, "0")}`;
+    return `0:${String(secs).padStart(2, "0")}`;
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
