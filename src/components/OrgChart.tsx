@@ -950,11 +950,24 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     );
   }
 
+  // Check if backend actually confirmed UBOs
+  const hasConfirmedUbos = useMemo(() => {
+    const uboAnalysis = (data as any)?.ubo_analysis;
+    if (!uboAnalysis) return false;
+    const uboList = uboAnalysis.ubo_list || [];
+    const ownershipUbos = uboAnalysis.ownership_ubos || [];
+    const controlUbos = uboAnalysis.control_ubos || [];
+    const foundationUbos = uboAnalysis.foundation_ubos || [];
+    const fallbackUbos = uboAnalysis.fallback_ubos || [];
+    return uboList.length > 0 || ownershipUbos.length > 0 || controlUbos.length > 0 || foundationUbos.length > 0 || fallbackUbos.length > 0;
+  }, [data]);
+
   const renderEntityCard = (entity: Entity) => {
     const entityType = String(entity.type || "").toLowerCase();
     const isPerson = entityType === "person" || entityType === "natural_person" || entityType === "individual";
     const isFoundation = entity.name.toLowerCase().includes("stiftung") || entityType === "foundation";
-    const isUBO = uboIds.has(entity.id);
+    // Only show UBO badge if backend confirmed UBOs
+    const isUBO = hasConfirmedUbos && uboIds.has(entity.id);
 
     const info = getEntityInfo(entity);
 
@@ -1019,14 +1032,17 @@ export const OrgChart = ({ data }: OrgChartProps) => {
             </div>
 
             <div className="space-y-1 text-muted-foreground" style={{ fontSize: '0.85em' }}>
-              {info.jurisdiction && (
-                <p>Sitz: {info.jurisdiction}</p>
-              )}
-              {info.registrationNumber && (
-                <p>Reg.: {info.registrationNumber}</p>
-              )}
-              {info.address && (
-                <p>Adresse: {info.address}</p>
+              {/* Person: only show address, no Sitz/Reg */}
+              {isPerson ? (
+                <>
+                  {info.address && <p>Adresse: {info.address}</p>}
+                </>
+              ) : (
+                <>
+                  {info.jurisdiction && <p>Sitz: {info.jurisdiction}</p>}
+                  {info.registrationNumber && <p>Reg.: {info.registrationNumber}</p>}
+                  {info.address && <p>Adresse: {info.address}</p>}
+                </>
               )}
             </div>
           </div>
