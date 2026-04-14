@@ -22,7 +22,9 @@ import { validateFile } from "@/lib/types";
 /** Estimate processing time based on total file size */
 function getEstimatedSeconds(files: File[]): number {
   const totalMB = files.reduce((sum, f) => sum + f.size, 0) / (1024 * 1024);
-  return Math.max(30, Math.round(30 + totalMB * 15));
+  const fileCount = files.length;
+  // Base: 15s overhead + 8s per MB + 5s per additional file
+  return Math.max(15, Math.round(15 + totalMB * 8 + Math.max(0, fileCount - 1) * 5));
 }
 
 const fadeUp = {

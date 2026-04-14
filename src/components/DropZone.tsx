@@ -29,11 +29,14 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
   }, [isProcessing]);
 
   const remainingSeconds = Math.max(0, estimatedSeconds - elapsedSeconds);
+  const progress = estimatedSeconds > 0 ? Math.min(100, (elapsedSeconds / estimatedSeconds) * 100) : 0;
 
   const formatTime = (s: number) => {
     if (s <= 0) return t.dropzone.almostDone;
-    if (s < 60) return `~${s}s`;
-    return `~${Math.ceil(s / 60)} min`;
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    if (mins > 0) return `${mins}:${String(secs).padStart(2, "0")}`;
+    return `0:${String(secs).padStart(2, "0")}`;
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
@@ -111,9 +114,23 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
         </div>
         
         <div className="space-y-1">
-          <p className="text-base font-medium text-foreground">
-            {isProcessing ? formatTime(remainingSeconds) : t.dropzone.upload}
-          </p>
+          {isProcessing ? (
+            <div className="space-y-2 w-48">
+              <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-1000 ease-linear"
+                  style={{ width: `${Math.min(progress, 95)}%` }}
+                />
+              </div>
+              <p className="text-sm font-mono text-muted-foreground tabular-nums">
+                {formatTime(remainingSeconds)}
+              </p>
+            </div>
+          ) : (
+            <p className="text-base font-medium text-foreground">
+              {t.dropzone.upload}
+            </p>
+          )}
           {!isProcessing && (
             <p className="text-sm text-muted-foreground">
               {t.dropzone.dragHint}
