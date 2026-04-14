@@ -1573,11 +1573,11 @@ export const OrgChart = ({ data }: OrgChartProps) => {
 
       {/* Zoom Controls */}
       <div className="flex items-center gap-2 justify-end">
-        <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => setZoom((z) => Math.min(z * 1.2, 3))}>
+        <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => zoomAroundCenter(1.2)}>
           <ZoomIn className="w-4 h-4" />
         </Button>
         <span className="text-xs text-muted-foreground w-12 text-center">{Math.round(zoom * 100)}%</span>
-        <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => setZoom((z) => Math.max(z * 0.8, 0.1))}>
+        <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => zoomAroundCenter(0.8)}>
           <ZoomOut className="w-4 h-4" />
         </Button>
         <Button variant="outline" size="sm" className="h-8" onClick={fitToView}>
