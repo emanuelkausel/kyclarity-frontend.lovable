@@ -161,7 +161,13 @@ export const OrgChart = ({ data }: OrgChartProps) => {
     };
 
     const ownershipRels = data.relationships
-      .filter((r) => isOwnershipType(r.type))
+      .filter((r) => {
+        // Skip self-referencing and non-structural relationships
+        if (r.from_entity_id && r.to_entity_id && r.from_entity_id === r.to_entity_id) return false;
+        const rt = (r.type || "").toLowerCase();
+        if (rt === "registered_at" || rt === "mentioned_in" || rt === "other_role") return false;
+        return isOwnershipType(rt);
+      })
       .map((r) => {
         const t = (r.type || "").toLowerCase();
         const inferredPct = t.includes("sole_shareholder") ? 100 : undefined;
