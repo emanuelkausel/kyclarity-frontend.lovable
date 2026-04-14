@@ -921,6 +921,18 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       .filter(Boolean) as Entity[];
   }, [uboIds, entityMap]);
 
+  // Check if backend actually confirmed UBOs
+  const hasConfirmedUbos = useMemo(() => {
+    const uboAnalysis = (data as any)?.ubo_analysis;
+    if (!uboAnalysis) return false;
+    const uboList = uboAnalysis.ubo_list || [];
+    const ownershipUbos = uboAnalysis.ownership_ubos || [];
+    const controlUbos = uboAnalysis.control_ubos || [];
+    const foundationUbos = uboAnalysis.foundation_ubos || [];
+    const fallbackUbos = uboAnalysis.fallback_ubos || [];
+    return uboList.length > 0 || ownershipUbos.length > 0 || controlUbos.length > 0 || foundationUbos.length > 0 || fallbackUbos.length > 0;
+  }, [data]);
+
   if (!data) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center">
@@ -949,15 +961,6 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       </div>
     );
   }
-
-  // Check if backend actually confirmed UBOs
-  const hasConfirmedUbos = useMemo(() => {
-    const uboAnalysis = (data as any)?.ubo_analysis;
-    if (!uboAnalysis) return false;
-    const uboList = uboAnalysis.ubo_list || [];
-    const ownershipUbos = uboAnalysis.ownership_ubos || [];
-    const controlUbos = uboAnalysis.control_ubos || [];
-    const foundationUbos = uboAnalysis.foundation_ubos || [];
     const fallbackUbos = uboAnalysis.fallback_ubos || [];
     return uboList.length > 0 || ownershipUbos.length > 0 || controlUbos.length > 0 || foundationUbos.length > 0 || fallbackUbos.length > 0;
   }, [data]);
