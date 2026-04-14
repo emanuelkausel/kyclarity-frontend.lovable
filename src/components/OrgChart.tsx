@@ -1018,6 +1018,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   }, [zoomAroundPoint]);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
+    // Only zoom when Ctrl/Cmd is held – otherwise let the page scroll normally
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const factor = e.deltaY > 0 ? 0.9 : 1.1;
     if (!viewportRef.current) return;
