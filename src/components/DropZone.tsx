@@ -114,9 +114,23 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
         </div>
         
         <div className="space-y-1">
-          <p className="text-base font-medium text-foreground">
-            {isProcessing ? formatTime(remainingSeconds) : t.dropzone.upload}
-          </p>
+          {isProcessing ? (
+            <div className="space-y-2 w-48">
+              <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-1000 ease-linear"
+                  style={{ width: `${Math.min(progress, 95)}%` }}
+                />
+              </div>
+              <p className="text-sm font-mono text-muted-foreground tabular-nums">
+                {formatTime(remainingSeconds)}
+              </p>
+            </div>
+          ) : (
+            <p className="text-base font-medium text-foreground">
+              {t.dropzone.upload}
+            </p>
+          )}
           {!isProcessing && (
             <p className="text-sm text-muted-foreground">
               {t.dropzone.dragHint}
