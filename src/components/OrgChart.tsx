@@ -1438,13 +1438,56 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         </div>
       )}
 
+      {/* Pagination for multiple structures */}
+      {graphs.length > 1 && (
+        <div className="flex items-center justify-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCurrentGraphIndex((i) => Math.max(0, i - 1))}
+            disabled={safeIndex === 0}
+            className="h-8"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+
+          <div className="flex items-center gap-2 flex-wrap justify-center">
+            {graphs.map((g, i) => (
+              <button
+                key={i}
+                onClick={() => setCurrentGraphIndex(i)}
+                className={cn(
+                  "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border truncate max-w-[180px]",
+                  i === safeIndex
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-card text-muted-foreground border-border hover:bg-muted"
+                )}
+                title={getGraphLabel(g, i)}
+              >
+                {getGraphLabel(g, i)}
+              </button>
+            ))}
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCurrentGraphIndex((i) => Math.min(graphs.length - 1, i + 1))}
+            disabled={safeIndex === graphs.length - 1}
+            className="h-8"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+      )}
+
       {/* DAG Chart */}
       <div
         ref={chartRef}
         className="rounded-xl border border-border bg-card p-6 overflow-x-auto relative"
         style={{ 
-          minHeight: levels.length > 1 
-            ? `${Math.max(300, levels.length * 200 + 100)}px` 
+          minHeight: currentLevels.length > 1 
+            ? `${Math.max(300, currentLevels.length * 200 + 100)}px` 
             : "200px",
           minWidth: "fit-content",
           fontFamily: chartStyle.fontFamily,
@@ -1479,13 +1522,12 @@ export const OrgChart = ({ data }: OrgChartProps) => {
         <div 
           className="relative z-10 flex flex-col items-center py-8"
           style={{
-            gap: entityMap.size <= 4 ? "100px" : entityMap.size <= 8 ? "140px" : "120px"
+            gap: currentGraph.entityIds.size <= 4 ? "100px" : currentGraph.entityIds.size <= 8 ? "140px" : "120px"
           }}
         >
-          {levels.map((level, levelIndex) => {
+          {currentLevels.map((level, levelIndex) => {
             const entitiesInLevel = level.entityIds.length;
-            // Limit entities per row for better layout
-            const maxPerRow = entityMap.size > 8 ? 4 : 3;
+            const maxPerRow = currentGraph.entityIds.size > 8 ? 4 : 3;
             
             return (
               <div key={levelIndex} className="flex flex-col items-center w-full">
@@ -1502,7 +1544,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
                   className={cn(
                     "flex justify-center",
                     entitiesInLevel <= 4 ? "flex-nowrap" : "flex-wrap",
-                    entityMap.size > 8 ? "gap-3" : "gap-4"
+                    currentGraph.entityIds.size > 8 ? "gap-3" : "gap-4"
                   )}
                   style={{
                     maxWidth: entitiesInLevel > maxPerRow ? `${maxPerRow * 320}px` : undefined,
