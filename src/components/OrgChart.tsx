@@ -1156,7 +1156,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
   // Render SVG arrows between levels
   const renderArrows = () => {
     const arrows: JSX.Element[] = [];
-    if (entityPositions.size === 0 || ownershipLinks.length === 0) return arrows;
+    if (entityPositions.size === 0 || currentLinks.length === 0) return arrows;
 
     const chartBounds = chartRef.current?.getBoundingClientRect();
     const chartWidth = chartBounds?.width ?? 0;
@@ -1264,7 +1264,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       return { x: best.x, y: best.y, midY };
     };
 
-    ownershipLinks.forEach((link, index) => {
+    currentLinks.forEach((link, index) => {
       const fromPos = entityPositions.get(link.fromId);
       const toPos = entityPositions.get(link.toId);
       if (!fromPos || !toPos) return;
@@ -1339,7 +1339,8 @@ export const OrgChart = ({ data }: OrgChartProps) => {
           <div>
             <h3 className="font-semibold text-foreground">{t.orgChart.title}</h3>
             <p className="text-xs text-muted-foreground">
-              {entityMap.size} {t.orgChart.entities} • {ownershipConnectionCount} {t.orgChart.connections}
+              {currentGraph.entityIds.size || entityMap.size} {t.orgChart.entities} • {currentLinks.length} {t.orgChart.connections}
+              {graphs.length > 1 && ` • ${language === "de" ? "Struktur" : "Structure"} ${safeIndex + 1}/${graphs.length}`}
             </p>
           </div>
         </div>
