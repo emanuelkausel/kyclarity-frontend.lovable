@@ -20,7 +20,20 @@ export const UboAnalysisPanel = ({ analysis }: UboAnalysisPanelProps) => {
   const { t, language } = useLanguage();
   const de = language === "de";
 
-  if (!analysis.ubo_list || analysis.ubo_list.length === 0) return null;
+  // Use ubo_list if available, otherwise merge category lists
+  const uboList = (analysis.ubo_list && analysis.ubo_list.length > 0)
+    ? analysis.ubo_list
+    : [
+        ...(analysis.ownership_ubos || []),
+        ...(analysis.foundation_ubos || []),
+        ...(analysis.control_ubos || []),
+        ...(analysis.fallback_ubos || []),
+      ];
+
+  const hasNoUbos = uboList.length === 0;
+  const hasContent = !hasNoUbos || analysis.chains.length > 0 || analysis.notes.length > 0 || analysis.unresolved_ambiguities.length > 0;
+
+  if (!hasContent) return null;
 
   return (
     <div className="space-y-4">
