@@ -1005,7 +1005,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       window.removeEventListener("resize", updatePositions);
       resizeObserver?.disconnect();
     };
-  }, [levels, expandedNodes, chartStyle]);
+  }, [currentLevels, expandedNodes, chartStyle, safeIndex]);
 
   const ubos = useMemo(() => {
     return Array.from(uboIds)
