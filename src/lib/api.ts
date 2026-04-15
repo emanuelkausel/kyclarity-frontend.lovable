@@ -209,7 +209,7 @@ export async function extractDocuments(
 
       const validation = validateCompletedPayload(job.result);
       if (!validation.valid) {
-        const failureReason = validation.reason;
+        const failureReason = "reason" in validation ? validation.reason : "unknown invalid payload";
         console.error("[extractDocuments] Invalid completed job result:", {
           reason: failureReason,
           jobKeys: Object.keys(job),
