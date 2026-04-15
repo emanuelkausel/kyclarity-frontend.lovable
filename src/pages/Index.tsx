@@ -10,6 +10,7 @@ import { IdentityResultPanel } from "@/components/IdentityResultPanel";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
+import { ResultMetaSignals } from "@/components/ResultMetaSignals";
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
