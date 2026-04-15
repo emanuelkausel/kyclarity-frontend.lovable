@@ -262,9 +262,18 @@ const Index = () => {
           )}
         </AnimatePresence>
 
+        {/* Identity Result */}
+        <AnimatePresence>
+          {extractedData?.identity_result && status === "success" && (
+            <motion.div {...fadeUp} className="mb-8">
+              <IdentityResultPanel result={extractedData.identity_result} severity={severity} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* UBO Analysis */}
         <AnimatePresence>
-          {extractedData?.ubo_analysis && (
+          {extractedData?.ubo_analysis && (extractedData.ubo_analysis.ubo_list?.length > 0 || extractedData.ubo_analysis.chains?.length > 0) && (
             <motion.div {...fadeUp} className="mb-8">
               <UboAnalysisPanel analysis={extractedData.ubo_analysis} severity={severity} />
             </motion.div>
