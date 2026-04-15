@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Building2, Users, TrendingUp, AlertTriangle } from "lucide-react";
+import { Building2, Users, TrendingUp, AlertTriangle, HelpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { ExtractResponse } from "@/lib/types";
@@ -18,26 +18,16 @@ export const ResultDashboard = ({ data, severity = "normal" }: ResultDashboardPr
   const relationshipCount = data.relationships.length;
   const uboCount = data.ubo_analysis?.ubo_list?.length ?? 0;
 
-  // Average confidence
-  const confidenceScores = data.entities.map((e) => {
-    switch (e.confidence) {
-      case "high": return 3;
-      case "medium": return 2;
-      case "low": return 1;
-      default: return 2;
-    }
-  });
-  const avgConfidence = confidenceScores.length > 0
-    ? confidenceScores.reduce((a, b) => a + b, 0) / confidenceScores.length
-    : 0;
-  const confidenceLabel = avgConfidence >= 2.5 ? (de ? "Hoch" : "High")
-    : avgConfidence >= 1.5 ? (de ? "Mittel" : "Medium")
-    : (de ? "Niedrig" : "Low");
-  const confidenceColor = avgConfidence >= 2.5 ? "text-emerald-600"
-    : avgConfidence >= 1.5 ? "text-amber-600"
-    : "text-destructive";
-
-  const hasWarnings = (data.ubo_analysis?.unresolved_ambiguities?.length ?? 0) > 0 || data.partial;
+  // Use backend-provided top-level confidence directly — no client-side aggregation
+  const backendConfidence = data.confidence;
+  const confidenceLabel = backendConfidence === "high" ? (de ? "Hoch" : "High")
+    : backendConfidence === "medium" ? (de ? "Mittel" : "Medium")
+    : backendConfidence === "low" ? (de ? "Niedrig" : "Low")
+    : "–";
+  const confidenceColor = backendConfidence === "high" ? "text-emerald-600"
+    : backendConfidence === "medium" ? "text-amber-600"
+    : backendConfidence === "low" ? "text-destructive"
+    : "text-muted-foreground";
 
   const cards = [
     {
@@ -64,9 +54,9 @@ export const ResultDashboard = ({ data, severity = "normal" }: ResultDashboardPr
     {
       label: de ? "Konfidenz" : "Confidence",
       value: confidenceLabel,
-      icon: hasWarnings ? AlertTriangle : TrendingUp,
-      color: hasWarnings ? "text-amber-600" : confidenceColor,
-      bg: hasWarnings ? "bg-amber-500/10" : (avgConfidence >= 2.5 ? "bg-emerald-500/10" : avgConfidence >= 1.5 ? "bg-amber-500/10" : "bg-destructive/10"),
+      icon: !backendConfidence ? HelpCircle : backendConfidence === "low" ? AlertTriangle : TrendingUp,
+      color: confidenceColor,
+      bg: !backendConfidence ? "bg-muted" : backendConfidence === "high" ? "bg-emerald-500/10" : backendConfidence === "medium" ? "bg-amber-500/10" : "bg-destructive/10",
     },
   ];
 
