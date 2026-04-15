@@ -14,6 +14,79 @@ const POLL_INTERVAL_MS = 4_000;
 /** Timeout for individual HTTP requests (upload / poll). */
 const HTTP_TIMEOUT_MS = 30_000;
 
+type CompletedResultValidation =
+  | { valid: true; payload: Record<string, unknown> }
+  | { valid: false; reason: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function previewValue(value: unknown): string {
+  if (typeof value === "string") {
+    return value.slice(0, 500);
+  }
+
+  try {
+    return JSON.stringify(value).slice(0, 500);
+  } catch {
+    return String(value).slice(0, 500);
+  }
+}
+
+function validateCompletedResult(rawResult: unknown): CompletedResultValidation {
+  let parsedResult = rawResult;
+
+  if (typeof parsedResult === "string") {
+    try {
+      parsedResult = JSON.parse(parsedResult);
+    } catch {
+      return { valid: false, reason: "result is a string but not valid JSON" };
+    }
+  }
+
+  if (!isRecord(parsedResult)) {
+    return { valid: false, reason: "completed job is missing an object result payload" };
+  }
+
+  const payload = parsedResult as Record<string, unknown>;
+  const documentResultType = payload.document_result_type;
+  const hasCorporate = isRecord(payload.corporate_result);
+  const hasIdentity = isRecord(payload.identity_result);
+  const hasOther = isRecord(payload.other_result);
+  const hasLegacyGraph = Array.isArray(payload.entities) && Array.isArray(payload.relationships);
+
+  switch (documentResultType) {
+    case "corporate":
+      if (!hasCorporate) {
+        return { valid: false, reason: 'document_result_type "corporate" requires corporate_result' };
+      }
+      return { valid: true, payload };
+    case "identity":
+      if (!hasIdentity) {
+        return { valid: false, reason: 'document_result_type "identity" requires identity_result' };
+      }
+      return { valid: true, payload };
+    case "other":
+      if (!hasOther) {
+        return { valid: false, reason: 'document_result_type "other" requires other_result' };
+      }
+      return { valid: true, payload };
+    case "mixed":
+      if (!hasCorporate && !hasIdentity && !hasOther) {
+        return { valid: false, reason: 'document_result_type "mixed" requires at least one sub-result' };
+      }
+      return { valid: true, payload };
+    case undefined:
+      if (!hasLegacyGraph) {
+        return { valid: false, reason: "missing document_result_type and legacy entities/relationships arrays" };
+      }
+      return { valid: true, payload };
+    default:
+      return { valid: false, reason: `unsupported document_result_type "${String(documentResultType)}"` };
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -179,17 +252,22 @@ async function processJob(supabase: any, jobId: string) {
       }
 
       const backendJob = await statusResponse.json();
-      const status = backendJob.status;
+      const status = isRecord(backendJob) ? backendJob.status : undefined;
 
       if (status === "completed") {
-        const result = backendJob.result;
-        if (!result || !Array.isArray(result.entities) || !Array.isArray(result.relationships)) {
-          throw new Error("Backend returned completed but with invalid result structure");
+        const validation = validateCompletedResult(isRecord(backendJob) ? backendJob.result : undefined);
+        if (!validation.valid) {
+          console.error(`Job ${jobId}: invalid completed backend result`, {
+            reason: validation.reason,
+            envelopeKeys: isRecord(backendJob) ? Object.keys(backendJob) : [],
+            resultPreview: previewValue(isRecord(backendJob) ? backendJob.result : backendJob),
+          });
+          throw new Error(`Backend returned completed but with invalid result structure: ${validation.reason}`);
         }
 
         await supabase.from("extract_jobs").update({
           status: "completed",
-          result,
+          result: validation.payload,
         }).eq("id", jobId);
 
         console.log(`Job ${jobId} completed successfully`);
@@ -197,14 +275,16 @@ async function processJob(supabase: any, jobId: string) {
       }
 
       if (status === "failed" || status === "timed_out") {
-        const lastError = backendJob.last_error;
-        const errorMessage = typeof lastError === "object" && lastError?.details
-          ? lastError.details
-          : (backendJob.error_message || "Backend processing failed");
+        const lastError = isRecord(backendJob) ? backendJob.last_error : undefined;
+        const errorMessage = typeof lastError === "object" && lastError && "details" in lastError
+          ? String(lastError.details)
+          : (isRecord(backendJob) && typeof backendJob.error_message === "string"
+              ? backendJob.error_message
+              : "Backend processing failed");
 
         await supabase.from("extract_jobs").update({
           status: "failed",
-          error_code: lastError?.type || "processing_error",
+          error_code: isRecord(lastError) && typeof lastError.type === "string" ? lastError.type : "processing_error",
           error_message: errorMessage,
           last_error: typeof lastError === "object" ? JSON.stringify(lastError) : errorMessage,
           failed_at: new Date().toISOString(),
