@@ -96,7 +96,7 @@ const formatRelationshipLabel = (type: string | undefined, lang: string): string
   return pair ? (de ? pair[0] : pair[1]) : undefined;
 };
 
-export const OrgChart = ({ data }: OrgChartProps) => {
+export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const { t, language } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
