@@ -170,15 +170,14 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         return isOwnershipType(rt);
       })
       .map((r) => {
-        const t = (r.type || "").toLowerCase();
-        const inferredPct = t.includes("sole_shareholder") ? 100 : undefined;
         const attrs = r.attributes || {};
         const computed = (attrs.computed || {}) as Record<string, unknown>;
         const rawPct = r.percentage ?? r.ownership_percent;
+        // Use only backend-provided percentages — no client-side inference
         const ownershipPct = (typeof rawPct === 'number' ? rawPct : null) ?? 
                            (typeof attrs.ownership_pct === 'number' ? attrs.ownership_pct : null) ?? 
                            (typeof computed.ownership_pct === 'number' ? computed.ownership_pct : null) ?? 
-                           inferredPct;
+                           undefined;
         return {
           ...r,
           from: resolveEntityRef(r.from, r.from_entity_id),
@@ -265,26 +264,12 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       }
     });
 
-    // Find UBOs
+    // Find UBOs — only use stable IDs from backend, no client-side name matching
     const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
     const uboIds = new Set(uboRels.map((r) => resolveEntityRef(r.from)));
     (dataWithAnalysis.ubo_analysis?.ubo_list || []).forEach((ubo) => {
-      // Support both old format (entity_id/ubo_entity_id) and new format (person_name/canonical_name)
       const id = (ubo.ubo_entity_id || ubo.entity_id || "").toString();
-      if (id) uboIds.add(id);
-      
-      // New format: match by person_name or canonical_name against entity names
-      const personName = ubo.person_name || ubo.canonical_name;
-      if (personName) {
-        const nameNormalized = personName.toLowerCase().trim();
-        entityMap.forEach((entity, entityId) => {
-          const entityName = (entity.name || "").toLowerCase().trim();
-          const entityCanonical = ((entity as any).canonical_name || "").toLowerCase().trim();
-          if (entityName === nameNormalized || entityCanonical === nameNormalized) {
-            uboIds.add(entityId);
-          }
-        });
-      }
+      if (id && entityMap.has(id)) uboIds.add(id);
     });
 
     // Build ownership links (normalized)
@@ -324,61 +309,28 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       owns.get(link.fromId)!.add(link.toId);
     });
 
-    // Detect graph type: ownership vs partnership vs mixed
-    const partnershipTypes = new Set(["general_partner_of", "limited_partner_of"]);
-    const ownershipTypes = new Set(["ownership", "owns", "shareholding", "shareholder_of", "owns_share_capital"]);
-    let hasOwnership = false;
-    let hasPartnership = false;
-    allOwnershipRels.forEach((r) => {
-      const rt = (r.type || "").toLowerCase();
-      if (ownershipTypes.has(rt) || rt.includes("ownership") || rt.includes("owns") || rt.includes("shareholder")) hasOwnership = true;
-      if (partnershipTypes.has(rt)) hasPartnership = true;
-    });
-    const graphType: "ownership" | "partnership" | "mixed" = 
-      hasPartnership && !hasOwnership ? "partnership" :
-      hasPartnership && hasOwnership ? "mixed" : "ownership";
-
-    // Build hierarchical levels
+    // Build hierarchical levels — no client-side graph type classification
     const levels: Level[] = [];
     const assigned = new Set<string>();
 
+    // Use backend-provided target entity only — no fallback guessing
     const dataWithGraph = data as OrgChartData & { graph?: { target_entity_id?: string | null } };
-    let targetEntityId: string | null = dataWithGraph.graph?.target_entity_id || null;
+    const targetEntityId: string | null = dataWithGraph.graph?.target_entity_id || null;
 
-    if (!targetEntityId) {
-      let maxOwners = 0;
-      allEntityIds.forEach((id) => {
-        const ownerCount = ownedBy.get(id)?.size ?? 0;
-        if (ownerCount > maxOwners) {
-          maxOwners = ownerCount;
-          targetEntityId = id;
-        }
-      });
-    }
-
-    const directOwners = targetEntityId ? Array.from(ownedBy.get(targetEntityId) || []) : [];
+    // Root entities: those with no incoming ownership edges
     const rootEntities = Array.from(allEntityIds).filter(
-      (id) => !directOwners.includes(id) && (!ownedBy.has(id) || ownedBy.get(id)!.size === 0)
+      (id) => !ownedBy.has(id) || ownedBy.get(id)!.size === 0
     );
-    const topLevel = [...directOwners, ...rootEntities.filter((id) => !directOwners.includes(id))];
+
+    // If backend provides target, use its direct owners as top level
+    const directOwners = targetEntityId ? Array.from(ownedBy.get(targetEntityId) || []) : [];
+    const topLevel = directOwners.length > 0
+      ? [...directOwners, ...rootEntities.filter((id) => !directOwners.includes(id))]
+      : rootEntities;
 
     if (topLevel.length > 0) {
-      // Determine dynamic label based on graph type
-      const hasConfirmedUbos = uboIds.size > 0 && topLevel.some((id) => uboIds.has(id));
-      let topLabel: string;
-      if (graphType === "partnership") {
-        // Check for specific partner types
-        const hasGP = allOwnershipRels.some((r) => (r.type || "").toLowerCase() === "general_partner_of");
-        const hasLP = allOwnershipRels.some((r) => (r.type || "").toLowerCase() === "limited_partner_of");
-        if (hasGP && hasLP) topLabel = language === "de" ? "Komplementäre / Kommanditisten" : "General / Limited Partners";
-        else topLabel = language === "de" ? "Gesellschafter / Partnerstruktur" : "Partners";
-      } else if (graphType === "mixed") {
-        topLabel = hasConfirmedUbos
-          ? (language === "de" ? "Eigentümer / Gesellschafter" : "Owners / Partners")
-          : (language === "de" ? "Eigentümer / Gesellschafter" : "Owners / Partners");
-      } else {
-        topLabel = hasConfirmedUbos ? "Eigentümer / UBOs" : "Eigentümer";
-      }
+      // Simple neutral label — no client-side graph type interpretation
+      const topLabel = language === "de" ? "Eigentümer" : "Owners";
       levels.push({ entityIds: topLevel, label: topLabel });
       topLevel.forEach((id) => assigned.add(id));
     }
