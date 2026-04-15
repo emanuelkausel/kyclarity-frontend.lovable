@@ -558,6 +558,8 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         pixelRatio: 2,
         style: { 
           padding: "30px",
+          transform: "none",
+          transformOrigin: "0 0",
         },
       });
 
@@ -598,6 +600,8 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         style: { 
           padding: "40px",
           background: "#ffffff",
+          transform: "none",
+          transformOrigin: "0 0",
         },
       });
 
