@@ -1544,7 +1544,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       {/* DAG Chart with zoom/pan */}
       <div
         ref={viewportRef}
-        className="rounded-xl border border-border bg-card overflow-hidden relative cursor-grab active:cursor-grabbing"
+        className={cn("rounded-xl border bg-card overflow-hidden relative cursor-grab active:cursor-grabbing", severity === "danger" ? "border-dashed border-destructive/30 opacity-80" : "border-border")}
         style={{ height: "70vh", minHeight: "400px", touchAction: "none" }}
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
