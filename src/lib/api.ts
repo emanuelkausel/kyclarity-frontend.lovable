@@ -111,7 +111,17 @@ export async function extractDocuments(
     if (job.status === "completed") {
       onPhaseChange?.("completed");
 
-      const data = job.result as ExtractResponse;
+      // job.result may be a parsed object or a JSON string from the DB
+      let rawResult = job.result;
+      if (typeof rawResult === "string") {
+        try {
+          rawResult = JSON.parse(rawResult);
+        } catch {
+          // not valid JSON string
+        }
+      }
+
+      const data = rawResult as ExtractResponse;
       if (!data || typeof data !== "object") {
         throw {
           code: "invalid_response",
