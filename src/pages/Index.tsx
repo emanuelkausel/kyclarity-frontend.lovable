@@ -10,6 +10,7 @@ import { IdentityResultPanel } from "@/components/IdentityResultPanel";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
+import { ResultMetaSignals } from "@/components/ResultMetaSignals";
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -253,7 +254,15 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* Result Dashboard */}
+        {/* Backend Meta Signals (partial, processing_errors, evidence_strength) */}
+        <AnimatePresence>
+          {extractedData && status === "success" && (
+            <motion.div {...fadeUp} className="mb-6">
+              <ResultMetaSignals data={extractedData} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <AnimatePresence>
           {extractedData && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
