@@ -243,11 +243,20 @@ const Index = () => {
           )}
         </AnimatePresence>
 
+        {/* Result Quality Banner */}
+        <AnimatePresence>
+          {extractedData && status === "success" && quality && (
+            <motion.div {...fadeUp} className="mb-6">
+              <ResultQualityBanner quality={quality} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Result Dashboard */}
         <AnimatePresence>
           {extractedData && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <ResultDashboard data={extractedData} />
+              <ResultDashboard data={extractedData} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -256,7 +265,7 @@ const Index = () => {
         <AnimatePresence>
           {extractedData?.ubo_analysis && (
             <motion.div {...fadeUp} className="mb-8">
-              <UboAnalysisPanel analysis={extractedData.ubo_analysis} />
+              <UboAnalysisPanel analysis={extractedData.ubo_analysis} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -265,7 +274,7 @@ const Index = () => {
         <AnimatePresence>
           {extractedData && extractedData.entities.length > 0 && (
             <motion.div {...fadeUp} className="mb-8">
-              <OrgChart data={extractedData} />
+              <OrgChart data={extractedData} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
