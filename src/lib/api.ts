@@ -16,6 +16,89 @@ export type AnalysisPhase = "uploading" | "queued" | "processing" | "completed" 
 
 const POLL_INTERVAL_MS = 3_000;
 const MAX_POLL_DURATION_MS = 660_000; // 11 minutes
+const INVALID_RESPONSE_MESSAGE = "Ungültige Antwortstruktur vom Backend.";
+
+type ExtractionPayloadValidation =
+  | { valid: true; data: ExtractResponse }
+  | { valid: false; reason: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function previewValue(value: unknown): string {
+  if (typeof value === "string") {
+    return value.slice(0, 500);
+  }
+
+  try {
+    return JSON.stringify(value).slice(0, 500);
+  } catch {
+    return String(value).slice(0, 500);
+  }
+}
+
+function validateCompletedPayload(rawPayload: unknown): ExtractionPayloadValidation {
+  let parsedPayload = rawPayload;
+
+  if (typeof parsedPayload === "string") {
+    try {
+      parsedPayload = JSON.parse(parsedPayload);
+    } catch {
+      return { valid: false, reason: "result is a string but not valid JSON" };
+    }
+  }
+
+  if (!isRecord(parsedPayload)) {
+    return { valid: false, reason: "completed job is missing an object result payload" };
+  }
+
+  const data = parsedPayload as ExtractResponse & Record<string, unknown>;
+  const documentResultType = data.document_result_type;
+  const hasCorporate = isRecord(data.corporate_result);
+  const hasIdentity = isRecord(data.identity_result);
+  const hasOther = isRecord(data.other_result);
+  const hasLegacyGraph = Array.isArray(data.entities) && Array.isArray(data.relationships);
+
+  let invalidReason: string | null = null;
+
+  switch (documentResultType) {
+    case "corporate":
+      if (!hasCorporate) invalidReason = 'document_result_type "corporate" requires corporate_result';
+      break;
+    case "identity":
+      if (!hasIdentity) invalidReason = 'document_result_type "identity" requires identity_result';
+      break;
+    case "other":
+      if (!hasOther) invalidReason = 'document_result_type "other" requires other_result';
+      break;
+    case "mixed":
+      if (!hasCorporate && !hasIdentity && !hasOther) {
+        invalidReason = 'document_result_type "mixed" requires at least one sub-result';
+      }
+      break;
+    case undefined:
+      if (!hasLegacyGraph) {
+        invalidReason = "missing document_result_type and legacy entities/relationships arrays";
+      }
+      break;
+    default:
+      invalidReason = `unsupported document_result_type "${String(documentResultType)}"`;
+      break;
+  }
+
+  if (invalidReason) {
+    return { valid: false, reason: invalidReason };
+  }
+
+  if (!Array.isArray(data.entities)) data.entities = [];
+  if (!Array.isArray(data.relationships)) data.relationships = [];
+  if (!data.ubo_analysis) {
+    data.ubo_analysis = { ubo_list: [], chains: [], notes: [], unresolved_ambiguities: [] };
+  }
+
+  return { valid: true, data };
+}
 
 /**
  * Async job-based document extraction.
@@ -102,86 +185,74 @@ export async function extractDocuments(
     if (!statusResponse.ok) {
       // Transient server error — keep trying
       console.warn(`[extractDocuments] Poll returned ${statusResponse.status}, retrying…`);
-      await statusResponse.text(); // consume body
+      await statusResponse.text();
       continue;
     }
 
     const job = await statusResponse.json();
+    const status = isRecord(job) ? job.status : undefined;
 
-    if (job.status === "completed") {
+    if (status === "completed") {
       onPhaseChange?.("completed");
 
-      // job.result may be a parsed object or a JSON string from the DB
-      let rawResult = job.result;
-      if (typeof rawResult === "string") {
-        try {
-          rawResult = JSON.parse(rawResult);
-        } catch {
-          // not valid JSON string
-        }
-      }
-
-      const data = rawResult as ExtractResponse;
-      if (!data || typeof data !== "object") {
+      if (!(isRecord(job) && "result" in job) || job.result == null) {
+        console.error("[extractDocuments] Completed job missing result payload:", {
+          jobKeys: isRecord(job) ? Object.keys(job) : [],
+          jobPreview: previewValue(job),
+        });
         throw {
           code: "invalid_response",
-          message: "Ungültige Antwortstruktur vom Backend.",
+          message: INVALID_RESPONSE_MESSAGE,
           requestId: job_id,
         } as ExtractError;
       }
 
-      // Validate based on document_result_type
-      const drt = data.document_result_type;
-      const hasCorporate = !!data.corporate_result || (Array.isArray(data.entities) && data.entities.length > 0);
-      const hasIdentity = !!data.identity_result;
-      const hasOther = !!data.other_result;
-
-      console.debug("[extractDocuments] Completed job result:", {
-        document_result_type: drt,
-        hasCorporate,
-        hasIdentity,
-        hasOther,
-        topLevelKeys: Object.keys(data),
-      });
-
-      const isValid =
-        (drt === "corporate" && hasCorporate) ||
-        (drt === "identity" && hasIdentity) ||
-        (drt === "other" && hasOther) ||
-        (drt === "mixed" && (hasCorporate || hasIdentity || hasOther)) ||
-        // Legacy fallback: no document_result_type but has entities/relationships
-        (!drt && Array.isArray(data.entities) && Array.isArray(data.relationships));
-
-      if (!isValid) {
-        console.error("[extractDocuments] Validation failed. Full result:", JSON.stringify(data).slice(0, 2000));
+      const validation = validateCompletedPayload(job.result);
+      if (!validation.valid) {
+        const failureReason = "reason" in validation ? validation.reason : "unknown invalid payload";
+        console.error("[extractDocuments] Invalid completed job result:", {
+          reason: failureReason,
+          jobKeys: Object.keys(job),
+          resultPreview: previewValue(job.result),
+        });
         throw {
           code: "invalid_response",
-          message: "Ungültige Antwortstruktur vom Backend.",
+          message: INVALID_RESPONSE_MESSAGE,
           requestId: job_id,
         } as ExtractError;
       }
 
-      // Ensure arrays exist for downstream consumers
-      if (!Array.isArray(data.entities)) data.entities = [];
-      if (!Array.isArray(data.relationships)) data.relationships = [];
-      if (!data.ubo_analysis) data.ubo_analysis = { ubo_list: [], chains: [], notes: [], unresolved_ambiguities: [] };
-
-      return { data, requestId: job_id };
+      return { data: validation.data, requestId: job_id };
     }
 
-    if (job.status === "failed") {
+    if (status === "failed" || status === "timed_out") {
       onPhaseChange?.("failed");
       throw {
-        code: job.error_code || "processing_error",
-        message: job.error_message || "Die Analyse ist fehlgeschlagen. Bitte erneut versuchen.",
+        code: isRecord(job) && typeof job.error_code === "string"
+          ? job.error_code
+          : status === "timed_out"
+            ? "timeout"
+            : "processing_error",
+        message: isRecord(job) && typeof job.error_message === "string"
+          ? job.error_message
+          : status === "timed_out"
+            ? "Die Analyse hat das Zeitlimit überschritten. Bitte erneut versuchen."
+            : "Die Analyse ist fehlgeschlagen. Bitte erneut versuchen.",
         requestId: job_id,
       } as ExtractError;
     }
 
-    // Update phase for UI
-    if (job.status === "processing") {
+    if (status === "processing") {
       onPhaseChange?.("processing");
+      continue;
     }
+
+    if (status === "queued") {
+      onPhaseChange?.("queued");
+      continue;
+    }
+
+    console.warn("[extractDocuments] Unexpected job envelope while polling:", previewValue(job));
   }
 }
 
