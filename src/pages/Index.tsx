@@ -6,6 +6,7 @@ import { FileList } from "@/components/FileList";
 import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
 import { UboAnalysisPanel } from "@/components/UboAnalysisPanel";
+import { IdentityResultPanel } from "@/components/IdentityResultPanel";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
