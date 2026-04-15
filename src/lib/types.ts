@@ -64,10 +64,41 @@ export interface UboAnalysis {
   methodology_version?: string | null;
 }
 
+export type DocumentResultType = "corporate" | "identity" | "other" | "mixed";
+
+export interface IdentityHolder {
+  name?: string;
+  date_of_birth?: string;
+  nationality?: string;
+  gender?: string;
+  [key: string]: unknown;
+}
+
+export interface IdentityDocument {
+  document_type?: string;
+  document_number?: string;
+  issuing_country?: string;
+  issue_date?: string;
+  expiry_date?: string;
+  [key: string]: unknown;
+}
+
+export interface IdentityResult {
+  holders?: IdentityHolder[];
+  documents?: IdentityDocument[];
+  confidence?: "high" | "medium" | "low";
+  degraded_mode?: boolean;
+  evidence_strength?: "strong" | "moderate" | "weak";
+  evidence_coverage?: "complete" | "partial" | "minimal";
+  ambiguity_flags?: string[];
+  [key: string]: unknown;
+}
+
 export interface ExtractResponse {
   entities: Entity[];
   relationships: Relationship[];
   ubo_analysis: UboAnalysis;
+  document_result_type?: DocumentResultType;
   graph?: { target_entity_id?: string | null };
   partial?: boolean;
   processing_errors?: unknown[];
@@ -79,7 +110,7 @@ export interface ExtractResponse {
   ambiguity_flags?: string[];
   quality?: unknown;
   corporate_result?: Record<string, unknown>;
-  identity_result?: Record<string, unknown>;
+  identity_result?: IdentityResult;
   other_result?: Record<string, unknown>;
 }
 

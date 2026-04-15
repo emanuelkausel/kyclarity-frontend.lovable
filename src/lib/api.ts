@@ -112,13 +112,39 @@ export async function extractDocuments(
       onPhaseChange?.("completed");
 
       const data = job.result as ExtractResponse;
-      if (!data || !Array.isArray(data.entities) || !Array.isArray(data.relationships)) {
+      if (!data || typeof data !== "object") {
         throw {
           code: "invalid_response",
           message: "Ungültige Antwortstruktur vom Backend.",
           requestId: job_id,
         } as ExtractError;
       }
+
+      // Validate based on document_result_type
+      const drt = data.document_result_type;
+      const hasCorporate = !!data.corporate_result || (Array.isArray(data.entities) && data.entities.length > 0);
+      const hasIdentity = !!data.identity_result;
+      const hasOther = !!data.other_result;
+      const isValid =
+        (drt === "corporate" && hasCorporate) ||
+        (drt === "identity" && hasIdentity) ||
+        (drt === "other" && hasOther) ||
+        (drt === "mixed" && (hasCorporate || hasIdentity || hasOther)) ||
+        // Legacy fallback: no document_result_type but has entities/relationships
+        (!drt && Array.isArray(data.entities) && Array.isArray(data.relationships));
+
+      if (!isValid) {
+        throw {
+          code: "invalid_response",
+          message: "Ungültige Antwortstruktur vom Backend.",
+          requestId: job_id,
+        } as ExtractError;
+      }
+
+      // Ensure arrays exist for downstream consumers
+      if (!Array.isArray(data.entities)) data.entities = [];
+      if (!Array.isArray(data.relationships)) data.relationships = [];
+      if (!data.ubo_analysis) data.ubo_analysis = { ubo_list: [], chains: [], notes: [], unresolved_ambiguities: [] };
 
       return { data, requestId: job_id };
     }
