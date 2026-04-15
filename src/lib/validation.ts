@@ -65,11 +65,15 @@ export const UboAnalysisSchema = z.object({
   methodology_version: z.union([z.string(), z.null()]).optional().default(null),
 }).passthrough();
 
-// Main response schema
+// Main response schema — supports corporate, identity, other, mixed
 export const ExtractResponseSchema = z.object({
-  entities: z.array(EntitySchema),
-  relationships: z.array(RelationshipSchema),
+  entities: z.array(EntitySchema).optional().default([]),
+  relationships: z.array(RelationshipSchema).optional().default([]),
   ubo_analysis: UboAnalysisSchema.optional(),
+  document_result_type: z.enum(["corporate", "identity", "other", "mixed"]).optional(),
+  identity_result: z.record(z.unknown()).optional(),
+  corporate_result: z.record(z.unknown()).optional(),
+  other_result: z.record(z.unknown()).optional(),
 }).passthrough();
 
 // Type exports

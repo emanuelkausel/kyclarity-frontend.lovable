@@ -6,6 +6,7 @@ import { FileList } from "@/components/FileList";
 import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
 import { UboAnalysisPanel } from "@/components/UboAnalysisPanel";
+import { IdentityResultPanel } from "@/components/IdentityResultPanel";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
@@ -261,9 +262,18 @@ const Index = () => {
           )}
         </AnimatePresence>
 
+        {/* Identity Result */}
+        <AnimatePresence>
+          {extractedData?.identity_result && status === "success" && (
+            <motion.div {...fadeUp} className="mb-8">
+              <IdentityResultPanel result={extractedData.identity_result} severity={severity} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* UBO Analysis */}
         <AnimatePresence>
-          {extractedData?.ubo_analysis && (
+          {extractedData?.ubo_analysis && (extractedData.ubo_analysis.ubo_list?.length > 0 || extractedData.ubo_analysis.chains?.length > 0) && (
             <motion.div {...fadeUp} className="mb-8">
               <UboAnalysisPanel analysis={extractedData.ubo_analysis} severity={severity} />
             </motion.div>
