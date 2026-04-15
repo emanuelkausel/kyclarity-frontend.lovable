@@ -111,7 +111,17 @@ export async function extractDocuments(
     if (job.status === "completed") {
       onPhaseChange?.("completed");
 
-      const data = job.result as ExtractResponse;
+      // job.result may be a parsed object or a JSON string from the DB
+      let rawResult = job.result;
+      if (typeof rawResult === "string") {
+        try {
+          rawResult = JSON.parse(rawResult);
+        } catch {
+          // not valid JSON string
+        }
+      }
+
+      const data = rawResult as ExtractResponse;
       if (!data || typeof data !== "object") {
         throw {
           code: "invalid_response",
@@ -125,6 +135,15 @@ export async function extractDocuments(
       const hasCorporate = !!data.corporate_result || (Array.isArray(data.entities) && data.entities.length > 0);
       const hasIdentity = !!data.identity_result;
       const hasOther = !!data.other_result;
+
+      console.debug("[extractDocuments] Completed job result:", {
+        document_result_type: drt,
+        hasCorporate,
+        hasIdentity,
+        hasOther,
+        topLevelKeys: Object.keys(data),
+      });
+
       const isValid =
         (drt === "corporate" && hasCorporate) ||
         (drt === "identity" && hasIdentity) ||
@@ -134,6 +153,7 @@ export async function extractDocuments(
         (!drt && Array.isArray(data.entities) && Array.isArray(data.relationships));
 
       if (!isValid) {
+        console.error("[extractDocuments] Validation failed. Full result:", JSON.stringify(data).slice(0, 2000));
         throw {
           code: "invalid_response",
           message: "Ungültige Antwortstruktur vom Backend.",
