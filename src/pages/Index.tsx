@@ -254,7 +254,15 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* Result Dashboard */}
+        {/* Backend Meta Signals (partial, processing_errors, evidence_strength) */}
+        <AnimatePresence>
+          {extractedData && status === "success" && (
+            <motion.div {...fadeUp} className="mb-6">
+              <ResultMetaSignals data={extractedData} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <AnimatePresence>
           {extractedData && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
