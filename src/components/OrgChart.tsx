@@ -59,6 +59,7 @@ interface OrgChartData {
 
 interface OrgChartProps {
   data: OrgChartData | null;
+  severity?: import("@/lib/quality").Severity;
 }
 
 interface OwnershipLink {
