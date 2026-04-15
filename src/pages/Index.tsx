@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Header } from "@/components/Header";
 import { DropZone } from "@/components/DropZone";
@@ -9,6 +9,7 @@ import { UboAnalysisPanel } from "@/components/UboAnalysisPanel";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
+import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,8 @@ import type { ExtractError, AnalysisPhase } from "@/lib/api";
 import { validateKycData } from "@/lib/validation";
 import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
 import { validateFile } from "@/lib/types";
+import { extractQuality, deriveSeverity } from "@/lib/quality";
+import type { QualityInfo, Severity } from "@/lib/quality";
 
 /** Estimate processing time based on total file size */
 function getEstimatedSeconds(files: File[]): number {
@@ -47,6 +50,14 @@ const Index = () => {
   const [currentPhase, setCurrentPhase] = useState<AnalysisPhase | undefined>();
   const { t, language } = useLanguage();
   const jsonInputRef = useRef<HTMLInputElement>(null);
+
+  // Derive quality info from extracted data
+  const quality: QualityInfo | null = useMemo(() => {
+    if (!extractedData) return null;
+    return extractQuality(extractedData as unknown as Record<string, unknown>);
+  }, [extractedData]);
+
+  const severity: Severity = useMemo(() => deriveSeverity(quality), [quality]);
 
   const hasValidFiles = selectedFiles.length > 0 && selectedFiles.every((f) => validateFile(f) === null);
 
@@ -232,11 +243,20 @@ const Index = () => {
           )}
         </AnimatePresence>
 
+        {/* Result Quality Banner */}
+        <AnimatePresence>
+          {extractedData && status === "success" && quality && (
+            <motion.div {...fadeUp} className="mb-6">
+              <ResultQualityBanner quality={quality} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Result Dashboard */}
         <AnimatePresence>
           {extractedData && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <ResultDashboard data={extractedData} />
+              <ResultDashboard data={extractedData} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -245,7 +265,7 @@ const Index = () => {
         <AnimatePresence>
           {extractedData?.ubo_analysis && (
             <motion.div {...fadeUp} className="mb-8">
-              <UboAnalysisPanel analysis={extractedData.ubo_analysis} />
+              <UboAnalysisPanel analysis={extractedData.ubo_analysis} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -254,7 +274,7 @@ const Index = () => {
         <AnimatePresence>
           {extractedData && extractedData.entities.length > 0 && (
             <motion.div {...fadeUp} className="mb-8">
-              <OrgChart data={extractedData} />
+              <OrgChart data={extractedData} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>

@@ -2,9 +2,12 @@ import { Users, User, AlertTriangle, Info, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UboAnalysis } from "@/lib/types";
+import type { Severity } from "@/lib/quality";
+import { getQualityLabels } from "@/lib/quality";
 
 interface UboAnalysisPanelProps {
   analysis: UboAnalysis;
+  severity?: Severity;
 }
 
 const confidenceColor = (c: string) => {
@@ -16,7 +19,7 @@ const confidenceColor = (c: string) => {
   }
 };
 
-export const UboAnalysisPanel = ({ analysis }: UboAnalysisPanelProps) => {
+export const UboAnalysisPanel = ({ analysis, severity = "normal" }: UboAnalysisPanelProps) => {
   const { t, language } = useLanguage();
   const de = language === "de";
 
@@ -35,10 +38,29 @@ export const UboAnalysisPanel = ({ analysis }: UboAnalysisPanelProps) => {
 
   if (!hasContent) return null;
 
+  const isDanger = severity === "danger";
+  const isWarning = severity === "warning";
+  const qualityLabels = getQualityLabels(language as "en" | "de");
+
   return (
     <div className="space-y-4">
+    {/* Severity disclaimer for UBO section */}
+    {(isDanger || isWarning) && (
+      <div className={cn(
+        "rounded-lg border px-4 py-3 text-xs flex items-center gap-2",
+        isDanger ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400",
+      )}>
+        <AlertTriangle className="w-4 h-4 shrink-0" />
+        {isDanger ? qualityLabels.incompleteResult : qualityLabels.notFullyResolved}
+        {" — "}
+        {isDanger ? qualityLabels.possiblyIncomplete : qualityLabels.coveragePartial}
+      </div>
+    )}
     {!hasNoUbos && (
-      <div className="rounded-xl border border-primary/30 bg-primary/5 p-5">
+      <div className={cn(
+        "rounded-xl border p-5",
+        isDanger ? "border-destructive/20 bg-destructive/[0.02] opacity-80" : "border-primary/30 bg-primary/5",
+      )}>
         <div className="flex items-center gap-2 mb-4">
           <Users className="w-5 h-5 text-primary" />
           <h3 className="font-semibold text-foreground">

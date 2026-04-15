@@ -1,13 +1,16 @@
 import { motion } from "framer-motion";
 import { Building2, Users, TrendingUp, AlertTriangle } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { ExtractResponse } from "@/lib/types";
+import type { Severity } from "@/lib/quality";
 
 interface ResultDashboardProps {
   data: ExtractResponse;
+  severity?: Severity;
 }
 
-export const ResultDashboard = ({ data }: ResultDashboardProps) => {
+export const ResultDashboard = ({ data, severity = "normal" }: ResultDashboardProps) => {
   const { language } = useLanguage();
   const de = language === "de";
 
@@ -67,15 +70,20 @@ export const ResultDashboard = ({ data }: ResultDashboardProps) => {
     },
   ];
 
+  const subdued = severity === "danger";
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div className={cn("grid grid-cols-2 md:grid-cols-4 gap-3", subdued && "opacity-70")}>
       {cards.map((card, i) => (
         <motion.div
           key={card.label}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: i * 0.08, duration: 0.35 }}
-          className="rounded-xl border border-border bg-card p-4 flex flex-col gap-2"
+          className={cn(
+            "rounded-xl border border-border bg-card p-4 flex flex-col gap-2",
+            subdued && "border-dashed",
+          )}
         >
           <div className="flex items-center gap-2">
             <div className={`w-8 h-8 rounded-lg ${card.bg} flex items-center justify-center`}>

@@ -59,6 +59,7 @@ interface OrgChartData {
 
 interface OrgChartProps {
   data: OrgChartData | null;
+  severity?: import("@/lib/quality").Severity;
 }
 
 interface OwnershipLink {
@@ -95,7 +96,7 @@ const formatRelationshipLabel = (type: string | undefined, lang: string): string
   return pair ? (de ? pair[0] : pair[1]) : undefined;
 };
 
-export const OrgChart = ({ data }: OrgChartProps) => {
+export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const { t, language } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
@@ -1543,7 +1544,7 @@ export const OrgChart = ({ data }: OrgChartProps) => {
       {/* DAG Chart with zoom/pan */}
       <div
         ref={viewportRef}
-        className="rounded-xl border border-border bg-card overflow-hidden relative cursor-grab active:cursor-grabbing"
+        className={cn("rounded-xl border bg-card overflow-hidden relative cursor-grab active:cursor-grabbing", severity === "danger" ? "border-dashed border-destructive/30 opacity-80" : "border-border")}
         style={{ height: "70vh", minHeight: "400px", touchAction: "none" }}
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
