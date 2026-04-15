@@ -71,6 +71,16 @@ export interface ExtractResponse {
   graph?: { target_entity_id?: string | null };
   partial?: boolean;
   processing_errors?: unknown[];
+  // Quality / confidence metadata
+  confidence?: "high" | "medium" | "low";
+  degraded_mode?: boolean;
+  evidence_strength?: "strong" | "moderate" | "weak";
+  evidence_coverage?: "complete" | "partial" | "minimal";
+  ambiguity_flags?: string[];
+  quality?: unknown;
+  corporate_result?: Record<string, unknown>;
+  identity_result?: Record<string, unknown>;
+  other_result?: Record<string, unknown>;
 }
 
 export interface ApiError {
