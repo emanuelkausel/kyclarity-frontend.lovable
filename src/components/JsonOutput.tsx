@@ -99,8 +99,9 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
               size="sm"
               onClick={handleDownload}
               className="h-8 px-3"
+              title={locked ? (language === "de" ? "Anmeldung erforderlich" : "Sign-in required") : undefined}
             >
-              <Download className="w-4 h-4" />
+              {locked ? <Lock className="w-4 h-4" /> : <Download className="w-4 h-4" />}
               <span>{t.output.download}</span>
             </Button>
           </div>

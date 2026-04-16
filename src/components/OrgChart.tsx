@@ -1,7 +1,10 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Locate } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Locate, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { createDownloadGate } from "@/lib/downloadGate";
 import { Button } from "@/components/ui/button";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
