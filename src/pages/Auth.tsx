@@ -157,7 +157,45 @@ const Auth = () => {
                   <Label htmlFor="signup-password">{de ? "Passwort (min. 8)" : "Password (min. 8)"}</Label>
                   <Input id="signup-password" type="password" required value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} />
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting}>
+                <div className="flex items-start gap-2 pt-1">
+                  <Checkbox
+                    id="signup-consent"
+                    checked={signupConsent}
+                    onCheckedChange={(v) => setSignupConsent(v === true)}
+                    className="mt-0.5"
+                  />
+                  <Label
+                    htmlFor="signup-consent"
+                    className="text-xs leading-relaxed text-muted-foreground font-normal cursor-pointer"
+                  >
+                    {de ? (
+                      <>
+                        Ich akzeptiere die{" "}
+                        <Link to="/datenschutz" target="_blank" className="underline hover:text-foreground">
+                          Datenschutzerklärung
+                        </Link>{" "}
+                        und das{" "}
+                        <Link to="/impressum" target="_blank" className="underline hover:text-foreground">
+                          Impressum
+                        </Link>
+                        .
+                      </>
+                    ) : (
+                      <>
+                        I accept the{" "}
+                        <Link to="/privacy" target="_blank" className="underline hover:text-foreground">
+                          Privacy Policy
+                        </Link>{" "}
+                        and{" "}
+                        <Link to="/imprint" target="_blank" className="underline hover:text-foreground">
+                          Imprint
+                        </Link>
+                        .
+                      </>
+                    )}
+                  </Label>
+                </div>
+                <Button type="submit" className="w-full" disabled={submitting || !signupConsent}>
                   {submitting ? "..." : de ? "Account erstellen" : "Create account"}
                 </Button>
               </form>
