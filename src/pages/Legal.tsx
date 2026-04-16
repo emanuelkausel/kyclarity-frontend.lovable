@@ -197,9 +197,16 @@ const PrivacyDe = () => (
       <p>Es erfolgt kein Tracking und keine Weitergabe an Werbenetzwerke.</p>
     </Section>
     <Section title="7. Empfänger / Auftragsverarbeiter">
+      <p>Zur Bereitstellung des Dienstes setzen wir folgende Auftragsverarbeiter ein:</p>
       <p>
         – Supabase – Hosting, Authentifizierung, Datenbank<br />
         – OpenAI – KI-gestützte Dokumentenverarbeitung
+      </p>
+      <p>Mit den Dienstleistern bestehen Vereinbarungen gemäß Art. 28 DSGVO.</p>
+      <p>
+        Im Rahmen der Nutzung von OpenAI kann es zu einer Übermittlung personenbezogener
+        Daten in Drittländer (insbesondere in die USA) kommen. Diese Übermittlung erfolgt
+        auf Grundlage von Standardvertragsklauseln gemäß Art. 46 DSGVO.
       </p>
     </Section>
     <Section title="8. Speicherdauer">
@@ -346,9 +353,16 @@ const PrivacyEn = () => (
       <p>No tracking and no transfer to advertising networks takes place.</p>
     </Section>
     <Section title="7. Recipients / processors">
+      <p>To provide the service, we use the following processors:</p>
       <p>
         – Supabase – hosting, authentication, database<br />
         – OpenAI – AI-supported document processing
+      </p>
+      <p>Data processing agreements pursuant to Art. 28 GDPR are in place with these providers.</p>
+      <p>
+        The use of OpenAI may involve the transfer of personal data to third countries
+        (in particular the USA). Such transfers are based on Standard Contractual Clauses
+        pursuant to Art. 46 GDPR.
       </p>
     </Section>
     <Section title="8. Retention period">
