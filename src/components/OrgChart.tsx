@@ -586,7 +586,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       console.error("Error generating image:", error);
       toast.error(t.orgChart.downloadError || "Fehler beim Download");
     }
-  };
+  });
 
   const handleExportPDF = downloadGate(async () => {
     if (!chartRef.current) return;
@@ -654,7 +654,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       console.error("Error generating PDF:", error);
       toast.error(language === "de" ? "Fehler beim PDF-Export" : "Error exporting PDF");
     }
-  };
+  });
 
   const handleExportPPT = downloadGate(async () => {
     if (!data || levels.length === 0) return;
@@ -953,7 +953,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       console.error("Error generating PowerPoint:", error);
       toast.error(language === "de" ? "Fehler beim PowerPoint-Export" : "Error exporting PowerPoint");
     }
-  };
+  });
 
   // Zoom & pan state
   const [zoom, setZoom] = useState(1);
