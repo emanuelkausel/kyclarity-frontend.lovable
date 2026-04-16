@@ -135,57 +135,54 @@ const PrivacyDe = () => (
       </p>
     </Section>
     <Section title="3. Registrierung & Benutzerkonten">
+      <p>Bei der Erstellung eines Kontos verarbeiten wir:</p>
       <p>
-        Wenn Sie ein Konto anlegen, verarbeiten wir Ihre E-Mail-Adresse, ein
-        gehashtes Passwort sowie optional Ihren Namen und Firmennamen. Die
-        Verarbeitung erfolgt zur Erfüllung des Nutzungsvertrags
-        (Art. 6 Abs. 1 lit. b DSGVO) sowie zur Bereitstellung gesicherter
-        Download-/Export-Funktionen.
+        – E-Mail-Adresse<br />
+        – gehashtes Passwort<br />
+        – optional Name und Firmenname
       </p>
-      <p>
-        Hosting der Authentifizierungs- und Benutzerdaten: Lovable Cloud
-        (Supabase). Daten werden in der EU gespeichert.
-      </p>
+      <p>Zweck: Bereitstellung des Dienstes</p>
+      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO</p>
+      <p>Hosting und Authentifizierung erfolgen über Supabase.</p>
     </Section>
     <Section title="4. Dokumenten-Verarbeitung (KYClarity Backend)">
       <p>
-        Hochgeladene Dokumente werden zur automatisierten Extraktion strukturierter
-        Informationen verarbeitet. Die Verarbeitung erfolgt ausschließlich
-        zweckgebunden und mit temporärer (ephemerer) Speicherung für die Dauer der
-        Verarbeitung (typischerweise wenige Minuten). Eine dauerhafte Speicherung
-        der Originaldokumente erfolgt nicht.
+        Hochgeladene Dokumente werden zur automatisierten Extraktion
+        strukturierter Informationen verarbeitet.
+      </p>
+      <p>Die Verarbeitung erfolgt:</p>
+      <p>
+        – ausschließlich zweckgebunden<br />
+        – mit temporärer (ephemerer) Speicherung für die Dauer der Verarbeitung
+      </p>
+      <p>Eine dauerhafte Speicherung der Originaldokumente erfolgt nicht.</p>
+      <p>Zur Verarbeitung wird ein externer Dienst eingesetzt:</p>
+      <p>– OpenAI (KI-gestützte Datenextraktion)</p>
+      <p>
+        Dabei kann es zu einer Übermittlung personenbezogener Daten in
+        Drittländer (insbesondere USA) kommen. Die Übermittlung erfolgt auf
+        Grundlage von Standardvertragsklauseln gemäß Art. 46 DSGVO.
       </p>
       <p>
-        Die Verarbeitung erfolgt ausschließlich auf Grundlage der durch den
-        Nutzer bereitgestellten Daten. Der Nutzer ist dafür verantwortlich,
-        dass er zur Übermittlung und Verarbeitung dieser Daten berechtigt ist.
+        <strong className="text-foreground">Hinweis:</strong> Der Nutzer ist
+        dafür verantwortlich, dass er zur Übermittlung und Verarbeitung der in
+        den Dokumenten enthaltenen Daten berechtigt ist.
       </p>
-      <p>
-        Zur Verarbeitung werden externe KI-Dienste eingesetzt:
-      </p>
-      <p>– OpenAI (API für Datenextraktion)</p>
-      <p>
-        Dabei kann es zu einer Übermittlung von Daten in Drittländer (insbesondere
-        USA) kommen. Die Übermittlung erfolgt auf Basis von
-        Standardvertragsklauseln gemäß Art. 46 DSGVO.
-      </p>
-      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
+      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO</p>
     </Section>
     <Section title="5. Server- und Applikations-Logfiles">
       <p>
-        Zur Sicherstellung von Betrieb, Sicherheit und Stabilität werden technische
-        Daten verarbeitet:
+        Zur Sicherstellung von Betrieb, Sicherheit und Stabilität werden
+        technische Daten verarbeitet:
       </p>
       <p>
         – IP-Adresse<br />
         – Zeitstempel<br />
         – User-Agent<br />
-        – technische Request-/Response-Metadaten
+        – technische Metadaten
       </p>
-      <p>
-        Diese Daten werden nicht zur Profilbildung verwendet. Rechtsgrundlage:
-        Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse).
-      </p>
+      <p>Diese Daten werden nicht zur Profilbildung verwendet.</p>
+      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO</p>
     </Section>
     <Section title="6. Cookies & Local Storage">
       <p>
@@ -200,14 +197,9 @@ const PrivacyDe = () => (
       <p>Es erfolgt kein Tracking und keine Weitergabe an Werbenetzwerke.</p>
     </Section>
     <Section title="7. Empfänger / Auftragsverarbeiter">
-      <p>Folgende Dienstleister werden eingesetzt:</p>
       <p>
         – Supabase – Hosting, Authentifizierung, Datenbank<br />
         – OpenAI – KI-gestützte Dokumentenverarbeitung
-      </p>
-      <p>
-        Mit den Dienstleistern bestehen Vereinbarungen gemäß Art. 28 DSGVO
-        (soweit anwendbar).
       </p>
     </Section>
     <Section title="8. Speicherdauer">
