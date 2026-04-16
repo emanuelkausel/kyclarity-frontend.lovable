@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import pptxgen from "pptxgenjs";
 import { OrgChartStyleCustomizer, DEFAULT_ORG_CHART_STYLE, type OrgChartStyle } from "@/components/OrgChartStyleCustomizer";
+import { assessUncertainty, isNoisyRelationship } from "@/lib/uncertainty";
+import { UncertaintyWarning } from "@/components/UncertaintyWarning";
 
 // Internal entity type aligned with backend contract
 interface Entity {
@@ -67,6 +69,7 @@ interface OwnershipLink {
   toId: string;
   percentage?: number;
   relationType?: string;
+  uncertain?: boolean;
 }
 
 interface Level {
@@ -102,6 +105,17 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const [allExpanded, setAllExpanded] = useState(true);
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartStyle, setChartStyle] = useState<OrgChartStyle>({ ...DEFAULT_ORG_CHART_STYLE });
+  const [safeModeActive, setSafeModeActive] = useState(false);
+
+  // P0 — Strict uncertainty guard. If backend signals ambiguity / low
+  // confidence / noisy chart survivors, we MUST NOT render a clean graph.
+  const uncertainty = useMemo(
+    () => assessUncertainty(data as unknown as Parameters<typeof assessUncertainty>[0]),
+    [data],
+  );
+  const blockClean = uncertainty.block;
+  const renderSafeMode = blockClean && safeModeActive;
+  const uncertaintyActive = blockClean; // affects edge styling regardless
 
   const { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount } = useMemo(() => {
     if (!data) return { levels: [], ownershipLinks: [], entityMap: new Map(), uboIds: new Set<string>(), ownershipConnectionCount: 0 };
@@ -281,7 +295,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         const parsed = parseFloat(r.percentage);
         if (!isNaN(parsed)) pct = parsed;
       }
-      return { fromId: r.from, toId: r.to, percentage: pct, relationType: r.type };
+      return { fromId: r.from, toId: r.to, percentage: pct, relationType: r.type, uncertain: isNoisyRelationship(r as Record<string, unknown>) };
     });
 
 
@@ -1356,25 +1370,33 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       const endY = toPos.y - toPos.height / 2 - 2;
       const { x: labelX, y: labelY, midY } = getLabelPosition(startX, startY, endX, endY);
 
+      const edgeIsUncertain = uncertaintyActive || link.uncertain === true;
+      const edgeStroke = edgeIsUncertain ? "hsl(var(--warning))" : chartStyle.primaryColor;
+      const edgeOpacity = edgeIsUncertain ? "0.55" : "0.7";
+      const edgeDash = edgeIsUncertain ? "6 4" : undefined;
+
       arrows.push(
-        <g key={`arrow-${index}`}>
+        <g key={`arrow-${index}`} data-uncertain={edgeIsUncertain || undefined}>
           <path
             d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
             fill="none"
-            stroke={chartStyle.primaryColor}
+            stroke={edgeStroke}
             strokeWidth={chartStyle.arrowWidth}
-            strokeOpacity="0.7"
+            strokeOpacity={edgeOpacity}
+            strokeDasharray={edgeDash}
             markerEnd="url(#arrowhead)"
           />
           {(() => {
             const roleLabel = formatRelationshipLabel(link.relationType, language);
-            // For partnership roles, always show role label, never percentage
             const isPartnershipRole = ["general_partner_of", "limited_partner_of"].includes((link.relationType || "").toLowerCase());
-            const labelText = isPartnershipRole
+            const baseLabel = isPartnershipRole
               ? roleLabel
               : (link.percentage !== undefined
                 ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
                 : roleLabel);
+            const labelText = edgeIsUncertain
+              ? (baseLabel ? `${baseLabel} · ${language === "de" ? "unsicher" : "uncertain"}` : (language === "de" ? "unsicher" : "uncertain"))
+              : baseLabel;
             if (!labelText) return null;
             const textWidth = Math.max(LABEL_W, labelText.length * 7 + 16);
             return (
@@ -1386,7 +1408,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   height={LABEL_H}
                   rx="6"
                   fill="hsl(var(--background))"
-                  stroke="hsl(var(--border))"
+                  stroke={edgeIsUncertain ? "hsl(var(--warning))" : "hsl(var(--border))"}
                   strokeWidth="1"
                 />
                 <text
@@ -1395,7 +1417,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight="600"
-                  fill={chartStyle.primaryColor}
+                  fill={edgeIsUncertain ? "hsl(var(--warning))" : chartStyle.primaryColor}
                 >
                   {labelText}
                 </text>
@@ -1409,8 +1431,30 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     return arrows;
   };
 
+  // P0 Hard guard: if backend signals uncertainty and the user has NOT opted
+  // into safe-mode, replace the entire chart with the warning view.
+  if (blockClean && !renderSafeMode) {
+    return (
+      <UncertaintyWarning
+        assessment={uncertainty}
+        language={language}
+        safeModeActive={safeModeActive}
+        onToggleSafeMode={() => setSafeModeActive((v) => !v)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6 animate-fade-in">
+      {/* Persistent uncertainty banner in safe-mode */}
+      {renderSafeMode && (
+        <UncertaintyWarning
+          assessment={uncertainty}
+          language={language}
+          safeModeActive={safeModeActive}
+          onToggleSafeMode={() => setSafeModeActive((v) => !v)}
+        />
+      )}
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">

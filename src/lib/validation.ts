@@ -32,6 +32,10 @@ export const RelationshipSchema = z.object({
   evidence_text: z.union([z.string(), z.null()]).optional().default(null),
   confidence: z.enum(["high", "medium", "low"]).optional().default("medium"),
   legacy_id: z.union([z.string(), z.null()]).optional().default(null),
+  // Uncertainty signals — optional, drives strict rendering guard
+  provenance: z.string().optional(),
+  evidence_strength: z.string().optional(),
+  weak_evidence: z.boolean().optional(),
 }).passthrough();
 
 // UBO Analysis schemas
@@ -65,6 +69,13 @@ export const UboAnalysisSchema = z.object({
   methodology_version: z.union([z.string(), z.null()]).optional().default(null),
 }).passthrough();
 
+// Graph metadata — drives uncertainty rendering guard
+export const GraphMetaSchema = z.object({
+  target_entity_id: z.union([z.string(), z.null()]).optional(),
+  target_resolution_status: z.union([z.string(), z.null()]).optional(),
+  relationship_resolution_confidence: z.union([z.string(), z.null()]).optional(),
+}).passthrough();
+
 // Main response schema — supports corporate, identity, other, mixed
 export const ExtractResponseSchema = z.object({
   entities: z.array(EntitySchema).optional().default([]),
@@ -74,6 +85,12 @@ export const ExtractResponseSchema = z.object({
   identity_result: z.record(z.unknown()).optional(),
   corporate_result: z.record(z.unknown()).optional(),
   other_result: z.record(z.unknown()).optional(),
+  graph: GraphMetaSchema.optional(),
+  partial: z.boolean().optional(),
+  degraded_mode: z.boolean().optional(),
+  processing_errors: z.array(z.unknown()).optional(),
+  weak_evidence_flags: z.union([z.array(z.unknown()), z.number()]).optional(),
+  unresolved_percentages: z.union([z.array(z.unknown()), z.number()]).optional(),
 }).passthrough();
 
 // Type exports
