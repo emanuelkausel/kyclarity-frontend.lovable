@@ -1496,8 +1496,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             size="sm"
             onClick={handleDownload}
             className="h-8"
+            title={downloadsLocked ? (language === "de" ? "Anmeldung erforderlich" : "Sign-in required") : undefined}
           >
-            <Download className="w-4 h-4 mr-1" />
+            {downloadsLocked ? <Lock className="w-4 h-4 mr-1" /> : <Download className="w-4 h-4 mr-1" />}
             PNG
           </Button>
 
@@ -1506,8 +1507,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             size="sm"
             onClick={handleExportPDF}
             className="h-8"
+            title={downloadsLocked ? (language === "de" ? "Anmeldung erforderlich" : "Sign-in required") : undefined}
           >
-            <FileText className="w-4 h-4 mr-1" />
+            {downloadsLocked ? <Lock className="w-4 h-4 mr-1" /> : <FileText className="w-4 h-4 mr-1" />}
             PDF
           </Button>
 
@@ -1516,8 +1518,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             size="sm"
             onClick={handleExportPPT}
             className="h-8"
+            title={downloadsLocked ? (language === "de" ? "Anmeldung erforderlich" : "Sign-in required") : undefined}
           >
-            <Presentation className="w-4 h-4 mr-1" />
+            {downloadsLocked ? <Lock className="w-4 h-4 mr-1" /> : <Presentation className="w-4 h-4 mr-1" />}
             PowerPoint
           </Button>
         </div>
