@@ -1212,6 +1212,18 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   {info.jurisdiction && <p>Sitz: {info.jurisdiction}</p>}
                   {info.registrationNumber && <p>Reg.: {info.registrationNumber}</p>}
                   {info.address && <p>Adresse: {info.address}</p>}
+                  {directorRoles.length > 0 && (
+                    <div className="pt-1 mt-1 border-t border-border/50">
+                      <p className="font-medium text-foreground/70" style={{ fontSize: '0.95em' }}>
+                        {language === "de" ? "Geschäftsführung:" : "Management:"}
+                      </p>
+                      <ul className="list-none">
+                        {directorRoles.map((role, idx) => (
+                          <li key={idx} className="truncate">• {role.name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </>
               )}
             </div>
