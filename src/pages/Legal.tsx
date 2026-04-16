@@ -168,7 +168,11 @@ const PrivacyDe = () => (
         dafür verantwortlich, dass er zur Übermittlung und Verarbeitung der in
         den Dokumenten enthaltenen Daten berechtigt ist.
       </p>
-      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO</p>
+      <p>
+        Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO sowie Art. 6 Abs. 1 lit. f
+        DSGVO (berechtigtes Interesse an der effizienten Bereitstellung und
+        Verbesserung des Dienstes)
+      </p>
       <p>
         Es kann nicht ausgeschlossen werden, dass die hochgeladenen Dokumente
         auch besondere Kategorien personenbezogener Daten im Sinne des Art. 9
@@ -325,7 +329,10 @@ const PrivacyEn = () => (
         responsible for ensuring that they are authorised to transmit and
         process the data contained in the uploaded documents.
       </p>
-      <p>Legal basis: Art. 6(1)(b) GDPR</p>
+      <p>
+        Legal basis: Art. 6(1)(b) GDPR and Art. 6(1)(f) GDPR (legitimate
+        interest in the efficient provision and improvement of the service)
+      </p>
       <p>
         It cannot be ruled out that uploaded documents may also contain special
         categories of personal data within the meaning of Art. 9 GDPR.
