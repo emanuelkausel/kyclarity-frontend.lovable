@@ -135,57 +135,54 @@ const PrivacyDe = () => (
       </p>
     </Section>
     <Section title="3. Registrierung & Benutzerkonten">
+      <p>Bei der Erstellung eines Kontos verarbeiten wir:</p>
       <p>
-        Wenn Sie ein Konto anlegen, verarbeiten wir Ihre E-Mail-Adresse, ein
-        gehashtes Passwort sowie optional Ihren Namen und Firmennamen. Die
-        Verarbeitung erfolgt zur Erfüllung des Nutzungsvertrags
-        (Art. 6 Abs. 1 lit. b DSGVO) sowie zur Bereitstellung gesicherter
-        Download-/Export-Funktionen.
+        – E-Mail-Adresse<br />
+        – gehashtes Passwort<br />
+        – optional Name und Firmenname
       </p>
-      <p>
-        Hosting der Authentifizierungs- und Benutzerdaten: Lovable Cloud
-        (Supabase). Daten werden in der EU gespeichert.
-      </p>
+      <p>Zweck: Bereitstellung des Dienstes</p>
+      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO</p>
+      <p>Hosting und Authentifizierung erfolgen über Supabase.</p>
     </Section>
     <Section title="4. Dokumenten-Verarbeitung (KYClarity Backend)">
       <p>
-        Hochgeladene Dokumente werden zur automatisierten Extraktion strukturierter
-        Informationen verarbeitet. Die Verarbeitung erfolgt ausschließlich
-        zweckgebunden und mit temporärer (ephemerer) Speicherung für die Dauer der
-        Verarbeitung (typischerweise wenige Minuten). Eine dauerhafte Speicherung
-        der Originaldokumente erfolgt nicht.
+        Hochgeladene Dokumente werden zur automatisierten Extraktion
+        strukturierter Informationen verarbeitet.
+      </p>
+      <p>Die Verarbeitung erfolgt:</p>
+      <p>
+        – ausschließlich zweckgebunden<br />
+        – mit temporärer (ephemerer) Speicherung für die Dauer der Verarbeitung
+      </p>
+      <p>Eine dauerhafte Speicherung der Originaldokumente erfolgt nicht.</p>
+      <p>Zur Verarbeitung wird ein externer Dienst eingesetzt:</p>
+      <p>– OpenAI (KI-gestützte Datenextraktion)</p>
+      <p>
+        Dabei kann es zu einer Übermittlung personenbezogener Daten in
+        Drittländer (insbesondere USA) kommen. Die Übermittlung erfolgt auf
+        Grundlage von Standardvertragsklauseln gemäß Art. 46 DSGVO.
       </p>
       <p>
-        Die Verarbeitung erfolgt ausschließlich auf Grundlage der durch den
-        Nutzer bereitgestellten Daten. Der Nutzer ist dafür verantwortlich,
-        dass er zur Übermittlung und Verarbeitung dieser Daten berechtigt ist.
+        <strong className="text-foreground">Hinweis:</strong> Der Nutzer ist
+        dafür verantwortlich, dass er zur Übermittlung und Verarbeitung der in
+        den Dokumenten enthaltenen Daten berechtigt ist.
       </p>
-      <p>
-        Zur Verarbeitung werden externe KI-Dienste eingesetzt:
-      </p>
-      <p>– OpenAI (API für Datenextraktion)</p>
-      <p>
-        Dabei kann es zu einer Übermittlung von Daten in Drittländer (insbesondere
-        USA) kommen. Die Übermittlung erfolgt auf Basis von
-        Standardvertragsklauseln gemäß Art. 46 DSGVO.
-      </p>
-      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
+      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO</p>
     </Section>
     <Section title="5. Server- und Applikations-Logfiles">
       <p>
-        Zur Sicherstellung von Betrieb, Sicherheit und Stabilität werden technische
-        Daten verarbeitet:
+        Zur Sicherstellung von Betrieb, Sicherheit und Stabilität werden
+        technische Daten verarbeitet:
       </p>
       <p>
         – IP-Adresse<br />
         – Zeitstempel<br />
         – User-Agent<br />
-        – technische Request-/Response-Metadaten
+        – technische Metadaten
       </p>
-      <p>
-        Diese Daten werden nicht zur Profilbildung verwendet. Rechtsgrundlage:
-        Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse).
-      </p>
+      <p>Diese Daten werden nicht zur Profilbildung verwendet.</p>
+      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO</p>
     </Section>
     <Section title="6. Cookies & Local Storage">
       <p>
@@ -200,14 +197,9 @@ const PrivacyDe = () => (
       <p>Es erfolgt kein Tracking und keine Weitergabe an Werbenetzwerke.</p>
     </Section>
     <Section title="7. Empfänger / Auftragsverarbeiter">
-      <p>Folgende Dienstleister werden eingesetzt:</p>
       <p>
         – Supabase – Hosting, Authentifizierung, Datenbank<br />
         – OpenAI – KI-gestützte Dokumentenverarbeitung
-      </p>
-      <p>
-        Mit den Dienstleistern bestehen Vereinbarungen gemäß Art. 28 DSGVO
-        (soweit anwendbar).
       </p>
     </Section>
     <Section title="8. Speicherdauer">
@@ -293,37 +285,40 @@ const PrivacyEn = () => (
       </p>
     </Section>
     <Section title="3. Registration & user accounts">
+      <p>When you create an account, we process:</p>
       <p>
-        When you create an account, we process your email address, a hashed
-        password and optionally your name and company name. Processing is based
-        on the performance of the user agreement (Art. 6(1)(b) GDPR) and to
-        provide gated download/export functionality.
+        – email address<br />
+        – hashed password<br />
+        – optionally name and company name
       </p>
-      <p>
-        Hosting of authentication and user data: Lovable Cloud (Supabase). Data
-        is stored within the EU.
-      </p>
+      <p>Purpose: provision of the service</p>
+      <p>Legal basis: Art. 6(1)(b) GDPR</p>
+      <p>Hosting and authentication are provided via Supabase.</p>
     </Section>
     <Section title="4. Document processing (KYClarity backend)">
       <p>
         Uploaded documents are processed for the automated extraction of
-        structured information. Processing is strictly purpose-bound and uses
-        temporary (ephemeral) storage for the duration of processing (typically
-        a few minutes). Original documents are not stored permanently.
+        structured information.
+      </p>
+      <p>Processing is carried out:</p>
+      <p>
+        – strictly purpose-bound<br />
+        – with temporary (ephemeral) storage for the duration of processing
+      </p>
+      <p>Original documents are not stored permanently.</p>
+      <p>An external service is used for processing:</p>
+      <p>– OpenAI (AI-supported data extraction)</p>
+      <p>
+        This may involve the transfer of personal data to third countries (in
+        particular the USA). Such transfers are based on Standard Contractual
+        Clauses pursuant to Art. 46 GDPR.
       </p>
       <p>
-        Processing is carried out exclusively on the basis of the data
-        provided by the user. The user is responsible for ensuring that they
-        are authorised to transmit and process such data.
+        <strong className="text-foreground">Note:</strong> The user is
+        responsible for ensuring that they are authorised to transmit and
+        process the data contained in the uploaded documents.
       </p>
-      <p>External AI services are used for processing:</p>
-      <p>– OpenAI (API for data extraction)</p>
-      <p>
-        This may involve the transfer of data to third countries (in particular
-        the USA). Such transfers are based on Standard Contractual Clauses
-        pursuant to Art. 46 GDPR.
-      </p>
-      <p>Legal basis: Art. 6(1)(b) GDPR.</p>
+      <p>Legal basis: Art. 6(1)(b) GDPR</p>
     </Section>
     <Section title="5. Server and application log files">
       <p>
@@ -334,12 +329,10 @@ const PrivacyEn = () => (
         – IP address<br />
         – timestamp<br />
         – user agent<br />
-        – technical request/response metadata
+        – technical metadata
       </p>
-      <p>
-        This data is not used for profiling. Legal basis: Art. 6(1)(f) GDPR
-        (legitimate interest).
-      </p>
+      <p>This data is not used for profiling.</p>
+      <p>Legal basis: Art. 6(1)(f) GDPR</p>
     </Section>
     <Section title="6. Cookies & local storage">
       <p>
@@ -353,14 +346,9 @@ const PrivacyEn = () => (
       <p>No tracking and no transfer to advertising networks takes place.</p>
     </Section>
     <Section title="7. Recipients / processors">
-      <p>The following service providers are used:</p>
       <p>
         – Supabase – hosting, authentication, database<br />
         – OpenAI – AI-supported document processing
-      </p>
-      <p>
-        Data processing agreements pursuant to Art. 28 GDPR are in place with
-        the service providers (where applicable).
       </p>
     </Section>
     <Section title="8. Retention period">
