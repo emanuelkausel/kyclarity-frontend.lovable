@@ -105,6 +105,17 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const [allExpanded, setAllExpanded] = useState(true);
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartStyle, setChartStyle] = useState<OrgChartStyle>({ ...DEFAULT_ORG_CHART_STYLE });
+  const [safeModeActive, setSafeModeActive] = useState(false);
+
+  // P0 — Strict uncertainty guard. If backend signals ambiguity / low
+  // confidence / noisy chart survivors, we MUST NOT render a clean graph.
+  const uncertainty = useMemo(
+    () => assessUncertainty(data as Record<string, unknown> | null),
+    [data],
+  );
+  const blockClean = uncertainty.block;
+  const renderSafeMode = blockClean && safeModeActive;
+  const uncertaintyActive = blockClean; // affects edge styling regardless
 
   const { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount } = useMemo(() => {
     if (!data) return { levels: [], ownershipLinks: [], entityMap: new Map(), uboIds: new Set<string>(), ownershipConnectionCount: 0 };
