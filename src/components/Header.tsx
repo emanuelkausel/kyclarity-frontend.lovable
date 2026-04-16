@@ -15,22 +15,15 @@ const OrgChartLogo = () => (
     aria-hidden="true"
   >
     <path
-      d="M12 7V11.5M12 11.5H4.5V14M12 11.5H19.5V14"
+      d="M12 7V11.5M6 11.5H18M6 11.5V14M18 11.5V14"
       stroke="currentColor"
       strokeWidth="1"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <rect x="7.5" y="2" width="9" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
-    <rect x="1.5" y="14" width="6" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
-    <rect x="9" y="14" width="6" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
-    <rect x="16.5" y="14" width="6" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
-    <path
-      d="M12 11.5V14"
-      stroke="currentColor"
-      strokeWidth="1"
-      strokeLinecap="round"
-    />
+    <rect x="2" y="14" width="8" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
+    <rect x="14" y="14" width="8" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
   </svg>
 );
 
