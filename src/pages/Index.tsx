@@ -12,9 +12,11 @@ import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
 import { ResultMetaSignals } from "@/components/ResultMetaSignals";
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
+import { UploadConsent } from "@/components/UploadConsent";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { extractDocuments, isExtractError } from "@/lib/api";
@@ -24,6 +26,7 @@ import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
 import { validateFile } from "@/lib/types";
 import { extractQuality, deriveSeverity } from "@/lib/quality";
 import type { QualityInfo, Severity } from "@/lib/quality";
+import { logConsent } from "@/lib/consent";
 
 /** Estimate processing time based on total file size */
 function getEstimatedSeconds(files: File[]): number {
@@ -52,7 +55,12 @@ const Index = () => {
   const [statusMessage, setStatusMessage] = useState("");
   const [currentPhase, setCurrentPhase] = useState<AnalysisPhase | undefined>();
   const { t, language } = useLanguage();
+  const { user } = useAuth();
   const jsonInputRef = useRef<HTMLInputElement>(null);
+  const [uploadConsent, setUploadConsent] = useState({
+    dataResponsibility: false,
+    aiAcknowledgement: false,
+  });
 
   // Derive quality info from extracted data
   const quality: QualityInfo | null = useMemo(() => {
@@ -95,6 +103,18 @@ const Index = () => {
 
   const handleAnalyze = async () => {
     if (!hasValidFiles) return;
+    if (!user) {
+      toast.error(language === "de" ? "Bitte zuerst anmelden." : "Please sign in first.");
+      return;
+    }
+    if (!uploadConsent.dataResponsibility || !uploadConsent.aiAcknowledgement) {
+      toast.error(
+        language === "de"
+          ? "Bitte bestätigen Sie die erforderlichen Zustimmungen."
+          : "Please confirm the required consents.",
+      );
+      return;
+    }
 
     setStatus("analyzing");
     setCurrentPhase("uploading");
@@ -102,14 +122,32 @@ const Index = () => {
     setExtractedData(null);
     setError(null);
 
+    // Log both consents BEFORE upload (immutable audit trail)
+    const fileMeta = selectedFiles.map((f) => ({ name: f.name, size: f.size }));
+    const [okData, okAi] = await Promise.all([
+      logConsent(user.id, "upload_data_responsibility", { files: fileMeta }),
+      logConsent(user.id, "upload_ai_acknowledgement", { files: fileMeta }),
+    ]);
+    if (!okData || !okAi) {
+      setStatus("files_selected");
+      toast.error(
+        language === "de"
+          ? "Zustimmung konnte nicht gespeichert werden. Bitte erneut versuchen."
+          : "Consent could not be saved. Please try again.",
+      );
+      return;
+    }
+
     try {
       const result = await extractDocuments(selectedFiles, handlePhaseChange);
       setExtractedData(result.data);
       setStatus("success");
       setCurrentPhase("completed");
       setStatusMessage(t.status.extractionSuccess);
+      setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
     } catch (err) {
       setStatus("error");
+      setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
       if (isExtractError(err)) {
         setError(err);
         setStatusMessage(err.message);
