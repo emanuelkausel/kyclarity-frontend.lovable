@@ -1202,19 +1202,8 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   UBO
                 </span>
               )}
-              {entity.confidence && entity.confidence !== "high" && (
-                <span className={cn(
-                  "shrink-0 uppercase px-1.5 py-0.5 rounded font-medium",
-                  entity.confidence === "low" ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-                )} style={{ fontSize: '0.65em' }}>
-                  {entity.confidence}
-                </span>
-              )}
-              {provenance && provenance !== "source" && (
-                <span className="shrink-0 uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground" style={{ fontSize: '0.65em' }}>
-                  {String(provenance)}
-                </span>
-              )}
+
+
             </div>
 
             <div className="space-y-1 text-muted-foreground" style={{ fontSize: '0.85em' }}>
