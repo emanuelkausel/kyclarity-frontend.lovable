@@ -1,0 +1,155 @@
+import { useState, useEffect } from "react";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { z } from "zod";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card } from "@/components/ui/card";
+import { toast } from "sonner";
+import { Shield, ArrowLeft } from "lucide-react";
+
+const emailSchema = z.string().trim().email().max(255);
+const passwordSchema = z.string().min(8, "Min. 8 Zeichen / Min. 8 chars").max(128);
+const nameSchema = z.string().trim().min(1).max(100);
+
+const Auth = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirect = searchParams.get("redirect") || "/";
+  const { user, loading } = useAuth();
+  const { language } = useLanguage();
+  const de = language === "de";
+
+  const [submitting, setSubmitting] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [signupName, setSignupName] = useState("");
+  const [signupCompany, setSignupCompany] = useState("");
+
+  useEffect(() => {
+    if (!loading && user) navigate(redirect, { replace: true });
+  }, [user, loading, redirect, navigate]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      emailSchema.parse(loginEmail);
+      passwordSchema.parse(loginPassword);
+      const { error } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password: loginPassword,
+      });
+      if (error) throw error;
+      toast.success(de ? "Angemeldet" : "Signed in");
+      navigate(redirect, { replace: true });
+    } catch (err: any) {
+      toast.error(err?.message || (de ? "Anmeldung fehlgeschlagen" : "Sign-in failed"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      emailSchema.parse(signupEmail);
+      passwordSchema.parse(signupPassword);
+      nameSchema.parse(signupName);
+      const { error } = await supabase.auth.signUp({
+        email: signupEmail,
+        password: signupPassword,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          data: { full_name: signupName, company: signupCompany || null },
+        },
+      });
+      if (error) throw error;
+      toast.success(de ? "Account erstellt" : "Account created");
+      navigate(redirect, { replace: true });
+    } catch (err: any) {
+      toast.error(err?.message || (de ? "Registrierung fehlgeschlagen" : "Sign-up failed"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6 py-12">
+      <Link to="/" className="absolute top-6 left-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="w-4 h-4" /> {de ? "Zurück" : "Back"}
+      </Link>
+      <div className="w-full max-w-md">
+        <div className="flex items-center gap-3 mb-8 justify-center">
+          <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+            <Shield className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold">{de ? "Konto" : "Account"}</h1>
+            <p className="text-xs text-muted-foreground">
+              {de ? "Anmeldung erforderlich für Downloads" : "Sign-in required for downloads"}
+            </p>
+          </div>
+        </div>
+
+        <Card className="p-6">
+          <Tabs defaultValue="login">
+            <TabsList className="grid grid-cols-2 w-full mb-6">
+              <TabsTrigger value="login">{de ? "Anmelden" : "Sign in"}</TabsTrigger>
+              <TabsTrigger value="signup">{de ? "Registrieren" : "Sign up"}</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="login">
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="login-email">Email</Label>
+                  <Input id="login-email" type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="login-password">{de ? "Passwort" : "Password"}</Label>
+                  <Input id="login-password" type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} />
+                </div>
+                <Button type="submit" className="w-full" disabled={submitting}>
+                  {submitting ? "..." : de ? "Anmelden" : "Sign in"}
+                </Button>
+              </form>
+            </TabsContent>
+
+            <TabsContent value="signup">
+              <form onSubmit={handleSignup} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="signup-name">{de ? "Name" : "Name"}</Label>
+                  <Input id="signup-name" required value={signupName} onChange={(e) => setSignupName(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-company">{de ? "Firma (optional)" : "Company (optional)"}</Label>
+                  <Input id="signup-company" value={signupCompany} onChange={(e) => setSignupCompany(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-email">Email</Label>
+                  <Input id="signup-email" type="email" required value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-password">{de ? "Passwort (min. 8)" : "Password (min. 8)"}</Label>
+                  <Input id="signup-password" type="password" required value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} />
+                </div>
+                <Button type="submit" className="w-full" disabled={submitting}>
+                  {submitting ? "..." : de ? "Account erstellen" : "Create account"}
+                </Button>
+              </form>
+            </TabsContent>
+          </Tabs>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default Auth;

@@ -1,7 +1,10 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from "react";
-import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Locate } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Building2, User, ChevronDown, ChevronUp, Users, Landmark, Download, Maximize2, FileText, Presentation, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Locate, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { createDownloadGate } from "@/lib/downloadGate";
 import { Button } from "@/components/ui/button";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
@@ -101,6 +104,10 @@ const formatRelationshipLabel = (type: string | undefined, lang: string): string
 
 export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const { t, language } = useLanguage();
+  const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const downloadGate = createDownloadGate({ isAuthenticated: !!user, isAdmin, language, navigate });
+  const downloadsLocked = !user && !isAdmin;
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
   const chartRef = useRef<HTMLDivElement>(null);
@@ -540,7 +547,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     setAllExpanded(!allExpanded);
   };
 
-  const handleDownload = async () => {
+  const handleDownload = downloadGate(async () => {
     if (!chartRef.current) return;
 
     try {
@@ -579,9 +586,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       console.error("Error generating image:", error);
       toast.error(t.orgChart.downloadError || "Fehler beim Download");
     }
-  };
+  });
 
-  const handleExportPDF = async () => {
+  const handleExportPDF = downloadGate(async () => {
     if (!chartRef.current) return;
 
     try {
@@ -647,9 +654,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       console.error("Error generating PDF:", error);
       toast.error(language === "de" ? "Fehler beim PDF-Export" : "Error exporting PDF");
     }
-  };
+  });
 
-  const handleExportPPT = async () => {
+  const handleExportPPT = downloadGate(async () => {
     if (!data || levels.length === 0) return;
 
     try {
@@ -946,7 +953,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       console.error("Error generating PowerPoint:", error);
       toast.error(language === "de" ? "Fehler beim PowerPoint-Export" : "Error exporting PowerPoint");
     }
-  };
+  });
 
   // Zoom & pan state
   const [zoom, setZoom] = useState(1);
@@ -1489,8 +1496,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             size="sm"
             onClick={handleDownload}
             className="h-8"
+            title={downloadsLocked ? (language === "de" ? "Anmeldung erforderlich" : "Sign-in required") : undefined}
           >
-            <Download className="w-4 h-4 mr-1" />
+            {downloadsLocked ? <Lock className="w-4 h-4 mr-1" /> : <Download className="w-4 h-4 mr-1" />}
             PNG
           </Button>
 
@@ -1499,8 +1507,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             size="sm"
             onClick={handleExportPDF}
             className="h-8"
+            title={downloadsLocked ? (language === "de" ? "Anmeldung erforderlich" : "Sign-in required") : undefined}
           >
-            <FileText className="w-4 h-4 mr-1" />
+            {downloadsLocked ? <Lock className="w-4 h-4 mr-1" /> : <FileText className="w-4 h-4 mr-1" />}
             PDF
           </Button>
 
@@ -1509,8 +1518,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             size="sm"
             onClick={handleExportPPT}
             className="h-8"
+            title={downloadsLocked ? (language === "de" ? "Anmeldung erforderlich" : "Sign-in required") : undefined}
           >
-            <Presentation className="w-4 h-4 mr-1" />
+            {downloadsLocked ? <Lock className="w-4 h-4 mr-1" /> : <Presentation className="w-4 h-4 mr-1" />}
             PowerPoint
           </Button>
         </div>
