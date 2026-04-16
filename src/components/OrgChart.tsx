@@ -1109,32 +1109,51 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     const isUBO = hasConfirmedUbos && uboIds.has(entity.id);
 
     const info = getEntityInfo(entity);
+    const de = language === "de";
 
-    // Backend-driven: list managing directors / directors for company cards.
-    // Pure rendering of relationships where this entity is the target of a director-type role.
-    const directorRoles = !isPerson
-      ? (data?.relationships || [])
-          .filter((r) => {
-            const rt = (r.type || "").toLowerCase();
-            const isDirectorType =
-              rt === "managing_director_of" || rt === "director_of" || rt === "board_member_of";
-            if (!isDirectorType) return false;
-            const toId = r.to_entity_id || r.to;
-            return toId === entity.id || toId === entity.name;
-          })
-          .map((r) => {
-            const fromId = r.from_entity_id || r.from;
-            const person = entityMap.get(fromId);
-            return {
-              name: person?.name || r.from,
-              type: (r.type || "").toLowerCase(),
-            };
-          })
-      : [];
+    // Backend-driven role aggregation. Pure ownership edges are visualized as graph arrows
+    // and excluded here to avoid duplication.
+    const isPureOwnershipEdge = (rt: string) =>
+      rt === "owns" || rt === "ownership" || rt === "shareholding" ||
+      rt === "shareholder_of" || rt === "owns_share_capital";
+
+    const incomingByType = new Map<string, string[]>();
+    const outgoingRoles: { entityName: string; type: string; pct?: number | null }[] = [];
+
+    (data?.relationships || []).forEach((r) => {
+      const rt = (r.type || "").toLowerCase();
+      if (!rt || rt === "registered_at" || rt === "mentioned_in") return;
+      const fromId = (r.from_entity_id as string) || r.from;
+      const toId = (r.to_entity_id as string) || r.to;
+
+      if ((toId === entity.id || toId === entity.name) && !isPureOwnershipEdge(rt)) {
+        const person = entityMap.get(fromId);
+        const name = person?.name || (typeof r.from === "string" ? r.from : "");
+        if (!incomingByType.has(rt)) incomingByType.set(rt, []);
+        incomingByType.get(rt)!.push(name);
+      }
+      if (isPerson && (fromId === entity.id || fromId === entity.name)) {
+        const targetEntity = entityMap.get(toId);
+        outgoingRoles.push({
+          entityName: targetEntity?.name || (typeof r.to === "string" ? r.to : ""),
+          type: rt,
+          pct: (r as any).ownership_percent ?? null,
+        });
+      }
+    });
 
     const owners = currentLinks.filter((l) => l.toId === entity.id);
     const owned = currentLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
+
+    const entityPage = (entity as any).page;
+    const sourceFile = (entity as any).source_file;
+    const evidenceText = (entity as any).evidence_text;
+    const provenance = (entity as any).provenance;
+    const ambiguityFlags = Array.isArray((entity as any).ambiguity_flags)
+      ? ((entity as any).ambiguity_flags as string[])
+      : [];
+
 
     return (
       <div
@@ -1178,19 +1197,18 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1.5">
+            <div className="flex items-center flex-wrap gap-1.5 mb-1.5">
               <h4 className="font-semibold text-foreground leading-tight" style={{ fontSize: '1em' }}>
                 {info.name || entity.name}
               </h4>
               {isUBO && (
-                <span 
+                <span
                   className="shrink-0 font-bold uppercase px-1.5 py-0.5 rounded text-white"
                   style={{ backgroundColor: chartStyle.primaryColor, fontSize: '0.7em' }}
                 >
                   UBO
                 </span>
               )}
-              {/* Per-entity confidence badge from backend */}
               {entity.confidence && entity.confidence !== "high" && (
                 <span className={cn(
                   "shrink-0 uppercase px-1.5 py-0.5 rounded font-medium",
@@ -1199,32 +1217,82 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   {entity.confidence}
                 </span>
               )}
+              {provenance && provenance !== "source" && (
+                <span className="shrink-0 uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground" style={{ fontSize: '0.65em' }}>
+                  {String(provenance)}
+                </span>
+              )}
             </div>
 
             <div className="space-y-1 text-muted-foreground" style={{ fontSize: '0.85em' }}>
-              {/* Person: only show address, no Sitz/Reg */}
-              {isPerson ? (
-                <>
-                  {info.address && <p>Adresse: {info.address}</p>}
-                </>
-              ) : (
-                <>
-                  {info.jurisdiction && <p>Sitz: {info.jurisdiction}</p>}
-                  {info.registrationNumber && <p>Reg.: {info.registrationNumber}</p>}
-                  {info.address && <p>Adresse: {info.address}</p>}
-                  {directorRoles.length > 0 && (
-                    <div className="pt-1 mt-1 border-t border-border/50">
-                      <p className="font-medium text-foreground/70" style={{ fontSize: '0.95em' }}>
-                        {language === "de" ? "Geschäftsführung:" : "Management:"}
-                      </p>
-                      <ul className="list-none">
-                        {directorRoles.map((role, idx) => (
-                          <li key={idx} className="truncate">• {role.name}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </>
+              {info.jurisdiction && (
+                <p><span className="text-foreground/60">{de ? "Sitz" : "Jurisdiction"}:</span> {info.jurisdiction}</p>
+              )}
+              {!isPerson && info.registrationNumber && (
+                <p><span className="text-foreground/60">{de ? "Reg.-Nr." : "Reg. No."}:</span> {info.registrationNumber}</p>
+              )}
+              {info.address && (
+                <p><span className="text-foreground/60">{de ? "Adresse" : "Address"}:</span> {info.address}</p>
+              )}
+
+              {/* Person: roles in other entities */}
+              {isPerson && outgoingRoles.length > 0 && (
+                <div className="pt-1.5 mt-1.5 border-t border-border/50">
+                  <p className="font-medium text-foreground/70 mb-0.5">{de ? "Funktionen:" : "Roles:"}</p>
+                  <ul className="list-none space-y-0.5">
+                    {outgoingRoles.map((role, idx) => {
+                      const label = formatRelationshipLabel(role.type, language) || role.type;
+                      const pctStr = typeof role.pct === "number"
+                        ? ` (${role.pct.toLocaleString(de ? "de-DE" : "en-US")}%)`
+                        : "";
+                      return (
+                        <li key={idx} className="truncate">• {label}: {role.entityName}{pctStr}</li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {/* Company: people fulfilling roles, grouped by type */}
+              {!isPerson && incomingByType.size > 0 && (
+                <div className="pt-1.5 mt-1.5 border-t border-border/50 space-y-1">
+                  {Array.from(incomingByType.entries()).map(([roleType, names]) => {
+                    const label = formatRelationshipLabel(roleType, language) || roleType;
+                    return (
+                      <div key={roleType}>
+                        <p className="font-medium text-foreground/70">{label}:</p>
+                        <ul className="list-none">
+                          {names.map((n, idx) => (
+                            <li key={idx} className="truncate">• {n}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Source / page */}
+              {(sourceFile || typeof entityPage === "number") && (
+                <p className="text-foreground/40 pt-1" style={{ fontSize: '0.9em' }}>
+                  {sourceFile && <span>{sourceFile}</span>}
+                  {sourceFile && typeof entityPage === "number" && <span> · </span>}
+                  {typeof entityPage === "number" && <span>{de ? "Seite" : "Page"} {entityPage}</span>}
+                </p>
+              )}
+
+              {/* Evidence quote */}
+              {evidenceText && (
+                <p className="italic text-foreground/50 border-l-2 border-border pl-2 mt-1" style={{ fontSize: '0.9em' }}>
+                  „{String(evidenceText).slice(0, 140)}{String(evidenceText).length > 140 ? "…" : ""}"
+                </p>
+              )}
+
+              {/* Per-entity ambiguity */}
+              {ambiguityFlags.length > 0 && (
+                <p className="text-amber-700 dark:text-amber-400 pt-1" style={{ fontSize: '0.9em' }}>
+                  ⚠ {ambiguityFlags.length} {de ? "Unklarheit(en)" : "ambiguity flag(s)"}
+                </p>
               )}
             </div>
           </div>
