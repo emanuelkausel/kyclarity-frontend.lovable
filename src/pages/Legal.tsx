@@ -33,6 +33,11 @@ const Legal = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    // Ensure the active tab is scrolled into view in the horizontal tab bar (mobile)
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-state="active"][role="tab"]`);
+      el?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    });
   }, [location.pathname]);
 
   const handleTabChange = (value: string) => {
