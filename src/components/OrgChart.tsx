@@ -1110,6 +1110,28 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
 
     const info = getEntityInfo(entity);
 
+    // Backend-driven: list managing directors / directors for company cards.
+    // Pure rendering of relationships where this entity is the target of a director-type role.
+    const directorRoles = !isPerson
+      ? (data?.relationships || [])
+          .filter((r) => {
+            const rt = (r.type || "").toLowerCase();
+            const isDirectorType =
+              rt === "managing_director_of" || rt === "director_of" || rt === "board_member_of";
+            if (!isDirectorType) return false;
+            const toId = r.to_entity_id || r.to;
+            return toId === entity.id || toId === entity.name;
+          })
+          .map((r) => {
+            const fromId = r.from_entity_id || r.from;
+            const person = entityMap.get(fromId);
+            return {
+              name: person?.name || r.from,
+              type: (r.type || "").toLowerCase(),
+            };
+          })
+      : [];
+
     const owners = currentLinks.filter((l) => l.toId === entity.id);
     const owned = currentLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
@@ -1190,6 +1212,18 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   {info.jurisdiction && <p>Sitz: {info.jurisdiction}</p>}
                   {info.registrationNumber && <p>Reg.: {info.registrationNumber}</p>}
                   {info.address && <p>Adresse: {info.address}</p>}
+                  {directorRoles.length > 0 && (
+                    <div className="pt-1 mt-1 border-t border-border/50">
+                      <p className="font-medium text-foreground/70" style={{ fontSize: '0.95em' }}>
+                        {language === "de" ? "Geschäftsführung:" : "Management:"}
+                      </p>
+                      <ul className="list-none">
+                        {directorRoles.map((role, idx) => (
+                          <li key={idx} className="truncate">• {role.name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </>
               )}
             </div>
