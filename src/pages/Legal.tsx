@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -18,17 +18,18 @@ const OWNER = {
 };
 
 const Legal = () => {
-  const { section } = useParams<{ section?: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const { language } = useLanguage();
   const de = language === "de";
 
+  const path = location.pathname.toLowerCase();
   const active: Section =
-    section === "privacy" || section === "datenschutz" ? "privacy" : "imprint";
+    path.includes("datenschutz") || path.includes("privacy") ? "privacy" : "imprint";
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }, [section]);
+  }, [location.pathname]);
 
   const handleTabChange = (value: string) => {
     const path =
