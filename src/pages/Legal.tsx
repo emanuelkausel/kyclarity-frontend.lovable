@@ -285,37 +285,40 @@ const PrivacyEn = () => (
       </p>
     </Section>
     <Section title="3. Registration & user accounts">
+      <p>When you create an account, we process:</p>
       <p>
-        When you create an account, we process your email address, a hashed
-        password and optionally your name and company name. Processing is based
-        on the performance of the user agreement (Art. 6(1)(b) GDPR) and to
-        provide gated download/export functionality.
+        – email address<br />
+        – hashed password<br />
+        – optionally name and company name
       </p>
-      <p>
-        Hosting of authentication and user data: Lovable Cloud (Supabase). Data
-        is stored within the EU.
-      </p>
+      <p>Purpose: provision of the service</p>
+      <p>Legal basis: Art. 6(1)(b) GDPR</p>
+      <p>Hosting and authentication are provided via Supabase.</p>
     </Section>
     <Section title="4. Document processing (KYClarity backend)">
       <p>
         Uploaded documents are processed for the automated extraction of
-        structured information. Processing is strictly purpose-bound and uses
-        temporary (ephemeral) storage for the duration of processing (typically
-        a few minutes). Original documents are not stored permanently.
+        structured information.
+      </p>
+      <p>Processing is carried out:</p>
+      <p>
+        – strictly purpose-bound<br />
+        – with temporary (ephemeral) storage for the duration of processing
+      </p>
+      <p>Original documents are not stored permanently.</p>
+      <p>An external service is used for processing:</p>
+      <p>– OpenAI (AI-supported data extraction)</p>
+      <p>
+        This may involve the transfer of personal data to third countries (in
+        particular the USA). Such transfers are based on Standard Contractual
+        Clauses pursuant to Art. 46 GDPR.
       </p>
       <p>
-        Processing is carried out exclusively on the basis of the data
-        provided by the user. The user is responsible for ensuring that they
-        are authorised to transmit and process such data.
+        <strong className="text-foreground">Note:</strong> The user is
+        responsible for ensuring that they are authorised to transmit and
+        process the data contained in the uploaded documents.
       </p>
-      <p>External AI services are used for processing:</p>
-      <p>– OpenAI (API for data extraction)</p>
-      <p>
-        This may involve the transfer of data to third countries (in particular
-        the USA). Such transfers are based on Standard Contractual Clauses
-        pursuant to Art. 46 GDPR.
-      </p>
-      <p>Legal basis: Art. 6(1)(b) GDPR.</p>
+      <p>Legal basis: Art. 6(1)(b) GDPR</p>
     </Section>
     <Section title="5. Server and application log files">
       <p>
@@ -326,12 +329,10 @@ const PrivacyEn = () => (
         – IP address<br />
         – timestamp<br />
         – user agent<br />
-        – technical request/response metadata
+        – technical metadata
       </p>
-      <p>
-        This data is not used for profiling. Legal basis: Art. 6(1)(f) GDPR
-        (legitimate interest).
-      </p>
+      <p>This data is not used for profiling.</p>
+      <p>Legal basis: Art. 6(1)(f) GDPR</p>
     </Section>
     <Section title="6. Cookies & local storage">
       <p>
@@ -345,14 +346,9 @@ const PrivacyEn = () => (
       <p>No tracking and no transfer to advertising networks takes place.</p>
     </Section>
     <Section title="7. Recipients / processors">
-      <p>The following service providers are used:</p>
       <p>
         – Supabase – hosting, authentication, database<br />
         – OpenAI – AI-supported document processing
-      </p>
-      <p>
-        Data processing agreements pursuant to Art. 28 GDPR are in place with
-        the service providers (where applicable).
       </p>
     </Section>
     <Section title="8. Retention period">
