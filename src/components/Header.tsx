@@ -11,19 +11,26 @@ const OrgChartLogo = () => (
     viewBox="0 0 24 24"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    className="w-5 h-5 text-primary"
+    className="w-7 h-7 text-primary"
     aria-hidden="true"
   >
     <path
-      d="M12 7.5V11M12 11H6.5V13M12 11H17.5V13"
+      d="M12 7V11.5M12 11.5H4.5V14M12 11.5H19.5V14"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-    <rect x="8" y="3" width="8" height="4.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
-    <rect x="3" y="13" width="7" height="4.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
-    <rect x="14" y="13" width="7" height="4.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+    <rect x="7.5" y="2" width="9" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
+    <rect x="1.5" y="14" width="6" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
+    <rect x="9" y="14" width="6" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
+    <rect x="16.5" y="14" width="6" height="5" rx="1" stroke="currentColor" strokeWidth="1.75" />
+    <path
+      d="M12 11.5V14"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    />
   </svg>
 );
 
