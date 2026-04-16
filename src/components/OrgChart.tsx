@@ -104,6 +104,10 @@ const formatRelationshipLabel = (type: string | undefined, lang: string): string
 
 export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const { t, language } = useLanguage();
+  const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const downloadGate = createDownloadGate({ isAuthenticated: !!user, isAdmin, language, navigate });
+  const downloadsLocked = !user && !isAdmin;
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
   const chartRef = useRef<HTMLDivElement>(null);
@@ -543,7 +547,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     setAllExpanded(!allExpanded);
   };
 
-  const handleDownload = async () => {
+  const handleDownload = downloadGate(async () => {
     if (!chartRef.current) return;
 
     try {
@@ -584,7 +588,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     }
   };
 
-  const handleExportPDF = async () => {
+  const handleExportPDF = downloadGate(async () => {
     if (!chartRef.current) return;
 
     try {
@@ -652,7 +656,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     }
   };
 
-  const handleExportPPT = async () => {
+  const handleExportPPT = downloadGate(async () => {
     if (!data || levels.length === 0) return;
 
     try {
