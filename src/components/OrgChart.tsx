@@ -110,7 +110,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   // P0 — Strict uncertainty guard. If backend signals ambiguity / low
   // confidence / noisy chart survivors, we MUST NOT render a clean graph.
   const uncertainty = useMemo(
-    () => assessUncertainty(data as Record<string, unknown> | null),
+    () => assessUncertainty(data as unknown as Parameters<typeof assessUncertainty>[0]),
     [data],
   );
   const blockClean = uncertainty.block;
