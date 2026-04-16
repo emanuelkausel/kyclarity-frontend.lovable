@@ -166,6 +166,7 @@ const Index = () => {
     setError(null);
     setStatusMessage("");
     setCurrentPhase(undefined);
+    setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
   };
 
   const handleJsonImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
