@@ -23,9 +23,11 @@ export const UncertaintyWarning = ({ assessment, language, safeModeActive, onTog
     ? "Das Quelldokument ist ein komplexes Organigramm. Die aktuelle Ausgabe enthält nur einen unvollständig validierten Teilbefund."
     : "The source document is a complex organigram. The current output contains only a partially validated fragment.";
 
+  const badgeCls = "border-warning/60 text-warning-foreground bg-warning-muted";
+
   return (
     <div className="space-y-4 animate-fade-in" data-testid="uncertainty-warning">
-      <Alert variant="destructive" className="border-amber-500/60 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200 [&>svg]:text-amber-600">
+      <Alert className="border-warning/60 bg-warning-muted text-warning-foreground [&>svg]:text-warning">
         <AlertTriangle className="h-4 w-4" />
         <AlertTitle className="font-semibold">{title}</AlertTitle>
         <AlertDescription className="space-y-3 mt-2">
@@ -33,32 +35,28 @@ export const UncertaintyWarning = ({ assessment, language, safeModeActive, onTog
 
           <div className="flex flex-wrap gap-2 pt-1">
             {assessment.partial && (
-              <Badge variant="outline" className="border-amber-500/60 text-amber-900 dark:text-amber-200">
-                {de ? "Partiell" : "Partial"}
-              </Badge>
+              <Badge variant="outline" className={badgeCls}>{de ? "Partiell" : "Partial"}</Badge>
             )}
             {assessment.degradedMode && (
-              <Badge variant="outline" className="border-amber-500/60 text-amber-900 dark:text-amber-200">
-                {de ? "Degradierter Modus" : "Degraded mode"}
-              </Badge>
+              <Badge variant="outline" className={badgeCls}>{de ? "Degradierter Modus" : "Degraded mode"}</Badge>
             )}
             {assessment.weakEvidenceFlags > 0 && (
-              <Badge variant="outline" className="border-amber-500/60 text-amber-900 dark:text-amber-200">
+              <Badge variant="outline" className={badgeCls}>
                 {de ? "Schwache Evidenz" : "Weak evidence"}: {assessment.weakEvidenceFlags}
               </Badge>
             )}
             {assessment.unresolvedPercentages > 0 && (
-              <Badge variant="outline" className="border-amber-500/60 text-amber-900 dark:text-amber-200">
+              <Badge variant="outline" className={badgeCls}>
                 {de ? "Ungelöste Prozente" : "Unresolved %"}: {assessment.unresolvedPercentages}
               </Badge>
             )}
             {assessment.processingErrorCount > 0 && (
-              <Badge variant="outline" className="border-amber-500/60 text-amber-900 dark:text-amber-200">
+              <Badge variant="outline" className={badgeCls}>
                 {de ? "Verarbeitungsfehler" : "Processing errors"}: {assessment.processingErrorCount}
               </Badge>
             )}
             {assessment.noisyRelationshipIds.length > 0 && (
-              <Badge variant="outline" className="border-amber-500/60 text-amber-900 dark:text-amber-200">
+              <Badge variant="outline" className={badgeCls}>
                 {de ? "Verrauschte Kanten" : "Noisy edges"}: {assessment.noisyRelationshipIds.length}
               </Badge>
             )}
@@ -82,7 +80,7 @@ export const UncertaintyWarning = ({ assessment, language, safeModeActive, onTog
               variant="outline"
               size="sm"
               onClick={onToggleSafeMode}
-              className="gap-2 border-amber-500/60 bg-transparent hover:bg-amber-100 dark:hover:bg-amber-900/40"
+              className="gap-2 border-warning/60 bg-transparent hover:bg-warning/10"
               data-testid="safe-mode-toggle"
             >
               {safeModeActive ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
