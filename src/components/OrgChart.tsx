@@ -1110,6 +1110,28 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
 
     const info = getEntityInfo(entity);
 
+    // Backend-driven: list managing directors / directors for company cards.
+    // Pure rendering of relationships where this entity is the target of a director-type role.
+    const directorRoles = !isPerson
+      ? (data?.relationships || [])
+          .filter((r) => {
+            const rt = (r.type || "").toLowerCase();
+            const isDirectorType =
+              rt === "managing_director_of" || rt === "director_of" || rt === "board_member_of";
+            if (!isDirectorType) return false;
+            const toId = r.to_entity_id || r.to;
+            return toId === entity.id || toId === entity.name;
+          })
+          .map((r) => {
+            const fromId = r.from_entity_id || r.from;
+            const person = entityMap.get(fromId);
+            return {
+              name: person?.name || r.from,
+              type: (r.type || "").toLowerCase(),
+            };
+          })
+      : [];
+
     const owners = currentLinks.filter((l) => l.toId === entity.id);
     const owned = currentLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
