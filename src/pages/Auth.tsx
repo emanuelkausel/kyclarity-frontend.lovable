@@ -7,10 +7,12 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Shield, ArrowLeft } from "lucide-react";
+import { logConsent } from "@/lib/consent";
 
 const emailSchema = z.string().trim().email().max(255);
 const passwordSchema = z.string().min(8, "Min. 8 Zeichen / Min. 8 chars").max(128);
@@ -31,6 +33,7 @@ const Auth = () => {
   const [signupPassword, setSignupPassword] = useState("");
   const [signupName, setSignupName] = useState("");
   const [signupCompany, setSignupCompany] = useState("");
+  const [signupConsent, setSignupConsent] = useState(false);
 
   useEffect(() => {
     if (!loading && user) navigate(redirect, { replace: true });
@@ -58,12 +61,20 @@ const Auth = () => {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!signupConsent) {
+      toast.error(
+        de
+          ? "Bitte bestätigen Sie die erforderlichen Zustimmungen."
+          : "Please confirm the required consents.",
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       emailSchema.parse(signupEmail);
       passwordSchema.parse(signupPassword);
       nameSchema.parse(signupName);
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: signupEmail,
         password: signupPassword,
         options: {
@@ -72,6 +83,12 @@ const Auth = () => {
         },
       });
       if (error) throw error;
+      // Log consent (best-effort; only works if a session exists immediately,
+      // which it does when email confirmation is disabled).
+      const userId = data.user?.id;
+      if (userId && data.session) {
+        await logConsent(userId, "signup_terms_privacy");
+      }
       toast.success(de ? "Account erstellt" : "Account created");
       navigate(redirect, { replace: true });
     } catch (err: any) {
