@@ -83,6 +83,39 @@ export type Database = {
         }
         Relationships: []
       }
+      user_consents: {
+        Row: {
+          accepted: boolean
+          accepted_at: string
+          consent_type: Database["public"]["Enums"]["consent_type"]
+          context: Json | null
+          id: string
+          user_agent: string | null
+          user_id: string
+          version: string
+        }
+        Insert: {
+          accepted?: boolean
+          accepted_at?: string
+          consent_type: Database["public"]["Enums"]["consent_type"]
+          context?: Json | null
+          id?: string
+          user_agent?: string | null
+          user_id: string
+          version: string
+        }
+        Update: {
+          accepted?: boolean
+          accepted_at?: string
+          consent_type?: Database["public"]["Enums"]["consent_type"]
+          context?: Json | null
+          id?: string
+          user_agent?: string | null
+          user_id?: string
+          version?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -119,6 +152,10 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
+      consent_type:
+        | "signup_terms_privacy"
+        | "upload_data_responsibility"
+        | "upload_ai_acknowledgement"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -247,6 +284,11 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      consent_type: [
+        "signup_terms_privacy",
+        "upload_data_responsibility",
+        "upload_ai_acknowledgement",
+      ],
     },
   },
 } as const
