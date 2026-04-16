@@ -196,13 +196,8 @@ const Index = () => {
       <Header />
 
       <main className="container mx-auto px-6 py-12 max-w-4xl">
-        {/* Hero Section with gradient */}
+        {/* Hero Section */}
         <div className="relative mb-12">
-          {/* Subtle radial gradient background */}
-          <div className="absolute inset-0 -top-12 -mx-6 overflow-hidden pointer-events-none" aria-hidden>
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] rounded-full bg-primary/5 blur-3xl" />
-            <div className="absolute top-8 left-1/3 w-[400px] h-[200px] rounded-full bg-primary/3 blur-2xl" />
-          </div>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
