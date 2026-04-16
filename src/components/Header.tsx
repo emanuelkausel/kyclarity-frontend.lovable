@@ -17,7 +17,7 @@ const OrgChartLogo = () => (
     <path
       d="M12 7V11.5M12 11.5H4.5V14M12 11.5H19.5V14"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
@@ -28,7 +28,7 @@ const OrgChartLogo = () => (
     <path
       d="M12 11.5V14"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1"
       strokeLinecap="round"
     />
   </svg>
