@@ -309,6 +309,24 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       owns.get(link.fromId)!.add(link.toId);
     });
 
+    // Include companies/persons that appear in role relationships (e.g. managing_director_of)
+    // but lack ownership edges — otherwise standalone structures (e.g. a company with only
+    // a managing director and no shareholders) would be hidden entirely.
+    const roleEdgeTypes = new Set([
+      "managing_director_of", "director_of", "board_member_of",
+      "supervisory_board_member_of", "foundation_board_member_of",
+      "trustee_of", "settlor_of", "beneficiary_of", "beneficiary_of_foundation",
+      "founder_of_foundation", "controls",
+    ]);
+    (data.relationships || []).forEach((r) => {
+      const rt = (r.type || "").toLowerCase();
+      if (!roleEdgeTypes.has(rt)) return;
+      const fromId = (r.from_entity_id as string) || r.from;
+      const toId = (r.to_entity_id as string) || r.to;
+      if (entityMap.has(fromId)) allEntityIds.add(fromId);
+      if (entityMap.has(toId)) allEntityIds.add(toId);
+    });
+
     // Build hierarchical levels — no client-side graph type classification
     const levels: Level[] = [];
     const assigned = new Set<string>();
@@ -380,14 +398,31 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     const allIds = new Set<string>();
     levels.forEach((l) => l.entityIds.forEach((id) => allIds.add(id)));
 
-    // Build undirected adjacency
+    // Build undirected adjacency from ownership AND role edges, so a company that
+    // is only connected to its managing director (no shareholders) still groups
+    // with that person into a single component.
     const adj = new Map<string, Set<string>>();
     allIds.forEach((id) => adj.set(id, new Set()));
-    ownershipLinks.forEach((link) => {
-      if (!adj.has(link.fromId)) adj.set(link.fromId, new Set());
-      if (!adj.has(link.toId)) adj.set(link.toId, new Set());
-      adj.get(link.fromId)!.add(link.toId);
-      adj.get(link.toId)!.add(link.fromId);
+    const addEdge = (a: string, b: string) => {
+      if (!allIds.has(a) || !allIds.has(b)) return;
+      if (!adj.has(a)) adj.set(a, new Set());
+      if (!adj.has(b)) adj.set(b, new Set());
+      adj.get(a)!.add(b);
+      adj.get(b)!.add(a);
+    };
+    ownershipLinks.forEach((link) => addEdge(link.fromId, link.toId));
+    const roleTypesForGrouping = new Set([
+      "managing_director_of", "director_of", "board_member_of",
+      "supervisory_board_member_of", "foundation_board_member_of",
+      "trustee_of", "settlor_of", "beneficiary_of", "beneficiary_of_foundation",
+      "founder_of_foundation", "controls",
+    ]);
+    (data?.relationships || []).forEach((r) => {
+      const rt = (r.type || "").toLowerCase();
+      if (!roleTypesForGrouping.has(rt)) return;
+      const fromId = (r.from_entity_id as string) || r.from;
+      const toId = (r.to_entity_id as string) || r.to;
+      addEdge(fromId, toId);
     });
 
     // BFS to find connected components
@@ -424,7 +459,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       ownershipLinks: ownershipLinks.filter((l) => compIds.has(l.fromId) || compIds.has(l.toId)),
       entityIds: compIds,
     }));
-  }, [levels, ownershipLinks]);
+  }, [levels, ownershipLinks, data]);
 
   const [currentGraphIndex, setCurrentGraphIndex] = useState(0);
 
