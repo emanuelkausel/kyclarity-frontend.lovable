@@ -13,6 +13,7 @@ import { ResultDashboard } from "@/components/ResultDashboard";
 import { ResultMetaSignals } from "@/components/ResultMetaSignals";
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
