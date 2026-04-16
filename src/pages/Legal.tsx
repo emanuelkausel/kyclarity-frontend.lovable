@@ -169,6 +169,11 @@ const PrivacyDe = () => (
         den Dokumenten enthaltenen Daten berechtigt ist.
       </p>
       <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO</p>
+      <p>
+        Es kann nicht ausgeschlossen werden, dass die hochgeladenen Dokumente
+        auch besondere Kategorien personenbezogener Daten im Sinne des Art. 9
+        DSGVO enthalten.
+      </p>
     </Section>
     <Section title="5. Server- und Applikations-Logfiles">
       <p>
@@ -203,11 +208,6 @@ const PrivacyDe = () => (
         – OpenAI – KI-gestützte Dokumentenverarbeitung
       </p>
       <p>Mit den Dienstleistern bestehen Vereinbarungen gemäß Art. 28 DSGVO.</p>
-      <p>
-        Im Rahmen der Nutzung von OpenAI kann es zu einer Übermittlung personenbezogener
-        Daten in Drittländer (insbesondere in die USA) kommen. Diese Übermittlung erfolgt
-        auf Grundlage von Standardvertragsklauseln gemäß Art. 46 DSGVO.
-      </p>
     </Section>
     <Section title="8. Speicherdauer">
       <p>
@@ -326,6 +326,10 @@ const PrivacyEn = () => (
         process the data contained in the uploaded documents.
       </p>
       <p>Legal basis: Art. 6(1)(b) GDPR</p>
+      <p>
+        It cannot be ruled out that uploaded documents may also contain special
+        categories of personal data within the meaning of Art. 9 GDPR.
+      </p>
     </Section>
     <Section title="5. Server and application log files">
       <p>
@@ -359,11 +363,6 @@ const PrivacyEn = () => (
         – OpenAI – AI-supported document processing
       </p>
       <p>Data processing agreements pursuant to Art. 28 GDPR are in place with these providers.</p>
-      <p>
-        The use of OpenAI may involve the transfer of personal data to third countries
-        (in particular the USA). Such transfers are based on Standard Contractual Clauses
-        pursuant to Art. 46 GDPR.
-      </p>
     </Section>
     <Section title="8. Retention period">
       <p>
