@@ -16,14 +16,17 @@ export async function logConsent(
   consentType: ConsentType,
   context?: Record<string, unknown>,
 ): Promise<boolean> {
-  const { error } = await supabase.from("user_consents").insert({
-    user_id: userId,
-    consent_type: consentType,
-    version: CONSENT_VERSION,
-    accepted: true,
-    user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
-    context: context ?? null,
-  });
+  const { error } = await supabase.from("user_consents").insert([
+    {
+      user_id: userId,
+      consent_type: consentType,
+      version: CONSENT_VERSION,
+      accepted: true,
+      user_agent:
+        typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
+      context: (context ?? null) as never,
+    },
+  ]);
   if (error) {
     console.error("[consent] failed to log", consentType, error.message);
     return false;
