@@ -364,15 +364,6 @@ const PrivacyEn = () => (
       </p>
       <p>Data processing agreements pursuant to Art. 28 GDPR are in place with these providers.</p>
     </Section>
-    <Section title="_remove_me_">
-      <p></p>
-      <p>Data processing agreements pursuant to Art. 28 GDPR are in place with these providers.</p>
-      <p>
-        The use of OpenAI may involve the transfer of personal data to third countries
-        (in particular the USA). Such transfers are based on Standard Contractual Clauses
-        pursuant to Art. 46 GDPR.
-      </p>
-    </Section>
     <Section title="8. Retention period">
       <p>
         – Account data: until the account is deleted<br />
