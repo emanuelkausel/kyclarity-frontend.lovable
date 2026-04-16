@@ -309,6 +309,24 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       owns.get(link.fromId)!.add(link.toId);
     });
 
+    // Include companies/persons that appear in role relationships (e.g. managing_director_of)
+    // but lack ownership edges — otherwise standalone structures (e.g. a company with only
+    // a managing director and no shareholders) would be hidden entirely.
+    const roleEdgeTypes = new Set([
+      "managing_director_of", "director_of", "board_member_of",
+      "supervisory_board_member_of", "foundation_board_member_of",
+      "trustee_of", "settlor_of", "beneficiary_of", "beneficiary_of_foundation",
+      "founder_of_foundation", "controls",
+    ]);
+    (data.relationships || []).forEach((r) => {
+      const rt = (r.type || "").toLowerCase();
+      if (!roleEdgeTypes.has(rt)) return;
+      const fromId = (r.from_entity_id as string) || r.from;
+      const toId = (r.to_entity_id as string) || r.to;
+      if (entityMap.has(fromId)) allEntityIds.add(fromId);
+      if (entityMap.has(toId)) allEntityIds.add(toId);
+    });
+
     // Build hierarchical levels — no client-side graph type classification
     const levels: Level[] = [];
     const assigned = new Set<string>();
