@@ -1431,8 +1431,30 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     return arrows;
   };
 
+  // P0 Hard guard: if backend signals uncertainty and the user has NOT opted
+  // into safe-mode, replace the entire chart with the warning view.
+  if (blockClean && !renderSafeMode) {
+    return (
+      <UncertaintyWarning
+        assessment={uncertainty}
+        language={language}
+        safeModeActive={safeModeActive}
+        onToggleSafeMode={() => setSafeModeActive((v) => !v)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6 animate-fade-in">
+      {/* Persistent uncertainty banner in safe-mode */}
+      {renderSafeMode && (
+        <UncertaintyWarning
+          assessment={uncertainty}
+          language={language}
+          safeModeActive={safeModeActive}
+          onToggleSafeMode={() => setSafeModeActive((v) => !v)}
+        />
+      )}
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
