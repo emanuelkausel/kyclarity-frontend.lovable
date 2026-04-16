@@ -459,7 +459,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       ownershipLinks: ownershipLinks.filter((l) => compIds.has(l.fromId) || compIds.has(l.toId)),
       entityIds: compIds,
     }));
-  }, [levels, ownershipLinks]);
+  }, [levels, ownershipLinks, data]);
 
   const [currentGraphIndex, setCurrentGraphIndex] = useState(0);
 
