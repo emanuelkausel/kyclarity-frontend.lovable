@@ -6,7 +6,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-type Section = "imprint" | "privacy";
+type Section = "imprint" | "privacy" | "terms";
 
 const OWNER = {
   name: "Emanuel Kausel",
@@ -25,7 +25,11 @@ const Legal = () => {
 
   const path = location.pathname.toLowerCase();
   const active: Section =
-    path.includes("datenschutz") || path.includes("privacy") ? "privacy" : "imprint";
+    path.includes("datenschutz") || path.includes("privacy")
+      ? "privacy"
+      : path.includes("agb") || path.includes("terms")
+        ? "terms"
+        : "imprint";
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
@@ -35,7 +39,9 @@ const Legal = () => {
     const path =
       value === "privacy"
         ? de ? "/datenschutz" : "/privacy"
-        : de ? "/impressum" : "/imprint";
+        : value === "terms"
+          ? de ? "/agb" : "/terms"
+          : de ? "/impressum" : "/imprint";
     navigate(path);
   };
 
@@ -51,10 +57,13 @@ const Legal = () => {
         </Link>
 
         <Tabs value={active} onValueChange={handleTabChange} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-8">
+          <TabsList className="grid w-full grid-cols-3 mb-8">
             <TabsTrigger value="imprint">{de ? "Impressum" : "Imprint"}</TabsTrigger>
             <TabsTrigger value="privacy">
-              {de ? "Datenschutz" : "Privacy Policy"}
+              {de ? "Datenschutz" : "Privacy"}
+            </TabsTrigger>
+            <TabsTrigger value="terms">
+              {de ? "Nutzungsbedingungen" : "Terms"}
             </TabsTrigger>
           </TabsList>
 
@@ -63,6 +72,9 @@ const Legal = () => {
           </TabsContent>
           <TabsContent value="privacy">
             {de ? <PrivacyDe /> : <PrivacyEn />}
+          </TabsContent>
+          <TabsContent value="terms">
+            {de ? <TermsDe /> : <TermsEn />}
           </TabsContent>
         </Tabs>
       </main>
@@ -240,6 +252,99 @@ const PrivacyDe = () => (
   </article>
 );
 
+const TermsDe = () => (
+  <article>
+    <h1 className="text-2xl font-semibold text-foreground mb-6">Nutzungsbedingungen</h1>
+    <Section title="1. Geltungsbereich">
+      <p>
+        Diese Nutzungsbedingungen regeln die Nutzung des Dienstes „KYClarity".
+      </p>
+      <p>
+        Mit der Nutzung des Dienstes erklären Sie sich mit diesen Bedingungen
+        einverstanden.
+      </p>
+    </Section>
+    <Section title="2. Leistungsbeschreibung">
+      <p>
+        KYClarity bietet eine automatisierte Extraktion und Strukturierung von
+        Informationen aus hochgeladenen Dokumenten.
+      </p>
+      <p>
+        Die bereitgestellten Ergebnisse dienen ausschließlich der Unterstützung
+        und stellen keine rechtliche, finanzielle oder sonstige verbindliche
+        Auskunft dar.
+      </p>
+    </Section>
+    <Section title="3. Kein Anspruch auf Richtigkeit">
+      <p>
+        Die Verarbeitung der Dokumente erfolgt automatisiert unter Einsatz
+        technischer Systeme.
+      </p>
+      <p>
+        Es wird keine Gewähr für die Richtigkeit, Vollständigkeit oder
+        Aktualität der bereitgestellten Ergebnisse übernommen.
+      </p>
+    </Section>
+    <Section title="4. Nutzerverantwortung">
+      <p>Der Nutzer ist allein dafür verantwortlich,</p>
+      <p>
+        – dass er zur Nutzung, Verarbeitung und Weitergabe der hochgeladenen Daten berechtigt ist<br />
+        – dass keine Rechte Dritter verletzt werden<br />
+        – dass die hochgeladenen Daten keine gesetzlichen Bestimmungen verletzen<br />
+        – dass die Ergebnisse vor ihrer Verwendung eigenständig überprüft werden
+      </p>
+    </Section>
+    <Section title="5. Verarbeitung durch Dritte">
+      <p>
+        Zur Erbringung des Dienstes werden externe technische Dienstleister
+        eingesetzt, insbesondere zur Datenverarbeitung und Analyse.
+      </p>
+    </Section>
+    <Section title="6. Haftungsbeschränkung">
+      <p>
+        Die Haftung des Anbieters ist ausgeschlossen, soweit gesetzlich
+        zulässig.
+      </p>
+      <p>Insbesondere wird keine Haftung übernommen für:</p>
+      <p>
+        – die inhaltliche Richtigkeit der Ergebnisse<br />
+        – Entscheidungen, die auf Basis der Ergebnisse getroffen werden<br />
+        – direkte oder indirekte Schäden, die aus der Nutzung des Dienstes entstehen<br />
+        – Datenverluste oder fehlerhafte Verarbeitung
+      </p>
+      <p>
+        Bei leichter Fahrlässigkeit haftet der Anbieter nur bei Verletzung
+        wesentlicher Vertragspflichten (Kardinalpflichten) und beschränkt auf
+        den typischerweise vorhersehbaren Schaden.
+      </p>
+    </Section>
+    <Section title="7. Verfügbarkeit des Dienstes">
+      <p>
+        Es besteht kein Anspruch auf eine jederzeitige, ununterbrochene
+        Verfügbarkeit des Dienstes.
+      </p>
+      <p>
+        Der Anbieter behält sich vor, den Dienst jederzeit zu ändern,
+        einzuschränken oder einzustellen.
+      </p>
+    </Section>
+    <Section title="8. Änderungen der Nutzungsbedingungen">
+      <p>
+        Der Anbieter behält sich vor, diese Nutzungsbedingungen jederzeit mit
+        Wirkung für die Zukunft zu ändern.
+      </p>
+    </Section>
+    <Section title="9. Anwendbares Recht">
+      <p>
+        Es gilt österreichisches Recht unter Ausschluss der Kollisionsnormen.
+      </p>
+    </Section>
+    <Section title="10. Stand">
+      <p>Stand: April 2026</p>
+    </Section>
+  </article>
+);
+
 /* ───────────────────────── EN ───────────────────────── */
 
 const ImprintEn = () => (
@@ -394,6 +499,93 @@ const PrivacyEn = () => (
     </Section>
     <Section title="10. Last updated">
       <p>April 2026.</p>
+    </Section>
+  </article>
+);
+
+const TermsEn = () => (
+  <article>
+    <h1 className="text-2xl font-semibold text-foreground mb-6">Terms of Service</h1>
+    <Section title="1. Scope">
+      <p>
+        These Terms of Service govern the use of the "KYClarity" service.
+      </p>
+      <p>By using the service, you agree to these terms.</p>
+    </Section>
+    <Section title="2. Description of service">
+      <p>
+        KYClarity provides automated extraction and structuring of information
+        from uploaded documents.
+      </p>
+      <p>
+        The results provided are for support purposes only and do not
+        constitute legal, financial or any other binding advice.
+      </p>
+    </Section>
+    <Section title="3. No warranty of accuracy">
+      <p>
+        Documents are processed automatically using technical systems.
+      </p>
+      <p>
+        No warranty is given for the accuracy, completeness or timeliness of
+        the results provided.
+      </p>
+    </Section>
+    <Section title="4. User responsibility">
+      <p>The user is solely responsible for ensuring that</p>
+      <p>
+        – they are authorised to use, process and share the uploaded data<br />
+        – no rights of third parties are infringed<br />
+        – the uploaded data does not violate any legal provisions<br />
+        – the results are independently verified before use
+      </p>
+    </Section>
+    <Section title="5. Processing by third parties">
+      <p>
+        External technical service providers are used to deliver the service,
+        in particular for data processing and analysis.
+      </p>
+    </Section>
+    <Section title="6. Limitation of liability">
+      <p>
+        The provider's liability is excluded to the extent permitted by law.
+      </p>
+      <p>In particular, no liability is assumed for:</p>
+      <p>
+        – the substantive accuracy of the results<br />
+        – decisions made on the basis of the results<br />
+        – direct or indirect damages arising from the use of the service<br />
+        – data loss or faulty processing
+      </p>
+      <p>
+        In cases of slight negligence, the provider is only liable for
+        breaches of essential contractual obligations (cardinal duties) and
+        limited to typically foreseeable damage.
+      </p>
+    </Section>
+    <Section title="7. Availability of the service">
+      <p>
+        There is no entitlement to the continuous, uninterrupted availability
+        of the service.
+      </p>
+      <p>
+        The provider reserves the right to modify, restrict or discontinue
+        the service at any time.
+      </p>
+    </Section>
+    <Section title="8. Changes to the Terms of Service">
+      <p>
+        The provider reserves the right to amend these Terms of Service at
+        any time with effect for the future.
+      </p>
+    </Section>
+    <Section title="9. Applicable law">
+      <p>
+        Austrian law applies, excluding its conflict-of-law rules.
+      </p>
+    </Section>
+    <Section title="10. Last updated">
+      <p>April 2026</p>
     </Section>
   </article>
 );

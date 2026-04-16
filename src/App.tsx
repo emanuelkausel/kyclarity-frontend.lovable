@@ -27,8 +27,10 @@ const App = () => (
               <Route path="/admin" element={<Admin />} />
               <Route path="/impressum" element={<Legal />} />
               <Route path="/datenschutz" element={<Legal />} />
+              <Route path="/agb" element={<Legal />} />
               <Route path="/imprint" element={<Legal />} />
               <Route path="/privacy" element={<Legal />} />
+              <Route path="/terms" element={<Legal />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </TooltipProvider>
