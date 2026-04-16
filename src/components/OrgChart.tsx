@@ -1370,25 +1370,33 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       const endY = toPos.y - toPos.height / 2 - 2;
       const { x: labelX, y: labelY, midY } = getLabelPosition(startX, startY, endX, endY);
 
+      const edgeIsUncertain = uncertaintyActive || link.uncertain === true;
+      const edgeStroke = edgeIsUncertain ? "hsl(var(--warning))" : chartStyle.primaryColor;
+      const edgeOpacity = edgeIsUncertain ? "0.55" : "0.7";
+      const edgeDash = edgeIsUncertain ? "6 4" : undefined;
+
       arrows.push(
-        <g key={`arrow-${index}`}>
+        <g key={`arrow-${index}`} data-uncertain={edgeIsUncertain || undefined}>
           <path
             d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
             fill="none"
-            stroke={chartStyle.primaryColor}
+            stroke={edgeStroke}
             strokeWidth={chartStyle.arrowWidth}
-            strokeOpacity="0.7"
+            strokeOpacity={edgeOpacity}
+            strokeDasharray={edgeDash}
             markerEnd="url(#arrowhead)"
           />
           {(() => {
             const roleLabel = formatRelationshipLabel(link.relationType, language);
-            // For partnership roles, always show role label, never percentage
             const isPartnershipRole = ["general_partner_of", "limited_partner_of"].includes((link.relationType || "").toLowerCase());
-            const labelText = isPartnershipRole
+            const baseLabel = isPartnershipRole
               ? roleLabel
               : (link.percentage !== undefined
                 ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
                 : roleLabel);
+            const labelText = edgeIsUncertain
+              ? (baseLabel ? `${baseLabel} · ${language === "de" ? "unsicher" : "uncertain"}` : (language === "de" ? "unsicher" : "uncertain"))
+              : baseLabel;
             if (!labelText) return null;
             const textWidth = Math.max(LABEL_W, labelText.length * 7 + 16);
             return (
@@ -1400,7 +1408,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   height={LABEL_H}
                   rx="6"
                   fill="hsl(var(--background))"
-                  stroke="hsl(var(--border))"
+                  stroke={edgeIsUncertain ? "hsl(var(--warning))" : "hsl(var(--border))"}
                   strokeWidth="1"
                 />
                 <text
@@ -1409,7 +1417,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight="600"
-                  fill={chartStyle.primaryColor}
+                  fill={edgeIsUncertain ? "hsl(var(--warning))" : chartStyle.primaryColor}
                 >
                   {labelText}
                 </text>
