@@ -156,6 +156,11 @@ const PrivacyDe = () => (
         der Originaldokumente erfolgt nicht.
       </p>
       <p>
+        Die Verarbeitung erfolgt ausschließlich auf Grundlage der durch den
+        Nutzer bereitgestellten Daten. Der Nutzer ist dafür verantwortlich,
+        dass er zur Übermittlung und Verarbeitung dieser Daten berechtigt ist.
+      </p>
+      <p>
         Zur Verarbeitung werden externe KI-Dienste eingesetzt:
       </p>
       <p>– OpenAI (API für Datenextraktion)</p>
@@ -305,6 +310,11 @@ const PrivacyEn = () => (
         structured information. Processing is strictly purpose-bound and uses
         temporary (ephemeral) storage for the duration of processing (typically
         a few minutes). Original documents are not stored permanently.
+      </p>
+      <p>
+        Processing is carried out exclusively on the basis of the data
+        provided by the user. The user is responsible for ensuring that they
+        are authorised to transmit and process such data.
       </p>
       <p>External AI services are used for processing:</p>
       <p>– OpenAI (API for data extraction)</p>
