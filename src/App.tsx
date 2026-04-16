@@ -8,6 +8,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Admin from "./pages/Admin";
+import Legal from "./pages/Legal";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -24,6 +25,10 @@ const App = () => (
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/admin" element={<Admin />} />
+              <Route path="/impressum" element={<Legal />} />
+              <Route path="/datenschutz" element={<Legal />} />
+              <Route path="/imprint" element={<Legal />} />
+              <Route path="/privacy" element={<Legal />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </TooltipProvider>

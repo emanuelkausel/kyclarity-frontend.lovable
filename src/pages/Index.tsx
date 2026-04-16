@@ -319,13 +319,28 @@ const Index = () => {
 
       {/* Footer */}
       <footer className="border-t border-border mt-24 py-8">
-        <div className="container mx-auto px-6 text-center space-y-2">
+        <div className="container mx-auto px-6 text-center space-y-3">
           <p className="text-sm text-muted-foreground">{t.footer}</p>
-          <p className="text-xs text-muted-foreground/70">
+          <p className="text-xs text-muted-foreground/70 max-w-2xl mx-auto">
             {language === "de"
               ? "Hochgeladene Dokumente werden ausschließlich zur Analyse verarbeitet und unmittelbar nach Abschluss gelöscht. Es erfolgt keine dauerhafte Speicherung personenbezogener Daten."
               : "Uploaded documents are processed solely for analysis and deleted immediately after completion. No personal data is stored permanently."}
           </p>
+          <nav className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
+            <Link
+              to={language === "de" ? "/impressum" : "/imprint"}
+              className="hover:text-foreground transition-colors"
+            >
+              {language === "de" ? "Impressum" : "Imprint"}
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link
+              to={language === "de" ? "/datenschutz" : "/privacy"}
+              className="hover:text-foreground transition-colors"
+            >
+              {language === "de" ? "Datenschutz" : "Privacy"}
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>
