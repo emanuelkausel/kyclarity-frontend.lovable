@@ -99,9 +99,17 @@ export interface ExtractResponse {
   relationships: Relationship[];
   ubo_analysis: UboAnalysis;
   document_result_type?: DocumentResultType;
-  graph?: { target_entity_id?: string | null };
+  graph?: {
+    target_entity_id?: string | null;
+    /** "resolved" | "ambiguous" | "unresolved" — anything ≠ "resolved" blocks clean rendering. */
+    target_resolution_status?: string | null;
+    /** "high" | "medium" | "low" — "low" blocks clean rendering. */
+    relationship_resolution_confidence?: string | null;
+  };
   partial?: boolean;
   processing_errors?: unknown[];
+  weak_evidence_flags?: unknown[] | number;
+  unresolved_percentages?: unknown[] | number;
   // Quality / confidence metadata
   confidence?: "high" | "medium" | "low";
   degraded_mode?: boolean;
