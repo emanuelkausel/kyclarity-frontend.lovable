@@ -1118,7 +1118,6 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       rt === "shareholder_of" || rt === "owns_share_capital";
 
     const incomingByType = new Map<string, string[]>();
-    const outgoingRoles: { entityName: string; type: string; pct?: number | null }[] = [];
 
     (data?.relationships || []).forEach((r) => {
       const rt = (r.type || "").toLowerCase();
@@ -1131,14 +1130,6 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         const name = person?.name || (typeof r.from === "string" ? r.from : "");
         if (!incomingByType.has(rt)) incomingByType.set(rt, []);
         incomingByType.get(rt)!.push(name);
-      }
-      if (isPerson && (fromId === entity.id || fromId === entity.name)) {
-        const targetEntity = entityMap.get(toId);
-        outgoingRoles.push({
-          entityName: targetEntity?.name || (typeof r.to === "string" ? r.to : ""),
-          type: rt,
-          pct: (r as any).ownership_percent ?? null,
-        });
       }
     });
 
