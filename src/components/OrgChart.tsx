@@ -1217,23 +1217,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                 <p><span className="text-foreground/60">{de ? "Adresse" : "Address"}:</span> {info.address}</p>
               )}
 
-              {/* Person: roles in other entities */}
-              {isPerson && outgoingRoles.length > 0 && (
-                <div className="pt-1.5 mt-1.5 border-t border-border/50">
-                  <p className="font-medium text-foreground/70 mb-0.5">{de ? "Funktionen:" : "Roles:"}</p>
-                  <ul className="list-none space-y-0.5">
-                    {outgoingRoles.map((role, idx) => {
-                      const label = formatRelationshipLabel(role.type, language) || role.type;
-                      const pctStr = typeof role.pct === "number"
-                        ? ` (${role.pct.toLocaleString(de ? "de-DE" : "en-US")}%)`
-                        : "";
-                      return (
-                        <li key={idx} className="truncate">• {label}: {role.entityName}{pctStr}</li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
+              {/* Person: roles in other entities — REMOVED per request */}
 
               {/* Company: people fulfilling roles, grouped by type */}
               {!isPerson && incomingByType.size > 0 && (
@@ -1252,29 +1236,6 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                     );
                   })}
                 </div>
-              )}
-
-              {/* Source / page */}
-              {(sourceFile || typeof entityPage === "number") && (
-                <p className="text-foreground/40 pt-1" style={{ fontSize: '0.9em' }}>
-                  {sourceFile && <span>{sourceFile}</span>}
-                  {sourceFile && typeof entityPage === "number" && <span> · </span>}
-                  {typeof entityPage === "number" && <span>{de ? "Seite" : "Page"} {entityPage}</span>}
-                </p>
-              )}
-
-              {/* Evidence quote */}
-              {evidenceText && (
-                <p className="italic text-foreground/50 border-l-2 border-border pl-2 mt-1" style={{ fontSize: '0.9em' }}>
-                  „{String(evidenceText).slice(0, 140)}{String(evidenceText).length > 140 ? "…" : ""}"
-                </p>
-              )}
-
-              {/* Per-entity ambiguity */}
-              {ambiguityFlags.length > 0 && (
-                <p className="text-amber-700 dark:text-amber-400 pt-1" style={{ fontSize: '0.9em' }}>
-                  ⚠ {ambiguityFlags.length} {de ? "Unklarheit(en)" : "ambiguity flag(s)"}
-                </p>
               )}
             </div>
           </div>
