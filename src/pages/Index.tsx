@@ -243,10 +243,33 @@ const Index = () => {
           )}
         </AnimatePresence>
 
+        {/* Upload Consent (mandatory before analyze, reset after each upload) */}
+        <AnimatePresence>
+          {(status === "files_selected" ||
+            (status === "error" && selectedFiles.length > 0)) && (
+            <motion.div {...fadeUp} className="mb-6">
+              <UploadConsent
+                dataResponsibility={uploadConsent.dataResponsibility}
+                aiAcknowledgement={uploadConsent.aiAcknowledgement}
+                onChange={setUploadConsent}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Action Buttons */}
         <motion.div {...fadeUp} className="flex justify-center gap-3 mb-8">
           {(status === "files_selected" || (status === "error" && selectedFiles.length > 0)) && (
-            <Button onClick={handleAnalyze} disabled={!hasValidFiles} size="lg" className="gap-2">
+            <Button
+              onClick={handleAnalyze}
+              disabled={
+                !hasValidFiles ||
+                !uploadConsent.dataResponsibility ||
+                !uploadConsent.aiAcknowledgement
+              }
+              size="lg"
+              className="gap-2"
+            >
               <Play className="w-4 h-4" />
               {t.actions.analyze}
             </Button>
