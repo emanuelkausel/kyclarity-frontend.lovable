@@ -1,8 +1,11 @@
-import { Copy, Check, Download } from "lucide-react";
+import { Copy, Check, Download, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { createDownloadGate } from "@/lib/downloadGate";
 import type { ExtractResponse } from "@/lib/types";
 
 interface JsonOutputProps {
@@ -12,17 +15,25 @@ interface JsonOutputProps {
 
 export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
   const [copied, setCopied] = useState(false);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const gate = createDownloadGate({
+    isAuthenticated: !!user,
+    isAdmin,
+    language,
+    navigate,
+  });
 
-  const handleCopy = async () => {
+  const handleCopy = gate(async () => {
     if (data) {
       await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
-  };
+  });
 
-  const handleDownload = () => {
+  const handleDownload = gate(() => {
     if (data) {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -32,7 +43,9 @@ export const JsonOutput = ({ data, isProcessing }: JsonOutputProps) => {
       a.click();
       URL.revokeObjectURL(url);
     }
-  };
+  });
+
+  const locked = !user && !isAdmin;
 
   if (!data && !isProcessing) {
     return (
