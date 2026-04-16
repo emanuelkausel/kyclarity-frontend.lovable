@@ -1109,32 +1109,51 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     const isUBO = hasConfirmedUbos && uboIds.has(entity.id);
 
     const info = getEntityInfo(entity);
+    const de = language === "de";
 
-    // Backend-driven: list managing directors / directors for company cards.
-    // Pure rendering of relationships where this entity is the target of a director-type role.
-    const directorRoles = !isPerson
-      ? (data?.relationships || [])
-          .filter((r) => {
-            const rt = (r.type || "").toLowerCase();
-            const isDirectorType =
-              rt === "managing_director_of" || rt === "director_of" || rt === "board_member_of";
-            if (!isDirectorType) return false;
-            const toId = r.to_entity_id || r.to;
-            return toId === entity.id || toId === entity.name;
-          })
-          .map((r) => {
-            const fromId = r.from_entity_id || r.from;
-            const person = entityMap.get(fromId);
-            return {
-              name: person?.name || r.from,
-              type: (r.type || "").toLowerCase(),
-            };
-          })
-      : [];
+    // Backend-driven role aggregation. Pure ownership edges are visualized as graph arrows
+    // and excluded here to avoid duplication.
+    const isPureOwnershipEdge = (rt: string) =>
+      rt === "owns" || rt === "ownership" || rt === "shareholding" ||
+      rt === "shareholder_of" || rt === "owns_share_capital";
+
+    const incomingByType = new Map<string, string[]>();
+    const outgoingRoles: { entityName: string; type: string; pct?: number | null }[] = [];
+
+    (data?.relationships || []).forEach((r) => {
+      const rt = (r.type || "").toLowerCase();
+      if (!rt || rt === "registered_at" || rt === "mentioned_in") return;
+      const fromId = (r.from_entity_id as string) || r.from;
+      const toId = (r.to_entity_id as string) || r.to;
+
+      if ((toId === entity.id || toId === entity.name) && !isPureOwnershipEdge(rt)) {
+        const person = entityMap.get(fromId);
+        const name = person?.name || (typeof r.from === "string" ? r.from : "");
+        if (!incomingByType.has(rt)) incomingByType.set(rt, []);
+        incomingByType.get(rt)!.push(name);
+      }
+      if (isPerson && (fromId === entity.id || fromId === entity.name)) {
+        const targetEntity = entityMap.get(toId);
+        outgoingRoles.push({
+          entityName: targetEntity?.name || (typeof r.to === "string" ? r.to : ""),
+          type: rt,
+          pct: (r as any).ownership_percent ?? null,
+        });
+      }
+    });
 
     const owners = currentLinks.filter((l) => l.toId === entity.id);
     const owned = currentLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
+
+    const entityPage = (entity as any).page;
+    const sourceFile = (entity as any).source_file;
+    const evidenceText = (entity as any).evidence_text;
+    const provenance = (entity as any).provenance;
+    const ambiguityFlags = Array.isArray((entity as any).ambiguity_flags)
+      ? ((entity as any).ambiguity_flags as string[])
+      : [];
+
 
     return (
       <div
