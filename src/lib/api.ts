@@ -1,4 +1,5 @@
 import type { ExtractResponse } from "./types";
+import { supabase } from "@/integrations/supabase/client";
 
 export interface ExtractResult {
   data: ExtractResponse;
@@ -122,11 +123,13 @@ export async function extractDocuments(
 
   let startResponse: Response;
   try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const userToken = session?.access_token;
     startResponse = await fetch(`${supabaseUrl}/functions/v1/extract-start`, {
       method: "POST",
       headers: {
         apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
+        Authorization: `Bearer ${userToken ?? supabaseKey}`,
       },
       body: formData,
     });
