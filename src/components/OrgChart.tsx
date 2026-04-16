@@ -284,7 +284,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         const parsed = parseFloat(r.percentage);
         if (!isNaN(parsed)) pct = parsed;
       }
-      return { fromId: r.from, toId: r.to, percentage: pct, relationType: r.type };
+      return { fromId: r.from, toId: r.to, percentage: pct, relationType: r.type, uncertain: isNoisyRelationship(r as Record<string, unknown>) };
     });
 
 
