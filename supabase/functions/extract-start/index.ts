@@ -18,6 +18,59 @@ serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
+    const CONSENT_VERSION = "v1.0 April 2026";
+    const CONSENT_MAX_AGE_MS = 10 * 60 * 1000; // 10 minutes
+
+    // --- Authenticate user via JWT ---
+    const authHeader = req.headers.get("Authorization") || "";
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (!token) {
+      return new Response(
+        JSON.stringify({ error: { code: "unauthorized", message: "Missing access token" } }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    const { data: userData, error: userErr } = await supabase.auth.getUser(token);
+    if (userErr || !userData?.user) {
+      return new Response(
+        JSON.stringify({ error: { code: "unauthorized", message: "Invalid or expired session" } }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    const userId = userData.user.id;
+
+    // --- Verify recent upload consents (data responsibility + AI ack) ---
+    const cutoff = new Date(Date.now() - CONSENT_MAX_AGE_MS).toISOString();
+    const { data: consents, error: consentErr } = await supabase
+      .from("user_consents")
+      .select("consent_type")
+      .eq("user_id", userId)
+      .eq("version", CONSENT_VERSION)
+      .eq("accepted", true)
+      .gte("accepted_at", cutoff)
+      .in("consent_type", ["upload_data_responsibility", "upload_ai_acknowledgement"]);
+
+    if (consentErr) {
+      console.error("Consent lookup failed:", consentErr.message);
+      return new Response(
+        JSON.stringify({ error: { code: "consent_check_failed", message: "Could not verify consent" } }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    const types = new Set((consents ?? []).map((c) => c.consent_type));
+    if (!types.has("upload_data_responsibility") || !types.has("upload_ai_acknowledgement")) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: "consent_required",
+            message:
+              "Required consents are missing or expired. Please re-confirm before uploading.",
+          },
+        }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const ALLOWED_MIME_TYPES = new Set([
       "application/pdf",
       "text/plain",
