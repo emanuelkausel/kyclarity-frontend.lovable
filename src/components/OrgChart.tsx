@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import pptxgen from "pptxgenjs";
 import { OrgChartStyleCustomizer, DEFAULT_ORG_CHART_STYLE, type OrgChartStyle } from "@/components/OrgChartStyleCustomizer";
+import { assessUncertainty, isNoisyRelationship } from "@/lib/uncertainty";
+import { UncertaintyWarning } from "@/components/UncertaintyWarning";
 
 // Internal entity type aligned with backend contract
 interface Entity {
@@ -67,6 +69,7 @@ interface OwnershipLink {
   toId: string;
   percentage?: number;
   relationType?: string;
+  uncertain?: boolean;
 }
 
 interface Level {
