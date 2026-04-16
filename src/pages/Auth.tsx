@@ -174,9 +174,9 @@ const Auth = () => {
                         <Link to="/datenschutz" target="_blank" className="underline hover:text-foreground">
                           Datenschutzerklärung
                         </Link>{" "}
-                        und das{" "}
-                        <Link to="/impressum" target="_blank" className="underline hover:text-foreground">
-                          Impressum
+                        und die{" "}
+                        <Link to="/agb" target="_blank" className="underline hover:text-foreground">
+                          Nutzungsbedingungen
                         </Link>
                         .
                       </>
@@ -186,9 +186,9 @@ const Auth = () => {
                         <Link to="/privacy" target="_blank" className="underline hover:text-foreground">
                           Privacy Policy
                         </Link>{" "}
-                        and{" "}
-                        <Link to="/imprint" target="_blank" className="underline hover:text-foreground">
-                          Imprint
+                        and the{" "}
+                        <Link to="/terms" target="_blank" className="underline hover:text-foreground">
+                          Terms of Service
                         </Link>
                         .
                       </>
