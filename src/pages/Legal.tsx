@@ -149,40 +149,67 @@ const PrivacyDe = () => (
     </Section>
     <Section title="4. Dokumenten-Verarbeitung (KYClarity Backend)">
       <p>
-        Hochgeladene Dokumente werden ausschließlich zur Extraktion strukturierter
-        KYC-Daten verarbeitet und unmittelbar nach Abschluss der Analyse aus dem
-        Speicher gelöscht. Eine dauerhafte Speicherung der Originaldokumente
-        erfolgt nicht. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung).
+        Hochgeladene Dokumente werden zur automatisierten Extraktion strukturierter
+        Informationen verarbeitet. Die Verarbeitung erfolgt ausschließlich
+        zweckgebunden und mit temporärer (ephemerer) Speicherung für die Dauer der
+        Verarbeitung (typischerweise wenige Minuten). Eine dauerhafte Speicherung
+        der Originaldokumente erfolgt nicht.
+      </p>
+      <p>
+        Zur Verarbeitung werden externe KI-Dienste eingesetzt:
+      </p>
+      <p>– OpenAI (API für Datenextraktion)</p>
+      <p>
+        Dabei kann es zu einer Übermittlung von Daten in Drittländer (insbesondere
+        USA) kommen. Die Übermittlung erfolgt auf Basis von
+        Standardvertragsklauseln gemäß Art. 46 DSGVO.
+      </p>
+      <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
+    </Section>
+    <Section title="5. Server- und Applikations-Logfiles">
+      <p>
+        Zur Sicherstellung von Betrieb, Sicherheit und Stabilität werden technische
+        Daten verarbeitet:
+      </p>
+      <p>
+        – IP-Adresse<br />
+        – Zeitstempel<br />
+        – User-Agent<br />
+        – technische Request-/Response-Metadaten
+      </p>
+      <p>
+        Diese Daten werden nicht zur Profilbildung verwendet. Rechtsgrundlage:
+        Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse).
       </p>
     </Section>
-    <Section title="5. Server-Logfiles">
+    <Section title="6. Cookies & Local Storage">
       <p>
-        Beim Aufruf der Website werden technisch notwendige Daten (IP-Adresse,
-        Datum/Uhrzeit, User-Agent) durch unseren Hosting-Provider verarbeitet.
-        Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an
-        Sicherheit und Stabilität des Dienstes).
+        Es werden ausschließlich technisch notwendige Cookies bzw.
+        Local-Storage-Einträge verwendet:
       </p>
-    </Section>
-    <Section title="6. Cookies & Tracking">
       <p>
-        Die Anwendung verwendet ausschließlich technisch notwendige Cookies bzw.
-        Local-Storage-Einträge zur Aufrechterhaltung der Sitzung
-        (Authentifizierung, Spracheinstellung). Es findet kein Tracking, keine
-        Profilbildung und keine Übermittlung an Werbenetzwerke statt.
+        – Authentifizierung<br />
+        – Sitzungsverwaltung<br />
+        – Spracheinstellungen
       </p>
+      <p>Es erfolgt kein Tracking und keine Weitergabe an Werbenetzwerke.</p>
     </Section>
     <Section title="7. Empfänger / Auftragsverarbeiter">
+      <p>Folgende Dienstleister werden eingesetzt:</p>
       <p>
-        – Lovable Cloud (Supabase) – Hosting, Authentifizierung, Datenbank.<br />
-        – KYClarity Backend – Dokumenten-Extraktion (ephemerer Speicher).<br />
-        Mit allen Auftragsverarbeitern bestehen Verträge gemäß Art. 28 DSGVO.
+        – Supabase – Hosting, Authentifizierung, Datenbank<br />
+        – OpenAI – KI-gestützte Dokumentenverarbeitung
+      </p>
+      <p>
+        Mit den Dienstleistern bestehen Vereinbarungen gemäß Art. 28 DSGVO
+        (soweit anwendbar).
       </p>
     </Section>
     <Section title="8. Speicherdauer">
       <p>
-        Account-Daten werden bis zur Löschung des Kontos gespeichert. Hochgeladene
-        Dokumente werden unmittelbar nach der Verarbeitung gelöscht. Logfiles
-        werden nach maximal 30 Tagen anonymisiert oder gelöscht.
+        – Account-Daten: bis zur Löschung des Kontos<br />
+        – Dokumente: nur temporär während der Verarbeitung<br />
+        – Logfiles: maximal 30 Tage
       </p>
     </Section>
     <Section title="9. Ihre Rechte">
@@ -274,41 +301,63 @@ const PrivacyEn = () => (
     </Section>
     <Section title="4. Document processing (KYClarity backend)">
       <p>
-        Uploaded documents are processed solely to extract structured KYC data
-        and are deleted from storage immediately after the analysis is
-        completed. Original documents are not stored permanently. Legal basis:
-        Art. 6(1)(b) GDPR (performance of contract).
+        Uploaded documents are processed for the automated extraction of
+        structured information. Processing is strictly purpose-bound and uses
+        temporary (ephemeral) storage for the duration of processing (typically
+        a few minutes). Original documents are not stored permanently.
+      </p>
+      <p>External AI services are used for processing:</p>
+      <p>– OpenAI (API for data extraction)</p>
+      <p>
+        This may involve the transfer of data to third countries (in particular
+        the USA). Such transfers are based on Standard Contractual Clauses
+        pursuant to Art. 46 GDPR.
+      </p>
+      <p>Legal basis: Art. 6(1)(b) GDPR.</p>
+    </Section>
+    <Section title="5. Server and application log files">
+      <p>
+        To ensure operation, security and stability, technical data is
+        processed:
+      </p>
+      <p>
+        – IP address<br />
+        – timestamp<br />
+        – user agent<br />
+        – technical request/response metadata
+      </p>
+      <p>
+        This data is not used for profiling. Legal basis: Art. 6(1)(f) GDPR
+        (legitimate interest).
       </p>
     </Section>
-    <Section title="5. Server log files">
+    <Section title="6. Cookies & local storage">
       <p>
-        When you access the website, technically required data (IP address,
-        date/time, user agent) is processed by our hosting provider. Legal
-        basis: Art. 6(1)(f) GDPR (legitimate interest in security and stability
-        of the service).
+        Only technically necessary cookies and local storage entries are used:
       </p>
-    </Section>
-    <Section title="6. Cookies & tracking">
       <p>
-        The application uses only technically necessary cookies and local
-        storage entries to maintain the session (authentication, language
-        preference). No tracking, no profiling and no transfer to advertising
-        networks takes place.
+        – authentication<br />
+        – session management<br />
+        – language preferences
       </p>
+      <p>No tracking and no transfer to advertising networks takes place.</p>
     </Section>
     <Section title="7. Recipients / processors">
+      <p>The following service providers are used:</p>
       <p>
-        – Lovable Cloud (Supabase) – hosting, authentication, database.<br />
-        – KYClarity backend – document extraction (ephemeral storage).<br />
+        – Supabase – hosting, authentication, database<br />
+        – OpenAI – AI-supported document processing
+      </p>
+      <p>
         Data processing agreements pursuant to Art. 28 GDPR are in place with
-        all processors.
+        the service providers (where applicable).
       </p>
     </Section>
     <Section title="8. Retention period">
       <p>
-        Account data is stored until the account is deleted. Uploaded documents
-        are deleted immediately after processing. Log files are anonymised or
-        deleted after a maximum of 30 days.
+        – Account data: until the account is deleted<br />
+        – Documents: only temporarily during processing<br />
+        – Log files: a maximum of 30 days
       </p>
     </Section>
     <Section title="9. Your rights">
