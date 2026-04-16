@@ -57,12 +57,23 @@ const Legal = () => {
         </Link>
 
         <Tabs value={active} onValueChange={handleTabChange} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 mb-8">
-            <TabsTrigger value="imprint">{de ? "Impressum" : "Imprint"}</TabsTrigger>
-            <TabsTrigger value="privacy">
+          <TabsList className="grid w-full grid-cols-3 mb-8 h-auto">
+            <TabsTrigger
+              value="imprint"
+              className="text-xs sm:text-sm px-1 sm:px-3 py-2 whitespace-normal leading-tight text-center"
+            >
+              {de ? "Impressum" : "Imprint"}
+            </TabsTrigger>
+            <TabsTrigger
+              value="privacy"
+              className="text-xs sm:text-sm px-1 sm:px-3 py-2 whitespace-normal leading-tight text-center"
+            >
               {de ? "Datenschutz" : "Privacy"}
             </TabsTrigger>
-            <TabsTrigger value="terms">
+            <TabsTrigger
+              value="terms"
+              className="text-xs sm:text-sm px-1 sm:px-3 py-2 whitespace-normal leading-tight text-center"
+            >
               {de ? "Nutzungsbedingungen" : "Terms"}
             </TabsTrigger>
           </TabsList>
