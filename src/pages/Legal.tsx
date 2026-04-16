@@ -33,11 +33,6 @@ const Legal = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    // Ensure the active tab is scrolled into view in the horizontal tab bar (mobile)
-    requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-state="active"][role="tab"]`);
-      el?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-    });
   }, [location.pathname]);
 
   const handleTabChange = (value: string) => {
@@ -62,28 +57,26 @@ const Legal = () => {
         </Link>
 
         <Tabs value={active} onValueChange={handleTabChange} className="w-full">
-          <div className="mb-8 overflow-x-auto pb-1">
-            <TabsList className="inline-flex min-w-full sm:grid sm:w-full sm:grid-cols-3 h-auto gap-1">
-              <TabsTrigger
-                value="imprint"
-                className="min-w-[112px] sm:min-w-0 flex-1 text-xs sm:text-sm px-3 sm:px-3 py-2 whitespace-nowrap text-center"
-              >
-                {de ? "Impressum" : "Imprint"}
-              </TabsTrigger>
-              <TabsTrigger
-                value="privacy"
-                className="min-w-[124px] sm:min-w-0 flex-1 text-xs sm:text-sm px-3 sm:px-3 py-2 whitespace-nowrap text-center"
-              >
-                {de ? "Datenschutz" : "Privacy"}
-              </TabsTrigger>
-              <TabsTrigger
-                value="terms"
-                className="min-w-[190px] sm:min-w-0 flex-1 text-xs sm:text-sm px-3 sm:px-3 py-2 whitespace-nowrap text-center"
-              >
-                {de ? "Nutzungsbedingungen" : "Terms"}
-              </TabsTrigger>
-            </TabsList>
-          </div>
+          <TabsList className="grid w-full grid-cols-3 mb-8 h-auto gap-1 p-1">
+            <TabsTrigger
+              value="imprint"
+              className="min-w-0 text-[11px] sm:text-sm px-1 sm:px-3 py-2 whitespace-normal leading-tight text-center break-words hyphens-auto"
+            >
+              {de ? "Impressum" : "Imprint"}
+            </TabsTrigger>
+            <TabsTrigger
+              value="privacy"
+              className="min-w-0 text-[11px] sm:text-sm px-1 sm:px-3 py-2 whitespace-normal leading-tight text-center break-words hyphens-auto"
+            >
+              {de ? "Datenschutz" : "Privacy"}
+            </TabsTrigger>
+            <TabsTrigger
+              value="terms"
+              className="min-w-0 text-[11px] sm:text-sm px-1 sm:px-3 py-2 whitespace-normal leading-tight text-center break-words hyphens-auto"
+            >
+              {de ? "Nutzungsbedingungen" : "Terms"}
+            </TabsTrigger>
+          </TabsList>
 
           <TabsContent value="imprint">
             {de ? <ImprintDe /> : <ImprintEn />}
