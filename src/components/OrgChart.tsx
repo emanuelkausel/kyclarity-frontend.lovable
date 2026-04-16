@@ -1146,13 +1146,6 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     const owned = currentLinks.filter((l) => l.fromId === entity.id);
     const hasRelationships = owners.length > 0 || owned.length > 0;
 
-    const entityPage = (entity as any).page;
-    const sourceFile = (entity as any).source_file;
-    const evidenceText = (entity as any).evidence_text;
-    const provenance = (entity as any).provenance;
-    const ambiguityFlags = Array.isArray((entity as any).ambiguity_flags)
-      ? ((entity as any).ambiguity_flags as string[])
-      : [];
 
 
     return (
