@@ -54,8 +54,8 @@ const copyMap: Record<"en" | "de", Copy> = {
     fieldHeader: "Feld",
     yourDocs: "Aus Dokument",
     registry: "Aus Firmenbuch",
-    enrichmentsTitle: "Erkannte zusätzliche Daten",
-    apply: "Daten übernehmen",
+    enrichmentsTitle: "Zusätzliche Daten aus dem Firmenbuch",
+    apply: "Übernehmen (Vorschau)",
     status: {
       verified: "Verifiziert",
       partially_verified: "Teilweise verifiziert",
@@ -81,8 +81,8 @@ const copyMap: Record<"en" | "de", Copy> = {
     fieldHeader: "Field",
     yourDocs: "From document",
     registry: "From registry",
-    enrichmentsTitle: "Additional data found",
-    apply: "Apply data",
+    enrichmentsTitle: "Additional data from the registry",
+    apply: "Add (preview)",
     status: {
       verified: "Verified",
       partially_verified: "Partially verified",
@@ -182,32 +182,37 @@ function FieldComparisonRow({
   const isMismatch = comparison.status === "mismatch";
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 sm:gap-4 py-3 px-3 sm:px-4 border-b border-border last:border-b-0 items-start sm:items-center">
+    <div
+      className={cn(
+        "grid grid-cols-1 sm:grid-cols-[1.2fr_1.4fr_1.4fr_auto] gap-1.5 sm:gap-4 py-3 px-3 sm:px-4 border-b border-border last:border-b-0 items-start sm:items-center transition-colors",
+        isMismatch && "bg-red-500/[0.04]",
+      )}
+    >
       <div className="text-sm font-medium text-foreground">{label}</div>
       <div
         className={cn(
           "text-sm break-words",
-          left === copy.empty ? "text-muted-foreground italic" : "text-foreground",
+          left === copy.empty ? "text-muted-foreground/70" : "text-foreground",
         )}
       >
-        <span className="sm:hidden text-xs text-muted-foreground mr-2">
-          {copy.yourDocs}:
+        <span className="sm:hidden text-[11px] uppercase tracking-wide text-muted-foreground/80 mr-2 font-medium">
+          {copy.yourDocs}
         </span>
         {left}
       </div>
       <div
         className={cn(
           "text-sm break-words",
-          right === copy.empty ? "text-muted-foreground italic" : "text-foreground",
+          right === copy.empty ? "text-muted-foreground/70" : "text-foreground",
           isMismatch && "text-red-700 dark:text-red-400 font-medium",
         )}
       >
-        <span className="sm:hidden text-xs text-muted-foreground mr-2">
-          {copy.registry}:
+        <span className="sm:hidden text-[11px] uppercase tracking-wide text-muted-foreground/80 mr-2 font-medium">
+          {copy.registry}
         </span>
         {right}
       </div>
-      <div className="justify-self-start sm:justify-self-end">
+      <div className="justify-self-start sm:justify-self-end mt-1 sm:mt-0">
         <FieldStatusBadge status={comparison.status} label={copy.field[comparison.status]} />
       </div>
     </div>
@@ -322,7 +327,7 @@ export function RegistryVerificationCard({ data, onApplyEnrichment }: Props) {
         {/* Field comparisons */}
         {comparisons.length > 0 && (
           <div>
-            <div className="hidden sm:grid grid-cols-[1fr_1fr_1fr_auto] gap-4 px-4 py-2 bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground border-b border-border">
+            <div className="hidden sm:grid grid-cols-[1.2fr_1.4fr_1.4fr_auto] gap-4 px-4 py-2 bg-muted/40 text-[11px] font-medium uppercase tracking-wide text-muted-foreground border-b border-border">
               <div>{copy.fieldHeader}</div>
               <div>{copy.yourDocs}</div>
               <div>{copy.registry}</div>
@@ -352,25 +357,30 @@ export function RegistryVerificationCard({ data, onApplyEnrichment }: Props) {
               {enrichments.map((e, i) => (
                 <div
                   key={`${e.field}-${i}`}
-                  className="flex items-start gap-3 p-3 rounded-md border border-border bg-background"
+                  className="flex flex-col sm:flex-row sm:items-start gap-3 p-3 rounded-md border border-border bg-background"
                 >
-                  <Plus className="w-4 h-4 mt-0.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs text-muted-foreground">
-                      {e.label || e.field}
+                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                    <Plus className="w-4 h-4 mt-0.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
+                        {e.label || e.field}
+                      </div>
+                      <div className="text-sm text-foreground break-words mt-0.5">
+                        {e.value || copy.empty}
+                      </div>
+                      {e.note && (
+                        <div className="text-xs text-muted-foreground mt-1">{e.note}</div>
+                      )}
                     </div>
-                    <div className="text-sm text-foreground break-words">{e.value}</div>
-                    {e.note && (
-                      <div className="text-xs text-muted-foreground mt-1">{e.note}</div>
-                    )}
                   </div>
                   {onApplyEnrichment && (
                     <Button
                       size="sm"
-                      variant="outline"
-                      className="shrink-0"
+                      variant="ghost"
+                      className="shrink-0 text-blue-700 dark:text-blue-400 hover:bg-blue-500/10 self-start sm:self-center"
                       onClick={() => onApplyEnrichment(e)}
                     >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
                       {copy.apply}
                     </Button>
                   )}
