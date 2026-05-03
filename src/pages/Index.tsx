@@ -330,6 +330,15 @@ const Index = () => {
           )}
         </AnimatePresence>
 
+        {/* Registry Verification (AT Firmenbuch) */}
+        <AnimatePresence>
+          {extractedData?.registry_check && status === "success" && (
+            <motion.div {...fadeUp} className="mb-8">
+              <RegistryVerificationCard data={extractedData.registry_check} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Identity Result */}
         <AnimatePresence>
           {extractedData?.identity_result && status === "success" && (
