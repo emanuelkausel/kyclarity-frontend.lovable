@@ -33,8 +33,9 @@ export interface SuggestedEnrichment {
 export interface RegistryCheckResult {
   registry_check_available: boolean;
   overall_status?: RegistryOverallStatus;
-  field_comparisons?: FieldComparison[];
-  suggested_enrichments?: SuggestedEnrichment[];
+  field_comparisons?: FieldComparison[] | null;
+  /** Backend may send array or object/map { field: value }. UI normalizes. */
+  suggested_enrichments?: SuggestedEnrichment[] | Record<string, unknown> | null;
   loading?: boolean;
   error?: string | null;
   /** Optional human-readable subject (company name) */
