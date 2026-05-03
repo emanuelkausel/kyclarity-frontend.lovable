@@ -11,6 +11,7 @@ import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
 import { ResultMetaSignals } from "@/components/ResultMetaSignals";
+import { RegistryVerificationCard } from "@/components/RegistryVerificationCard";
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { UploadConsent } from "@/components/UploadConsent";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
@@ -325,6 +326,15 @@ const Index = () => {
           {extractedData && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
               <ResultDashboard data={extractedData} severity={severity} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Registry Verification (AT Firmenbuch) */}
+        <AnimatePresence>
+          {extractedData?.registry_check && status === "success" && (
+            <motion.div {...fadeUp} className="mb-8">
+              <RegistryVerificationCard data={extractedData.registry_check} />
             </motion.div>
           )}
         </AnimatePresence>
