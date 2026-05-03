@@ -357,25 +357,30 @@ export function RegistryVerificationCard({ data, onApplyEnrichment }: Props) {
               {enrichments.map((e, i) => (
                 <div
                   key={`${e.field}-${i}`}
-                  className="flex items-start gap-3 p-3 rounded-md border border-border bg-background"
+                  className="flex flex-col sm:flex-row sm:items-start gap-3 p-3 rounded-md border border-border bg-background"
                 >
-                  <Plus className="w-4 h-4 mt-0.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs text-muted-foreground">
-                      {e.label || e.field}
+                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                    <Plus className="w-4 h-4 mt-0.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium">
+                        {e.label || e.field}
+                      </div>
+                      <div className="text-sm text-foreground break-words mt-0.5">
+                        {e.value || copy.empty}
+                      </div>
+                      {e.note && (
+                        <div className="text-xs text-muted-foreground mt-1">{e.note}</div>
+                      )}
                     </div>
-                    <div className="text-sm text-foreground break-words">{e.value}</div>
-                    {e.note && (
-                      <div className="text-xs text-muted-foreground mt-1">{e.note}</div>
-                    )}
                   </div>
                   {onApplyEnrichment && (
                     <Button
                       size="sm"
-                      variant="outline"
-                      className="shrink-0"
+                      variant="ghost"
+                      className="shrink-0 text-blue-700 dark:text-blue-400 hover:bg-blue-500/10 self-start sm:self-center"
                       onClick={() => onApplyEnrichment(e)}
                     >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
                       {copy.apply}
                     </Button>
                   )}
