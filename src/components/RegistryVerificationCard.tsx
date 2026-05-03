@@ -182,32 +182,37 @@ function FieldComparisonRow({
   const isMismatch = comparison.status === "mismatch";
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 sm:gap-4 py-3 px-3 sm:px-4 border-b border-border last:border-b-0 items-start sm:items-center">
+    <div
+      className={cn(
+        "grid grid-cols-1 sm:grid-cols-[1.2fr_1.4fr_1.4fr_auto] gap-1.5 sm:gap-4 py-3 px-3 sm:px-4 border-b border-border last:border-b-0 items-start sm:items-center transition-colors",
+        isMismatch && "bg-red-500/[0.04]",
+      )}
+    >
       <div className="text-sm font-medium text-foreground">{label}</div>
       <div
         className={cn(
           "text-sm break-words",
-          left === copy.empty ? "text-muted-foreground italic" : "text-foreground",
+          left === copy.empty ? "text-muted-foreground/70" : "text-foreground",
         )}
       >
-        <span className="sm:hidden text-xs text-muted-foreground mr-2">
-          {copy.yourDocs}:
+        <span className="sm:hidden text-[11px] uppercase tracking-wide text-muted-foreground/80 mr-2 font-medium">
+          {copy.yourDocs}
         </span>
         {left}
       </div>
       <div
         className={cn(
           "text-sm break-words",
-          right === copy.empty ? "text-muted-foreground italic" : "text-foreground",
+          right === copy.empty ? "text-muted-foreground/70" : "text-foreground",
           isMismatch && "text-red-700 dark:text-red-400 font-medium",
         )}
       >
-        <span className="sm:hidden text-xs text-muted-foreground mr-2">
-          {copy.registry}:
+        <span className="sm:hidden text-[11px] uppercase tracking-wide text-muted-foreground/80 mr-2 font-medium">
+          {copy.registry}
         </span>
         {right}
       </div>
-      <div className="justify-self-start sm:justify-self-end">
+      <div className="justify-self-start sm:justify-self-end mt-1 sm:mt-0">
         <FieldStatusBadge status={comparison.status} label={copy.field[comparison.status]} />
       </div>
     </div>
