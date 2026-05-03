@@ -11,6 +11,7 @@ import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
 import { ResultMetaSignals } from "@/components/ResultMetaSignals";
+import { RegistryVerificationCard } from "@/components/RegistryVerificationCard";
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { UploadConsent } from "@/components/UploadConsent";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
