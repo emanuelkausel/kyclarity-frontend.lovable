@@ -81,8 +81,8 @@ const copyMap: Record<"en" | "de", Copy> = {
     fieldHeader: "Field",
     yourDocs: "From document",
     registry: "From registry",
-    enrichmentsTitle: "Additional data found",
-    apply: "Apply data",
+    enrichmentsTitle: "Additional data from the registry",
+    apply: "Add (preview)",
     status: {
       verified: "Verified",
       partially_verified: "Partially verified",
