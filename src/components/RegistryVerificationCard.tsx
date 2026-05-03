@@ -327,7 +327,7 @@ export function RegistryVerificationCard({ data, onApplyEnrichment }: Props) {
         {/* Field comparisons */}
         {comparisons.length > 0 && (
           <div>
-            <div className="hidden sm:grid grid-cols-[1fr_1fr_1fr_auto] gap-4 px-4 py-2 bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground border-b border-border">
+            <div className="hidden sm:grid grid-cols-[1.2fr_1.4fr_1.4fr_auto] gap-4 px-4 py-2 bg-muted/40 text-[11px] font-medium uppercase tracking-wide text-muted-foreground border-b border-border">
               <div>{copy.fieldHeader}</div>
               <div>{copy.yourDocs}</div>
               <div>{copy.registry}</div>
