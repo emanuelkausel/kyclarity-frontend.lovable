@@ -255,10 +255,30 @@ export function RegistryVerificationCard({ data, onApplyEnrichment }: Props) {
   }
 
   const overall = data.overall_status || "insufficient_data";
-  const styles = statusStyles[overall];
+  const styles = statusStyles[overall] || statusStyles.insufficient_data;
   const StatusIcon = styles.icon;
-  const comparisons = data.field_comparisons || [];
-  const enrichments = data.suggested_enrichments || [];
+
+  // Defensive: field_comparisons may be missing, null, or non-array
+  const comparisons: FieldComparison[] = Array.isArray(data.field_comparisons)
+    ? data.field_comparisons.filter((c): c is FieldComparison => !!c && typeof c === "object")
+    : [];
+
+  // Defensive: suggested_enrichments may arrive as array OR object/map { field: value }
+  const enrichments: SuggestedEnrichment[] = Array.isArray(data.suggested_enrichments)
+    ? data.suggested_enrichments.filter((e): e is SuggestedEnrichment => !!e && typeof e === "object")
+    : data.suggested_enrichments && typeof data.suggested_enrichments === "object"
+      ? Object.entries(data.suggested_enrichments as Record<string, unknown>).map(
+          ([field, value]) => ({
+            field,
+            value:
+              value == null
+                ? ""
+                : typeof value === "string"
+                  ? value
+                  : JSON.stringify(value),
+          }),
+        )
+      : [];
 
   // No match
   if (overall === "no_match") {
