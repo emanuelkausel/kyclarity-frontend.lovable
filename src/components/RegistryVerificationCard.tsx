@@ -54,8 +54,8 @@ const copyMap: Record<"en" | "de", Copy> = {
     fieldHeader: "Feld",
     yourDocs: "Aus Dokument",
     registry: "Aus Firmenbuch",
-    enrichmentsTitle: "Erkannte zusätzliche Daten",
-    apply: "Daten übernehmen",
+    enrichmentsTitle: "Zusätzliche Daten aus dem Firmenbuch",
+    apply: "Übernehmen (Vorschau)",
     status: {
       verified: "Verifiziert",
       partially_verified: "Teilweise verifiziert",
