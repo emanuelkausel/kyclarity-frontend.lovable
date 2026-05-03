@@ -120,6 +120,7 @@ export interface ExtractResponse {
   corporate_result?: Record<string, unknown>;
   identity_result?: IdentityResult;
   other_result?: Record<string, unknown>;
+  registry_check?: import("./registryTypes").RegistryCheckResult;
 }
 
 export interface ApiError {
