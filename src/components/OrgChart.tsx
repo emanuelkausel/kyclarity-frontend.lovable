@@ -561,12 +561,15 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       setPan({ x: 0, y: 0 });
       await new Promise((resolve) => setTimeout(resolve, 400));
 
+      const rect = chartRef.current.getBoundingClientRect();
+      const PAD = 30;
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
         pixelRatio: 2,
-        style: { 
-          padding: "30px",
-          transform: "none",
+        width: Math.ceil(rect.width) + PAD * 2,
+        height: Math.ceil(rect.height) + PAD * 2,
+        style: {
+          transform: `translate(${PAD}px, ${PAD}px)`,
           transformOrigin: "0 0",
         },
       });
@@ -602,13 +605,16 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       setPan({ x: 0, y: 0 });
       await new Promise((resolve) => setTimeout(resolve, 400));
 
+      const rect2 = chartRef.current.getBoundingClientRect();
+      const PAD2 = 40;
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
         pixelRatio: 3,
-        style: { 
-          padding: "40px",
+        width: Math.ceil(rect2.width) + PAD2 * 2,
+        height: Math.ceil(rect2.height) + PAD2 * 2,
+        style: {
           background: "#ffffff",
-          transform: "none",
+          transform: `translate(${PAD2}px, ${PAD2}px)`,
           transformOrigin: "0 0",
         },
       });
