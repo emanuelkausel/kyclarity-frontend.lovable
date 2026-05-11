@@ -561,12 +561,15 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       setPan({ x: 0, y: 0 });
       await new Promise((resolve) => setTimeout(resolve, 400));
 
+      const rect = chartRef.current.getBoundingClientRect();
+      const PAD = 30;
       const dataUrl = await toPng(chartRef.current, {
         backgroundColor: "#ffffff",
         pixelRatio: 2,
-        style: { 
-          padding: "30px",
-          transform: "none",
+        width: Math.ceil(rect.width) + PAD * 2,
+        height: Math.ceil(rect.height) + PAD * 2,
+        style: {
+          transform: `translate(${PAD}px, ${PAD}px)`,
           transformOrigin: "0 0",
         },
       });
