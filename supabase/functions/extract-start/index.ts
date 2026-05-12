@@ -123,7 +123,7 @@ serve(async (req) => {
     // Create job record
     const { data: job, error: jobError } = await supabase
       .from("extract_jobs")
-      .insert({ file_count: files.length, status: "queued" })
+      .insert({ file_count: files.length, status: "queued", user_id: userId })
       .select("id")
       .single();
 
