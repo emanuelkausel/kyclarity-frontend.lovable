@@ -175,11 +175,9 @@ export async function extractDocuments(
 
     let statusResponse: Response;
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const userToken = session?.access_token;
       statusResponse = await fetch(
         `${supabaseUrl}/functions/v1/extract-status?job_id=${job_id}`,
-        { headers: { apikey: supabaseKey, Authorization: `Bearer ${userToken ?? supabaseKey}` } },
+        { headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` } },
       );
     } catch {
       // Transient network error during polling — keep trying

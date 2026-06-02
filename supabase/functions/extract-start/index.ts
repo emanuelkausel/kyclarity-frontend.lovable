@@ -123,7 +123,7 @@ serve(async (req) => {
     // Create job record
     const { data: job, error: jobError } = await supabase
       .from("extract_jobs")
-      .insert({ file_count: files.length, status: "queued", user_id: userId })
+      .insert({ file_count: files.length, status: "queued" })
       .select("id")
       .single();
 
@@ -161,14 +161,12 @@ serve(async (req) => {
     // Fire-and-forget: invoke extract-process AFTER files are uploaded
     // Do NOT await — extract-process runs for minutes; we return immediately
     const processUrl = `${supabaseUrl}/functions/v1/extract-process`;
-    const internalSecret = Deno.env.get("INTERNAL_FUNCTION_SECRET") || "";
     const fireAndForget = fetch(processUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${anonKey}`,
         "apikey": anonKey,
-        "X-Internal-Secret": internalSecret,
       },
       body: JSON.stringify({ job_id: job.id }),
     }).then((res) => {
