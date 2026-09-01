@@ -48,12 +48,14 @@ export async function checkFirmenakte(
       },
       body: JSON.stringify({
         company_name: input.company_name ?? null,
-        registration_number: input.registration_number ?? null,
+        extracted_registration_number: input.extracted_registration_number ?? null,
+        lookup_registration_number: input.lookup_registration_number ?? null,
         legal_form: input.legal_form ?? null,
         address: input.address ?? null,
         seat: input.seat ?? null,
         status: input.status ?? null,
       }),
+
       signal: controller.signal,
     });
   } catch {
