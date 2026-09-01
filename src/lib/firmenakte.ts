@@ -587,10 +587,17 @@ export function classifyAutomatic(response: RegistryCheckResponse): AutomaticSta
  * policy / user decision, marked "no action required", or without an explicit
  * status is not treated as open — frontend string inequality never counts.
  */
+/**
+ * Fail-closed: a contradiction is closed ONLY when the backend explicitly says
+ * `resolved_by_explicit_policy` or `no_action_required`. Unresolved, null,
+ * absent, unknown or unsupported statuses all count as open.
+ */
 export function unresolvedContradictions(response: RegistryCheckResponse): Contradiction[] {
   return response.contradictions.filter(
     (c) =>
-      c.resolution_status === "unresolved" && c.recommended_escalation !== "no_action_required",
+      c.resolution_status !== "resolved_by_explicit_policy" &&
+      c.resolution_status !== "no_action_required" &&
+      c.resolution_status !== "resolved_by_user_decision",
   );
 }
 
