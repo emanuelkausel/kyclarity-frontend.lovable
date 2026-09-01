@@ -207,27 +207,21 @@ function normalizeContradictions(value: unknown): Contradiction[] {
       ["same_effective_time", "different_effective_time", "unknown"],
       "unknown",
     ),
-    resolution_status: oneOf(
-      c.resolution_status,
-      [
-        "unresolved",
-        "no_action_required",
-        "resolved_by_explicit_policy",
-        "resolved_by_user_decision",
-      ],
+    // Unknown / absent values stay `null`: a contradiction counts as unresolved
+    // only when the backend explicitly says so.
+    resolution_status: optionalOneOf(c.resolution_status, [
       "unresolved",
-    ),
+      "no_action_required",
+      "resolved_by_explicit_policy",
+      "resolved_by_user_decision",
+    ] as const satisfies readonly ResolutionStatus[] as ResolutionStatus[]),
     reason_code: str(c.reason_code),
-    recommended_escalation: oneOf(
-      c.recommended_escalation,
-      [
-        "no_action_required",
-        "manual_review_recommended",
-        "authoritative_verification_recommended",
-        "unresolved",
-      ],
+    recommended_escalation: optionalOneOf(c.recommended_escalation, [
+      "no_action_required",
+      "manual_review_recommended",
+      "authoritative_verification_recommended",
       "unresolved",
-    ),
+    ] as const satisfies readonly Escalation[] as Escalation[]),
   }));
 }
 
