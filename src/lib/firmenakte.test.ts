@@ -27,10 +27,11 @@ describe("registration number parsing", () => {
 });
 
 describe("input validation", () => {
-  it("allowlists fields and normalizes the number", () => {
+  it("allowlists fields and normalizes only the lookup number", () => {
     const result = validateRegistryInput({
       company_name: "  Beispiel Muster GmbH ",
-      registration_number: "FN 111111a",
+      extracted_registration_number: "FN 111111 2",
+      lookup_registration_number: "FN 111111a",
       legal_form: "GmbH",
       address: null,
       seat: "Wien",
@@ -44,9 +45,45 @@ describe("input validation", () => {
         address: null,
         seat: "Wien",
         status: null,
-        registration_number: "111111a",
+        extracted_registration_number: "FN 111111 2",
+        lookup_registration_number: "111111a",
       },
     });
+  });
+
+  it("carries both values so the request contains extracted and lookup identifiers", () => {
+    const result = validateRegistryInput({
+      company_name: "Beispiel GmbH",
+      extracted_registration_number: "6191222",
+      lookup_registration_number: "619122z",
+    });
+    expect(result).toEqual({
+      valid: true,
+      value: {
+        company_name: "Beispiel GmbH",
+        legal_form: null,
+        address: null,
+        seat: null,
+        status: null,
+        extracted_registration_number: "6191222",
+        lookup_registration_number: "619122z",
+      },
+    });
+  });
+
+  it("never rewrites the extracted evidence while normalizing the lookup value", () => {
+    const input = {
+      company_name: "Beispiel GmbH",
+      extracted_registration_number: "FN 006191 22",
+      lookup_registration_number: "fn 006191 Z",
+    };
+    const result = validateRegistryInput(input);
+    expect(result.valid).toBe(true);
+    if (!result.valid) return;
+    expect(result.value.extracted_registration_number).toBe("FN 006191 22");
+    expect(result.value.lookup_registration_number).toBe("6191z");
+    // the caller's object is untouched
+    expect(input.extracted_registration_number).toBe("FN 006191 22");
   });
 
   it("rejects control characters and oversized values", () => {
@@ -59,7 +96,10 @@ describe("input validation", () => {
   });
 
   it("flags an invalid registration number specifically", () => {
-    const result = validateRegistryInput({ company_name: "Beispiel GmbH", registration_number: "34853" });
+    const result = validateRegistryInput({
+      company_name: "Beispiel GmbH",
+      lookup_registration_number: "34853",
+    });
     expect(result).toEqual({ valid: false, reason: "invalid_registration_number" });
   });
 });
@@ -179,7 +219,7 @@ describe("display mapping", () => {
   const parsed = normalizeRegistryResponse(agreementResponse) as RegistryCheckResponse;
   const rows = buildDisplayRows(parsed, {
     company_name: "Beispiel Muster GmbH",
-    registration_number: "111111a",
+    extracted_registration_number: "111111a",
     legal_form: "GmbH",
     address: "Musterstrasse 2, 1010 Wien",
     seat: "Wien",
@@ -240,5 +280,94 @@ describe("availability classification", () => {
 
   it("passes through an available result", () => {
     expect(classifyResponse(base)).toEqual({ kind: "result" });
+  });
+});
+
+describe("registration number row (extracted vs lookup)", () => {
+  const mismatchResponse: unknown = {
+    registry_check_available: true,
+    overall_status: "mismatch_found",
+    confidence_score: 0.4,
+    matched_record: {
+      company_name: "Beispiel Muster GmbH",
+      registration_number: "619122z",
+      legal_form: "GmbH",
+      address: null,
+      seat: null,
+      status: "aktiv",
+      managing_directors: [],
+    },
+    field_comparisons: [
+      {
+        field_name: "registration_number",
+        // the provider echoes the lookup value — it must not become "extracted"
+        extracted_value: "619122z",
+        registry_value: "619122z",
+        status: "mismatch",
+      },
+    ],
+    suggested_enrichments: {},
+    notes: [],
+    source_snapshot: {
+      snapshot_id: "snap-2",
+      source: {
+        source_id: "firmenakte",
+        category: "commercial_registry_aggregator",
+        provider_name: "Firmenakte",
+        authority: "commercial",
+        retrieval_method: "api",
+        source_record_reference: null,
+        environment: "production",
+      },
+      subject_entity_reference: "e2",
+      retrieved_at: "2026-02-02T10:00:00Z",
+      effective_at: null,
+      observations: [],
+      availability: "available",
+      missing_fields: [],
+      failure_classification: null,
+    },
+    contradictions: [
+      {
+        normalized_field: "registration_number",
+        observation_references: [],
+        source_authorities: [],
+        comparison_type: "value_mismatch",
+        materiality: "material",
+        temporal_relationship: "unknown",
+        resolution_status: "unresolved",
+        reason_code: "identifier_differs",
+        recommended_escalation: "manual_review_recommended",
+      },
+    ],
+  };
+
+  const parsed = normalizeRegistryResponse(mismatchResponse) as RegistryCheckResponse;
+  const rows = buildDisplayRows(parsed, {
+    company_name: "Beispiel Muster GmbH",
+    extracted_registration_number: "6191222",
+    lookup_registration_number: "619122z",
+  });
+  const row = rows.find((r) => r.field === "registration_number")!;
+
+  it("shows the untouched extracted value and the Firmenakte observation", () => {
+    expect(row.extracted).toBe("6191222");
+    expect(row.observed).toBe("619122z");
+  });
+
+  it("renders the backend mismatch and manufactures no false agreement", () => {
+    expect(row.comparisonType).toBe("value_mismatch");
+    expect(rowTone(row)).toBe("warning");
+    expect(row.escalate).toBe(true);
+  });
+
+  it("never emits a managing-directors row", () => {
+    expect(rows.some((r) => String(r.field).includes("director"))).toBe(false);
+  });
+
+  it("exposes no provider payload or credentials", () => {
+    const serialized = JSON.stringify(parsed);
+    expect(serialized).not.toMatch(/api[_-]?key/i);
+    expect(parsed.source_snapshot?.observations).toEqual([]);
   });
 });
