@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { verifyInternalSecret } from "../_shared/authz.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -98,8 +99,7 @@ serve(async (req) => {
 
   let jobId: string;
   // --- Internal service-to-service authentication ---
-  const internalSecret = Deno.env.get("EXTRACT_INTERNAL_SECRET") ?? "";
-  if (!internalSecret || req.headers.get("X-Internal-Secret") !== internalSecret) {
+  if (!verifyInternalSecret(req.headers.get("X-Internal-Secret"), Deno.env.get("EXTRACT_INTERNAL_SECRET"))) {
     return new Response(
       JSON.stringify({ error: "Unauthorized" }),
       { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },

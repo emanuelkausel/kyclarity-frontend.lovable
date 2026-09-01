@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { buildJobInsert, parseBearerToken } from "../_shared/authz.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,8 +23,7 @@ serve(async (req) => {
     const CONSENT_MAX_AGE_MS = 10 * 60 * 1000; // 10 minutes
 
     // --- Authenticate user via JWT ---
-    const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    const token = parseBearerToken(req.headers.get("Authorization"));
     if (!token) {
       return new Response(
         JSON.stringify({ error: { code: "unauthorized", message: "Missing access token" } }),
@@ -123,7 +123,7 @@ serve(async (req) => {
     // Create job record
     const { data: job, error: jobError } = await supabase
       .from("extract_jobs")
-      .insert({ file_count: files.length, status: "queued", user_id: userId })
+      .insert(buildJobInsert(userId, files.length))
       .select("id")
       .single();
 
