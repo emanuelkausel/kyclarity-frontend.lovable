@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { buildUpstreamBody } from "./request.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,19 +10,7 @@ const corsHeaders = {
 
 const BACKEND_TIMEOUT_MS = 60_000;
 const MAX_BODY_BYTES = 8_192;
-const MAX_FIELD_LENGTH = 300;
-// deno-lint-ignore no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 
-type InputField = "company_name" | "registration_number" | "legal_form" | "address" | "seat" | "status";
-const INPUT_FIELDS: InputField[] = [
-  "company_name",
-  "registration_number",
-  "legal_form",
-  "address",
-  "seat",
-  "status",
-];
 
 function json(body: unknown, status: number, requestId: string): Response {
   return new Response(JSON.stringify(body), {
@@ -57,25 +46,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-type SanitizeResult = { ok: true; value: string | null } | { ok: false };
-
-function sanitize(value: unknown): SanitizeResult {
-  if (value == null) return { ok: true, value: null };
-  if (typeof value !== "string") return { ok: false };
-  const trimmed = value.trim();
-  if (!trimmed) return { ok: true, value: null };
-  if (trimmed.length > MAX_FIELD_LENGTH) return { ok: false };
-  if (CONTROL_CHARS.test(trimmed)) return { ok: false };
-  if (/[<>]/.test(trimmed)) return { ok: false };
-  return { ok: true, value: trimmed };
-}
-
-function sanitizeRegistrationNumber(value: string | null): string | null | false {
-  if (!value) return null;
-  const cleaned = value.replace(/^fn\s*/i, "").replace(/\s+/g, "");
-  if (!/^\d{1,9}[a-zA-Z]$/.test(cleaned)) return false;
-  return `${Number(cleaned.slice(0, -1))}${cleaned.slice(-1).toLowerCase()}`;
-}
 
 serve(async (req) => {
   const requestId = crypto.randomUUID();
@@ -117,37 +87,10 @@ serve(async (req) => {
     }
     if (!isRecord(parsed)) return errorResponse("invalid_input", 400, requestId);
 
-    const clean: Record<InputField, string | null> = {
-      company_name: null,
-      registration_number: null,
-      legal_form: null,
-      address: null,
-      seat: null,
-      status: null,
-    };
-    for (const field of INPUT_FIELDS) {
-      const result = sanitize(parsed[field]);
-      if (!result.ok) return errorResponse("invalid_input", 400, requestId);
-      clean[field] = result.value;
-    }
+    const built = buildUpstreamBody(parsed);
+    if (!built.ok) return errorResponse("invalid_input", 400, requestId);
+    const upstreamBody = built.body;
 
-    const registrationNumber = sanitizeRegistrationNumber(clean.registration_number);
-    if (registrationNumber === false) return errorResponse("invalid_input", 400, requestId);
-    if (!clean.company_name && !registrationNumber) {
-      return errorResponse("invalid_input", 400, requestId);
-    }
-
-    const upstreamBody = {
-      company: {
-        company_name: clean.company_name,
-        registration_number: registrationNumber,
-        legal_form: clean.legal_form,
-        address: clean.address,
-        seat: clean.seat,
-        status: clean.status,
-        managing_directors: [] as string[],
-      },
-    };
 
     const base = backendUrl.replace(/\/+$/, "");
     const targetUrl = base.endsWith("/registry/at/check") ? base : `${base}/registry/at/check`;

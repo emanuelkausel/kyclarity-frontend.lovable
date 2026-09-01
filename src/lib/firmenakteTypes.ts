@@ -160,12 +160,16 @@ export interface RegistryCheckResponse {
 /** Narrow browser → edge function request payload. */
 export interface RegistryCheckInput {
   company_name?: string | null;
-  registration_number?: string | null;
+  /** Original value extracted from the document — never normalized or replaced. */
+  extracted_registration_number?: string | null;
+  /** Editable identifier used only for the Firmenakte lookup. */
+  lookup_registration_number?: string | null;
   legal_form?: string | null;
   address?: string | null;
   seat?: string | null;
   status?: string | null;
 }
+
 
 export type RegistryEdgeErrorCode =
   | "unauthorized"

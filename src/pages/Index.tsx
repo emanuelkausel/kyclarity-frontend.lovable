@@ -88,12 +88,14 @@ const Index = () => {
       key: `${target.id}-${target.name}`,
       input: {
         company_name: target.display_name || target.name,
-        registration_number: target.registration_number,
+        extracted_registration_number: target.registration_number,
+        lookup_registration_number: target.registration_number,
         legal_form: null,
         address: target.address,
         seat: null,
         status: null,
       },
+
     };
   }, [extractedData]);
 

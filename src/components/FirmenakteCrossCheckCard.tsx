@@ -49,8 +49,11 @@ const copy = {
     intro:
       "Optionaler, manuell ausgelöster Abgleich der extrahierten Firmendaten mit einer externen kommerziellen Datenquelle.",
     companyLabel: "Firmenname",
-    numberLabel: "Firmenbuchnummer",
+    extractedNumberLabel: "Aus Dokument extrahierte Firmenbuchnummer",
+    lookupNumberLabel: "Für Firmenakte-Suche verwendete Nummer",
     numberHint: "Bitte prüfen Sie insbesondere den letzten Buchstaben der Firmenbuchnummer.",
+    lookupExplainer:
+      "Eine Korrektur in diesem Feld ändert nur die Suche. Der aus dem Dokument extrahierte Wert bleibt unverändert und wird mit Firmenakte verglichen.",
     numberInvalid:
       "Die Firmenbuchnummer scheint ungültig zu sein. Bitte prüfen Sie den letzten Buchstaben (z. B. 34853f).",
     missingCompany: "Firmenname oder Firmenbuchnummer erforderlich.",
@@ -67,8 +70,6 @@ const copy = {
     reviewNote: "Abweichung – manuelle Prüfung erforderlich. Daten werden nicht überschrieben.",
     empty: "—",
     partial: "Nur teilweise Daten verfügbar. Fehlende Felder:",
-    directorsNote:
-      "Zu Geschäftsführern liegen keine Angaben vor. Das ist kein Nachweis, dass keine bestehen.",
     fields: {
       registration_number: "Firmenbuchnummer",
       company_name: "Firmenname",
@@ -126,8 +127,11 @@ const copy = {
     intro:
       "Optional, manually triggered comparison of the extracted company data against an external commercial data source.",
     companyLabel: "Company name",
-    numberLabel: "Registration number",
+    extractedNumberLabel: "Registration number extracted from document",
+    lookupNumberLabel: "Registration number used for Firmenakte lookup",
     numberHint: "Please verify the final letter of the registration number.",
+    lookupExplainer:
+      "A correction in this field changes only the lookup. The value extracted from the document remains unchanged and is compared with Firmenakte.",
     numberInvalid:
       "The registration number looks invalid. Please check the final letter (e.g. 34853f).",
     missingCompany: "Company name or registration number required.",
@@ -143,8 +147,6 @@ const copy = {
     reviewNote: "Mismatch – manual review required. Extracted data is never overwritten.",
     empty: "—",
     partial: "Only partial data available. Missing fields:",
-    directorsNote:
-      "No managing directors reported. This is not proof that none exist.",
     fields: {
       registration_number: "Registration number",
       company_name: "Company name",
@@ -221,7 +223,9 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
   const t = copy[lang];
 
   const [companyName, setCompanyName] = useState(target.company_name ?? "");
-  const [registrationNumber, setRegistrationNumber] = useState(target.registration_number ?? "");
+  // The extracted value is evidence: read-only and never mutated by the lookup field.
+  const extractedNumber = target.extracted_registration_number ?? "";
+  const [lookupNumber, setLookupNumber] = useState(extractedNumber);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<RegistryCheckResponse | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -232,19 +236,27 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
     setResult(null);
     setErrorText(null);
     setCompanyName(target.company_name ?? "");
-    setRegistrationNumber(target.registration_number ?? "");
+    setLookupNumber(target.extracted_registration_number ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
 
   const numberLooksValid =
-    registrationNumber.trim() === "" || isValidRegistrationNumber(registrationNumber);
+    lookupNumber.trim() === "" || isValidRegistrationNumber(lookupNumber);
+
+  // A changed lookup identifier invalidates any previous result.
+  const handleLookupChange = (value: string) => {
+    setLookupNumber(value);
+    setResult(null);
+    setErrorText(null);
+  };
 
   const handleRun = async () => {
     if (inFlight.current || loading) return;
     const validation = validateRegistryInput({
       ...target,
       company_name: companyName,
-      registration_number: registrationNumber,
+      extracted_registration_number: extractedNumber,
+      lookup_registration_number: lookupNumber,
     });
     if (!validation.valid) {
       const reason = "reason" in validation ? validation.reason : "invalid_field";
@@ -282,7 +294,7 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
         ? buildDisplayRows(result, {
             ...target,
             company_name: companyName,
-            registration_number: registrationNumber,
+            extracted_registration_number: extractedNumber,
           })
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -316,16 +328,35 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="fa-number" className="text-xs">{t.numberLabel}</Label>
+              <Label htmlFor="fa-extracted-number" className="text-xs">
+                {t.extractedNumberLabel}
+              </Label>
               <Input
-                id="fa-number"
-                value={registrationNumber}
+                id="fa-extracted-number"
+                value={extractedNumber || t.empty}
+                readOnly
+                disabled
+                aria-readonly="true"
+                className="bg-muted/50 text-muted-foreground"
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="fa-lookup-number" className="text-xs">
+                {t.lookupNumberLabel}
+              </Label>
+              <Input
+                id="fa-lookup-number"
+                value={lookupNumber}
                 maxLength={32}
-                onChange={(e) => setRegistrationNumber(e.target.value)}
+                onChange={(e) => handleLookupChange(e.target.value)}
                 autoComplete="off"
-                className={cn(!numberLooksValid && "border-amber-500 focus-visible:ring-amber-500")}
+                className={cn(
+                  "sm:max-w-xs",
+                  !numberLooksValid && "border-amber-500 focus-visible:ring-amber-500",
+                )}
               />
               <p className="text-xs text-muted-foreground">{t.numberHint}</p>
+              <p className="text-xs text-muted-foreground">{t.lookupExplainer}</p>
             </div>
           </div>
 
@@ -440,10 +471,6 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
                     {t.crawl}: {crawledAt} — {t.crawlNote}
                   </span>
                 </div>
-              )}
-
-              {result.matched_record && result.matched_record.managing_directors.length === 0 && (
-                <p className="text-xs text-muted-foreground">{t.directorsNote}</p>
               )}
             </div>
           )}

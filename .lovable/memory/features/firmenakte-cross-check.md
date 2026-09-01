@@ -8,6 +8,7 @@ type: feature
 - Flow: browser → authenticated `registry-check` edge function (validates Supabase JWT, JWT terminates there) → KYClarity `POST /registry/at/check` with server-side `X-API-Key` (`KYCLARITY_API_KEY`, `KYCLARITY_BACKEND_URL`). `FIRMENAKTE_API_KEY` lives only in the KYClarity backend.
 - Edge function forwards only an allowlisted `{ company: {...} }` body; browser input is never spread. Upstream 401/403/422/429 are forwarded; provider outcomes stay HTTP 200.
 - `suggested_enrichments` is always empty for Firmenakte — never offer accept/replace/merge. Extraction results are never mutated. Empty `managing_directors` is not verified absence.
-- Registration number is editable (OCR confuses the final check letter); canonical form is 1–9 digits + 1 letter.
+- Two separate registration numbers: `company.registration_number` = read-only extracted document value (never normalized/mutated); `lookup_registration_number` = editable identifier used only for the Firmenakte lookup (canonical 1–9 digits + 1 letter). Backend falls back to the company value when lookup is absent.
+- Managing directors are unsupported/unmapped: no row, no empty state, no "no directors reported" disclaimer.
 - Results live in component state only — never persisted, logged, or sent to analytics.
 - Pure logic + tests: `src/lib/firmenakte.ts`, `src/lib/firmenakte.test.ts`; types in `src/lib/firmenakteTypes.ts`; API call in `src/lib/firmenakteApi.ts`.

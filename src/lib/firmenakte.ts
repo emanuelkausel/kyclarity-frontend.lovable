@@ -48,7 +48,11 @@ function sanitizeField(value: string | null | undefined): string | null | undefi
   return trimmed;
 }
 
-/** Validate the browser-side form before calling the edge function. */
+/**
+ * Validate the browser-side form before calling the edge function.
+ * The extracted registration number is passed through untouched (sanitized only);
+ * only the editable lookup identifier is validated and normalized.
+ */
 export function validateRegistryInput(input: RegistryCheckInput): InputValidation {
   const out: RegistryCheckInput = {};
   const keys = ["company_name", "legal_form", "address", "seat", "status"] as const;
@@ -58,21 +62,27 @@ export function validateRegistryInput(input: RegistryCheckInput): InputValidatio
     out[key] = sanitized;
   }
 
-  const rawNumber = sanitizeField(input.registration_number);
-  if (rawNumber === undefined) return { valid: false, reason: "invalid_field" };
-  if (rawNumber) {
-    const normalized = normalizeRegistrationNumber(rawNumber);
+  // Original extracted evidence — never normalized or rewritten.
+  const extracted = sanitizeField(input.extracted_registration_number);
+  if (extracted === undefined) return { valid: false, reason: "invalid_field" };
+  out.extracted_registration_number = extracted;
+
+  const rawLookup = sanitizeField(input.lookup_registration_number);
+  if (rawLookup === undefined) return { valid: false, reason: "invalid_field" };
+  if (rawLookup) {
+    const normalized = normalizeRegistrationNumber(rawLookup);
     if (!normalized) return { valid: false, reason: "invalid_registration_number" };
-    out.registration_number = normalized;
+    out.lookup_registration_number = normalized;
   } else {
-    out.registration_number = null;
+    out.lookup_registration_number = null;
   }
 
-  if (!out.company_name && !out.registration_number) {
+  if (!out.company_name && !out.lookup_registration_number) {
     return { valid: false, reason: "missing_company" };
   }
   return { valid: true, value: out };
 }
+
 
 // ---------------------------------------------------------------------------
 // Defensive response normalization (allowlist only documented fields)
@@ -319,7 +329,7 @@ export function buildDisplayRows(
 
   const record = response.matched_record;
   const fallbackExtracted: Record<DisplayField, string | null> = {
-    registration_number: extracted.registration_number ?? null,
+    registration_number: extracted.extracted_registration_number ?? null,
     company_name: extracted.company_name ?? null,
     legal_form: extracted.legal_form ?? null,
     status: extracted.status ?? null,
@@ -336,9 +346,15 @@ export function buildDisplayRows(
   return DISPLAY_FIELDS.map((field) => {
     const comparison = byField.get(field);
     const contradiction = contradictionByField.get(field) ?? null;
+    // The registration-number row always shows the untouched extracted document
+    // value; the lookup identifier must never be presented as evidence.
+    const extractedValue =
+      field === "registration_number"
+        ? fallbackExtracted.registration_number
+        : flatten(comparison?.extracted_value ?? null) ?? fallbackExtracted[field];
     return {
       field,
-      extracted: flatten(comparison?.extracted_value ?? null) ?? fallbackExtracted[field],
+      extracted: extractedValue,
       observed: flatten(comparison?.registry_value ?? null) ?? fallbackObserved[field],
       status: comparison?.status ?? null,
       comparisonType: contradiction?.comparison_type ?? null,
@@ -348,6 +364,7 @@ export function buildDisplayRows(
         contradiction.resolution_status === "unresolved",
     };
   });
+
 }
 
 export type RowTone = "success" | "info" | "warning" | "neutral";
