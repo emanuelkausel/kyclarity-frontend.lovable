@@ -5,6 +5,7 @@
 
 export const MAX_FIELD_LENGTH = 300;
 // deno-lint-ignore no-control-regex
+// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 
 export type InputField =
