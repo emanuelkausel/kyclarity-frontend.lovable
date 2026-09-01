@@ -516,19 +516,40 @@ function sameValue(a: string | null, b: string | null): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+/**
+ * Fields whose extracted and registry representations may legitimately differ
+ * in wording while denoting the same fact (e.g. "GmbH" vs the spelled-out
+ * legal form). Only applied when the backend reports a uniquely resolved
+ * identity without an unresolved contradiction on that field — no fuzzy
+ * matching and no frontend alias table.
+ */
+const REPRESENTATION_FIELDS: ReadonlySet<FactField> = new Set(["legal_form"]);
+
 /** Build the three-layer fact table. Rows with no data at all are omitted. */
 export function buildFactRows(response: RegistryCheckResponse): FactRow[] {
+  const identityResolved = response.unique_company_resolved && !response.manual_review_required;
+  const unresolvedFields = new Set(
+    unresolvedContradictions(response).map((c) => c.normalized_field.toLowerCase()),
+  );
+
   return FACT_FIELDS.map((field) => {
     const extracted = factValue(response.extracted_facts, field);
     const observed = factValue(response.registry_observations, field);
     const resolved = factValue(response.resolved_verified_facts, field);
+    const differs = !!resolved && !!extracted && !sameValue(resolved, extracted);
+    const normalized =
+      differs &&
+      identityResolved &&
+      REPRESENTATION_FIELDS.has(field) &&
+      !unresolvedFields.has(field);
     return {
       field,
       extracted,
       observed,
       resolved,
-      corrected: !!resolved && !!extracted && !sameValue(resolved, extracted),
-      divergent: !!extracted && !!observed && !sameValue(extracted, observed),
+      corrected: differs && !normalized,
+      normalized,
+      divergent: !!extracted && !!observed && !sameValue(extracted, observed) && !normalized,
       onlyOneSource: (!!extracted && !observed) || (!extracted && !!observed),
     };
   }).filter((row) => row.extracted || row.observed || row.resolved);
