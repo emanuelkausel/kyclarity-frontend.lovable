@@ -46,25 +46,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-type SanitizeResult = { ok: true; value: string | null } | { ok: false };
-
-function sanitize(value: unknown): SanitizeResult {
-  if (value == null) return { ok: true, value: null };
-  if (typeof value !== "string") return { ok: false };
-  const trimmed = value.trim();
-  if (!trimmed) return { ok: true, value: null };
-  if (trimmed.length > MAX_FIELD_LENGTH) return { ok: false };
-  if (CONTROL_CHARS.test(trimmed)) return { ok: false };
-  if (/[<>]/.test(trimmed)) return { ok: false };
-  return { ok: true, value: trimmed };
-}
-
-function sanitizeRegistrationNumber(value: string | null): string | null | false {
-  if (!value) return null;
-  const cleaned = value.replace(/^fn\s*/i, "").replace(/\s+/g, "");
-  if (!/^\d{1,9}[a-zA-Z]$/.test(cleaned)) return false;
-  return `${Number(cleaned.slice(0, -1))}${cleaned.slice(-1).toLowerCase()}`;
-}
 
 serve(async (req) => {
   const requestId = crypto.randomUUID();
