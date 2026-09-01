@@ -74,7 +74,6 @@ const copy = {
     genericReason: "Ergebnis der automatischen Prüfung (Details liegen nicht in lesbarer Form vor).",
     crawl: "Datenstand der Quelle",
     crawlNote: "Zeitpunkt der Datenerhebung des Anbieters – kein rechtlich wirksamer Stichtag.",
-    requests: "Anbieter-Abfragen",
     privacy:
       "Ergebnisse werden nur in dieser Ansicht angezeigt – keine Speicherung, keine Überschreibung extrahierter Daten.",
     showEvidence: "Belegebenen anzeigen",
@@ -173,7 +172,6 @@ const copy = {
     genericReason: "Outcome of the automatic verification (no readable detail available).",
     crawl: "Provider crawl timestamp",
     crawlNote: "Provider data timestamp – not a legal effective date.",
-    requests: "Provider requests",
     privacy:
       "Results are shown in this view only – no storage, no overwriting of extracted data.",
     showEvidence: "Show evidence layers",
@@ -320,7 +318,7 @@ export function AutomaticFirmenakteCard({ data, manualFallback }: Props) {
     : null;
 
   const rowTonePill = (row: FactRow) => {
-    if (row.normalized) return { label: t.badgeConfirmed, tone: "success" as const };
+    if (row.normalized) return { label: t.badgeNormalized, tone: "success" as const };
     if (row.corrected) return { label: t.badgeCorrected, tone: "info" as const };
     if (row.divergent) return { label: t.badgeDivergent, tone: "warning" as const };
     if (row.onlyOneSource) return { label: t.badgeOneSource, tone: "neutral" as const };
