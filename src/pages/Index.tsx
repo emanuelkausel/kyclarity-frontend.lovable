@@ -11,7 +11,7 @@ import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
 import { ResultMetaSignals } from "@/components/ResultMetaSignals";
-import { RegistryVerificationCard } from "@/components/RegistryVerificationCard";
+import { FirmenakteCrossCheckCard } from "@/components/FirmenakteCrossCheckCard";
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { UploadConsent } from "@/components/UploadConsent";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
@@ -70,6 +70,34 @@ const Index = () => {
   }, [extractedData]);
 
   const severity: Severity = useMemo(() => deriveSeverity(quality), [quality]);
+
+  // Resolve the Austrian target company for the manual Firmenakte cross-check
+  const firmenakteTarget = useMemo(() => {
+    if (!extractedData) return null;
+    const entities = extractedData.entities ?? [];
+    const companies = entities.filter(
+      (e) => (e.type || "").toLowerCase() !== "person" && !!e.name,
+    );
+    if (!companies.length) return null;
+    const targetId = extractedData.ubo_analysis?.target_entity_id;
+    const target =
+      companies.find((e) => e.id === targetId) ??
+      companies.find((e) => (e.jurisdiction || "").toUpperCase().startsWith("AT")) ??
+      companies[0];
+    return {
+      key: `${target.id}-${target.name}`,
+      input: {
+        company_name: target.display_name || target.name,
+        registration_number: target.registration_number,
+        legal_form: null,
+        address: target.address,
+        seat: null,
+        status: null,
+      },
+    };
+  }, [extractedData]);
+
+
 
   const hasValidFiles = selectedFiles.length > 0 && selectedFiles.every((f) => validateFile(f) === null);
 
@@ -330,11 +358,14 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* Registry Verification (AT Firmenbuch) */}
+        {/* Firmenakte cross-check (manual, user-triggered only) */}
         <AnimatePresence>
-          {extractedData?.registry_check && status === "success" && (
+          {firmenakteTarget && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <RegistryVerificationCard data={extractedData.registry_check} />
+              <FirmenakteCrossCheckCard
+                target={firmenakteTarget.input}
+                resetKey={firmenakteTarget.key}
+              />
             </motion.div>
           )}
         </AnimatePresence>

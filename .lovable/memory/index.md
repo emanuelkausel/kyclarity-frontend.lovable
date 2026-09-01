@@ -31,6 +31,7 @@ Updated: just now
 - [Org Chart Theming](mem://features/org-chart/style-customization) — Dedicated panel for node and arrow styling
 - [Backend Contract](mem://integration/backend-api-contract) — Async API, stable IDs, required env vars
 - [UBO Dashboard](mem://features/ubo-analysis-dashboard) — Aggregates UBO categories and ownership chains
+- [Firmenakte Cross-Check](mem://features/firmenakte-cross-check) — Manual-only commercial registry cross-check via registry-check edge function
 - [Document Upload](mem://features/document-upload-management) — Multi-file drag-drop, max 10MB, MIME types
 - [Async Job Polling](mem://architecture/async-job-polling) — Multi-stage polling for 10-min backend jobs
 - [Data Parsing](mem://features/org-chart/data-parsing-logic) — Entity linking, relationship types, no client-side normalization

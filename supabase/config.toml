@@ -11,3 +11,5 @@ verify_jwt = false
 
 [functions.extract-status]
 verify_jwt = false
+[functions.registry-check]
+verify_jwt = false

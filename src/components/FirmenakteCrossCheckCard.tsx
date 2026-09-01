@@ -1,0 +1,454 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Info,
+  Loader2,
+  Search,
+  ShieldQuestion,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
+import {
+  buildDisplayRows,
+  classifyResponse,
+  isValidRegistrationNumber,
+  rowTone,
+  validateRegistryInput,
+  type DisplayField,
+  type DisplayRow,
+} from "@/lib/firmenakte";
+import { checkFirmenakte, isRegistryEdgeError } from "@/lib/firmenakteApi";
+import type {
+  ComparisonType,
+  FailureClassification,
+  LegacyComparisonStatus,
+  RegistryCheckInput,
+  RegistryCheckResponse,
+} from "@/lib/firmenakteTypes";
+
+interface Props {
+  /** Prefilled target company resolved from the extraction result. */
+  target: RegistryCheckInput;
+  /** Changes to this key clear any previous registry result. */
+  resetKey: string;
+}
+
+type Lang = "en" | "de";
+
+const copy = {
+  de: {
+    title: "Firmenakte-Quercheck",
+    source: "Firmenakte – kommerzielle externe Datenquelle",
+    intro:
+      "Optionaler, manuell ausgelöster Abgleich der extrahierten Firmendaten mit einer externen kommerziellen Datenquelle.",
+    companyLabel: "Firmenname",
+    numberLabel: "Firmenbuchnummer",
+    numberHint: "Bitte prüfen Sie insbesondere den letzten Buchstaben der Firmenbuchnummer.",
+    numberInvalid:
+      "Die Firmenbuchnummer scheint ungültig zu sein. Bitte prüfen Sie den letzten Buchstaben (z. B. 34853f).",
+    missingCompany: "Firmenname oder Firmenbuchnummer erforderlich.",
+    invalidField: "Eingabe enthält ungültige Zeichen oder ist zu lang.",
+    run: "Quercheck starten",
+    rerun: "Erneut prüfen",
+    loading: "Quercheck läuft…",
+    extracted: "Aus Dokument extrahiert",
+    observed: "Von Firmenakte beobachtet",
+    fieldHeader: "Feld",
+    crawl: "Datenstand der Quelle",
+    crawlNote:
+      "Zeitpunkt der Datenerhebung des Anbieters – kein rechtlich wirksamer Stichtag.",
+    reviewNote: "Abweichung – manuelle Prüfung erforderlich. Daten werden nicht überschrieben.",
+    empty: "—",
+    partial: "Nur teilweise Daten verfügbar. Fehlende Felder:",
+    directorsNote:
+      "Zu Geschäftsführern liegen keine Angaben vor. Das ist kein Nachweis, dass keine bestehen.",
+    fields: {
+      registration_number: "Firmenbuchnummer",
+      company_name: "Firmenname",
+      legal_form: "Rechtsform",
+      status: "Status",
+      address: "Eingetragene Adresse",
+    } as Record<DisplayField, string>,
+    legacy: {
+      confirmed: "Übereinstimmung",
+      mismatch: "Abweichung",
+      missing_in_extraction: "In eingereichten Daten fehlend",
+      missing_in_registry: "In externer Quelle fehlend",
+    } as Record<LegacyComparisonStatus, string>,
+    contradiction: {
+      agreement: "Übereinstimmung",
+      missing_from_one_source: "In einer Quelle fehlend",
+      value_mismatch: "Wertabweichung",
+      temporal_difference: "Abweichender Datenstand",
+      identity_ambiguity: "Identität nicht eindeutig",
+      stale_observation: "Veralteter Datenstand",
+      source_unavailable: "Quelle nicht verfügbar",
+      incomparable_values: "Werte nicht vergleichbar",
+    } as Record<ComparisonType, string>,
+    failure: {
+      not_configured: "Nicht konfiguriert",
+      not_found: "Kein Eintrag gefunden",
+      timeout: "Zeitüberschreitung bei der externen Quelle",
+      access_denied: "Zugriff verweigert",
+      unauthorized: "Anbieter-Authentifizierung fehlgeschlagen",
+      rate_limited: "Anbieter-Limit erreicht",
+      provider_unavailable: "Externe Quelle nicht verfügbar",
+      provider_error: "Fehler bei der externen Quelle",
+      invalid_response: "Ungültige Anbieterantwort",
+      unexpected_provider_response: "Unerwartete Anbieterantwort",
+      unsupported_schema: "Nicht unterstütztes Antwortformat",
+      incomplete_identity: "Unternehmensidentität unvollständig",
+      unknown: "Quercheck derzeit nicht möglich",
+    } as Record<FailureClassification, string>,
+    disabled: "Quercheck derzeit nicht verfügbar.",
+    edgeError: {
+      unauthorized: "Bitte melden Sie sich erneut an.",
+      invalid_input: "Die übermittelten Firmendaten sind ungültig. Bitte prüfen Sie die Eingaben.",
+      rate_limited: "Limit erreicht. Bitte später erneut versuchen.",
+      access_denied: "Zugriff verweigert.",
+      timeout: "Zeitüberschreitung. Bitte erneut versuchen.",
+      network_error: "Verbindung fehlgeschlagen. Bitte erneut versuchen.",
+      invalid_response: "Unerwartete Antwort. Bitte erneut versuchen.",
+      not_configured: "Nicht konfiguriert.",
+      upstream_error: "Quercheck derzeit nicht möglich. Bitte erneut versuchen.",
+    } as Record<string, string>,
+  },
+  en: {
+    title: "Firmenakte cross-check",
+    source: "Firmenakte – commercial external data source",
+    intro:
+      "Optional, manually triggered comparison of the extracted company data against an external commercial data source.",
+    companyLabel: "Company name",
+    numberLabel: "Registration number",
+    numberHint: "Please verify the final letter of the registration number.",
+    numberInvalid:
+      "The registration number looks invalid. Please check the final letter (e.g. 34853f).",
+    missingCompany: "Company name or registration number required.",
+    invalidField: "Input contains invalid characters or is too long.",
+    run: "Run cross-check",
+    rerun: "Check again",
+    loading: "Cross-check running…",
+    extracted: "Extracted from document",
+    observed: "Observed by Firmenakte",
+    fieldHeader: "Field",
+    crawl: "Provider crawl timestamp",
+    crawlNote: "Provider data timestamp – not a legal effective date.",
+    reviewNote: "Mismatch – manual review required. Extracted data is never overwritten.",
+    empty: "—",
+    partial: "Only partial data available. Missing fields:",
+    directorsNote:
+      "No managing directors reported. This is not proof that none exist.",
+    fields: {
+      registration_number: "Registration number",
+      company_name: "Company name",
+      legal_form: "Legal form",
+      status: "Status",
+      address: "Registered address",
+    } as Record<DisplayField, string>,
+    legacy: {
+      confirmed: "Agreement",
+      mismatch: "Mismatch",
+      missing_in_extraction: "Missing from submitted data",
+      missing_in_registry: "Missing from external source",
+    } as Record<LegacyComparisonStatus, string>,
+    contradiction: {
+      agreement: "Agreement",
+      missing_from_one_source: "Missing from one source",
+      value_mismatch: "Value mismatch",
+      temporal_difference: "Different effective time",
+      identity_ambiguity: "Identity ambiguity",
+      stale_observation: "Stale observation",
+      source_unavailable: "Source unavailable",
+      incomparable_values: "Incomparable values",
+    } as Record<ComparisonType, string>,
+    failure: {
+      not_configured: "Not configured",
+      not_found: "Not found",
+      timeout: "External source timed out",
+      access_denied: "Access denied",
+      unauthorized: "Provider authentication failed",
+      rate_limited: "Provider rate limit reached",
+      provider_unavailable: "External source unavailable",
+      provider_error: "External source error",
+      invalid_response: "Invalid provider response",
+      unexpected_provider_response: "Unexpected provider response",
+      unsupported_schema: "Unsupported response format",
+      incomplete_identity: "Incomplete company identity",
+      unknown: "Cross-check not available right now",
+    } as Record<FailureClassification, string>,
+    disabled: "Cross-check is currently unavailable.",
+    edgeError: {
+      unauthorized: "Please sign in again.",
+      invalid_input: "The submitted company data is invalid. Please review your input.",
+      rate_limited: "Rate limit reached. Please try again later.",
+      access_denied: "Access denied.",
+      timeout: "The request timed out. Please try again.",
+      network_error: "Connection failed. Please try again.",
+      invalid_response: "Unexpected response. Please try again.",
+      not_configured: "Not configured.",
+      upstream_error: "Cross-check not possible right now. Please try again.",
+    } as Record<string, string>,
+  },
+} satisfies Record<Lang, unknown>;
+
+const toneStyles: Record<ReturnType<typeof rowTone>, string> = {
+  success: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+  info: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
+  warning: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
+  neutral: "bg-muted text-muted-foreground border-border",
+};
+
+function formatTimestamp(value: string | null | undefined, lang: Lang): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString(lang === "de" ? "de-AT" : "en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
+  const { language } = useLanguage();
+  const lang: Lang = language === "de" ? "de" : "en";
+  const t = copy[lang];
+
+  const [companyName, setCompanyName] = useState(target.company_name ?? "");
+  const [registrationNumber, setRegistrationNumber] = useState(target.registration_number ?? "");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<RegistryCheckResponse | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const inFlight = useRef(false);
+
+  // Clear any previous result when the extraction result / target changes.
+  useEffect(() => {
+    setResult(null);
+    setErrorText(null);
+    setCompanyName(target.company_name ?? "");
+    setRegistrationNumber(target.registration_number ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetKey]);
+
+  const numberLooksValid =
+    registrationNumber.trim() === "" || isValidRegistrationNumber(registrationNumber);
+
+  const handleRun = async () => {
+    if (inFlight.current || loading) return;
+    const validation = validateRegistryInput({
+      ...target,
+      company_name: companyName,
+      registration_number: registrationNumber,
+    });
+    if (!validation.valid) {
+      const reason = "reason" in validation ? validation.reason : "invalid_field";
+      setErrorText(
+        reason === "invalid_registration_number"
+          ? t.numberInvalid
+          : reason === "missing_company"
+            ? t.missingCompany
+            : t.invalidField,
+      );
+      return;
+    }
+
+
+    inFlight.current = true;
+    setLoading(true);
+    setErrorText(null);
+    setResult(null);
+    try {
+      const response = await checkFirmenakte(validation.value);
+      setResult(response);
+    } catch (err) {
+      const code = isRegistryEdgeError(err) ? err.code : "upstream_error";
+      setErrorText(t.edgeError[code] ?? t.edgeError.upstream_error);
+    } finally {
+      inFlight.current = false;
+      setLoading(false);
+    }
+  };
+
+  const state = result ? classifyResponse(result) : null;
+  const rows: DisplayRow[] = useMemo(
+    () =>
+      result
+        ? buildDisplayRows(result, {
+            ...target,
+            company_name: companyName,
+            registration_number: registrationNumber,
+          })
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [result],
+  );
+  const crawledAt = formatTimestamp(result?.source_snapshot?.retrieved_at, lang);
+  const hasMismatch = rows.some((r) => rowTone(r) === "warning");
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+      <Card className="overflow-hidden">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <ShieldQuestion className="w-4 h-4 text-primary" />
+            {t.title}
+          </CardTitle>
+          <p className="text-xs text-muted-foreground">{t.source}</p>
+          <p className="text-sm text-muted-foreground">{t.intro}</p>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="fa-company" className="text-xs">{t.companyLabel}</Label>
+              <Input
+                id="fa-company"
+                value={companyName}
+                maxLength={300}
+                onChange={(e) => setCompanyName(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fa-number" className="text-xs">{t.numberLabel}</Label>
+              <Input
+                id="fa-number"
+                value={registrationNumber}
+                maxLength={32}
+                onChange={(e) => setRegistrationNumber(e.target.value)}
+                autoComplete="off"
+                className={cn(!numberLooksValid && "border-amber-500 focus-visible:ring-amber-500")}
+              />
+              <p className="text-xs text-muted-foreground">{t.numberHint}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={handleRun} disabled={loading} size="sm">
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  {t.loading}
+                </>
+              ) : (
+                <>
+                  <Search className="w-4 h-4 mr-2" />
+                  {result || errorText ? t.rerun : t.run}
+                </>
+              )}
+            </Button>
+            {errorText && (
+              <span className="text-sm text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                {errorText}
+              </span>
+            )}
+          </div>
+
+          {result && state?.kind === "disabled" && (
+            <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+              <Info className="w-4 h-4" />
+              {t.disabled}
+            </div>
+          )}
+
+          {result && state?.kind === "failure" && (
+            <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {t.failure[state.classification]}
+            </div>
+          )}
+
+          {result && (state?.kind === "result" || state?.kind === "partial") && (
+            <div className="space-y-3">
+              {state.kind === "partial" && (
+                <div className="flex items-start gap-2 rounded-md border border-blue-500/30 bg-blue-500/10 p-3 text-sm text-blue-800 dark:text-blue-300">
+                  <Info className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>
+                    {t.partial}{" "}
+                    {state.missingFields
+                      .map((f) => t.fields[f as DisplayField] ?? f)
+                      .join(", ") || t.empty}
+                  </span>
+                </div>
+              )}
+
+              <div className="rounded-lg border border-border overflow-hidden">
+                <div className="hidden sm:grid grid-cols-[1.1fr_1.3fr_1.3fr_auto] gap-4 px-4 py-2 bg-muted/40 text-[11px] font-medium uppercase tracking-wide text-muted-foreground border-b border-border">
+                  <div>{t.fieldHeader}</div>
+                  <div>{t.extracted}</div>
+                  <div>{t.observed}</div>
+                  <div className="text-right">Status</div>
+                </div>
+                {rows.map((row) => {
+                  const tone = rowTone(row);
+                  const label =
+                    (row.comparisonType && t.contradiction[row.comparisonType]) ||
+                    (row.status && t.legacy[row.status]) ||
+                    t.empty;
+                  return (
+                    <div
+                      key={row.field}
+                      className="grid grid-cols-1 sm:grid-cols-[1.1fr_1.3fr_1.3fr_auto] gap-1.5 sm:gap-4 px-4 py-3 border-b border-border last:border-b-0 items-start sm:items-center"
+                    >
+                      <div className="text-sm font-medium text-foreground">{t.fields[row.field]}</div>
+                      <div className="text-sm break-words text-foreground">
+                        <span className="sm:hidden text-[11px] uppercase tracking-wide text-muted-foreground mr-2">
+                          {t.extracted}
+                        </span>
+                        {row.extracted || t.empty}
+                      </div>
+                      <div className="text-sm break-words text-foreground">
+                        <span className="sm:hidden text-[11px] uppercase tracking-wide text-muted-foreground mr-2">
+                          {t.observed}
+                        </span>
+                        {row.observed || t.empty}
+                      </div>
+                      <div className="justify-self-start sm:justify-self-end">
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+                            toneStyles[tone],
+                          )}
+                        >
+                          {tone === "success" && <CheckCircle2 className="w-3 h-3 mr-1" />}
+                          {label}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {hasMismatch && (
+                <p className="text-sm text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                  {t.reviewNote}
+                </p>
+              )}
+
+              {crawledAt && (
+                <div className="flex items-start gap-2 text-xs text-muted-foreground">
+                  <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <span>
+                    {t.crawl}: {crawledAt} — {t.crawlNote}
+                  </span>
+                </div>
+              )}
+
+              {result.matched_record && result.matched_record.managing_directors.length === 0 && (
+                <p className="text-xs text-muted-foreground">{t.directorsNote}</p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
