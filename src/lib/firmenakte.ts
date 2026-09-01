@@ -498,8 +498,10 @@ export interface FactRow {
   extracted: string | null;
   observed: string | null;
   resolved: string | null;
-  /** Resolved value differs from the extracted document value. */
+  /** Resolved value materially differs from the extracted document value. */
   corrected: boolean;
+  /** Same fact, different representation — confirmed by the resolution policy. */
+  normalized: boolean;
   /** Extracted and observed values differ (unresolved divergence). */
   divergent: boolean;
   /** Only one of the two sources carries a value. */
