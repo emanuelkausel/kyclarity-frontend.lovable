@@ -277,13 +277,13 @@ describe("manual-review warning gate", () => {
     expect(classifyAutomatic(parsed).kind).toBe("review");
   });
 
-  it("treats an unstated resolution status as unknown, not unresolved", () => {
+  it("fails closed on an unstated resolution status", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...productionCheck,
       contradictions: [{ normalized_field: "legal_form", comparison_type: "value_mismatch" }],
     })!;
     expect(parsed.contradictions[0].resolution_status).toBeNull();
-    expect(requiresManualReviewWarning(parsed)).toBe(false);
+    expect(requiresManualReviewWarning(parsed)).toBe(true);
   });
 
   it("keeps the ambiguous warning state", () => {
