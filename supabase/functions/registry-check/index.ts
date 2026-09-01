@@ -150,7 +150,19 @@ serve(async (req) => {
       notes: Array.isArray(payload.notes) ? payload.notes : [],
       source_snapshot: payload.source_snapshot ?? null,
       contradictions: Array.isArray(payload.contradictions) ? payload.contradictions : [],
+      // Automatic-verification layer (backend commit 733e32b5).
+      automatic_verification_attempted: payload.automatic_verification_attempted === true,
+      unique_company_resolved: payload.unique_company_resolved === true,
+      extracted_facts: isRecord(payload.extracted_facts) ? payload.extracted_facts : {},
+      registry_observations: isRecord(payload.registry_observations) ? payload.registry_observations : {},
+      resolved_verified_facts: isRecord(payload.resolved_verified_facts) ? payload.resolved_verified_facts : {},
+      resolution_policy_id: typeof payload.resolution_policy_id === "string" ? payload.resolution_policy_id : null,
+      resolution_reason: typeof payload.resolution_reason === "string" ? payload.resolution_reason : null,
+      manual_review_required: payload.manual_review_required === true,
+      provider_request_count:
+        typeof payload.provider_request_count === "number" ? payload.provider_request_count : 0,
     };
+
 
     return json(safe, 200, requestId);
   } catch {

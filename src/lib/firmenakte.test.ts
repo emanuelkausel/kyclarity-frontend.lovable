@@ -184,16 +184,26 @@ describe("response normalization", () => {
     const parsed = normalizeRegistryResponse(agreementResponse) as RegistryCheckResponse;
     expect(parsed).not.toBeNull();
     expect(Object.keys(parsed).sort()).toEqual([
+      "automatic_verification_attempted",
       "confidence_score",
       "contradictions",
+      "extracted_facts",
       "field_comparisons",
+      "manual_review_required",
       "matched_record",
       "notes",
       "overall_status",
+      "provider_request_count",
       "registry_check_available",
+      "registry_observations",
+      "resolution_policy_id",
+      "resolution_reason",
+      "resolved_verified_facts",
       "source_snapshot",
       "suggested_enrichments",
+      "unique_company_resolved",
     ]);
+
     expect(parsed.source_snapshot?.observations).toEqual([]);
     expect(parsed.suggested_enrichments).toEqual({});
   });

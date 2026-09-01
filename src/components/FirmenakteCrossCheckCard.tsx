@@ -77,10 +77,11 @@ const copy = {
       status: "Status",
       address: "Eingetragene Adresse",
     } as Record<DisplayField, string>,
+    statusValues: { active: "Aktiv", inactive: "Inaktiv" } as Record<string, string>,
     legacy: {
       confirmed: "Übereinstimmung",
       mismatch: "Abweichung",
-      missing_in_extraction: "In eingereichten Daten fehlend",
+      missing_in_extraction: "Im Dokument nicht vorhanden",
       missing_in_registry: "In externer Quelle fehlend",
     } as Record<LegacyComparisonStatus, string>,
     contradiction: {
@@ -154,6 +155,7 @@ const copy = {
       status: "Status",
       address: "Registered address",
     } as Record<DisplayField, string>,
+    statusValues: {} as Record<string, string>,
     legacy: {
       confirmed: "Agreement",
       mismatch: "Mismatch",
@@ -206,6 +208,16 @@ const toneStyles: Record<ReturnType<typeof rowTone>, string> = {
   warning: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
   neutral: "bg-muted text-muted-foreground border-border",
 };
+
+/** Localize known status vocabulary; unknown values are shown untouched. */
+function localizeValue(
+  field: DisplayField,
+  value: string | null,
+  statusValues: Record<string, string>,
+): string | null {
+  if (!value || field !== "status") return value;
+  return statusValues[value.trim().toLowerCase()] ?? value;
+}
 
 function formatTimestamp(value: string | null | undefined, lang: Lang): string | null {
   if (!value) return null;
@@ -433,13 +445,13 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
                         <span className="sm:hidden text-[11px] uppercase tracking-wide text-muted-foreground mr-2">
                           {t.extracted}
                         </span>
-                        {row.extracted || t.empty}
+                        {localizeValue(row.field, row.extracted, t.statusValues) || t.empty}
                       </div>
                       <div className="text-sm break-words text-foreground">
                         <span className="sm:hidden text-[11px] uppercase tracking-wide text-muted-foreground mr-2">
                           {t.observed}
                         </span>
-                        {row.observed || t.empty}
+                        {localizeValue(row.field, row.observed, t.statusValues) || t.empty}
                       </div>
                       <div className="justify-self-start sm:justify-self-end">
                         <span
