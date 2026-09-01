@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
   buildFactRows,
@@ -339,5 +340,25 @@ describe("legal-form representation semantics", () => {
     })!;
     const legal = buildFactRows(parsed).find((r) => r.field === "legal_form")!;
     expect(legal.corrected).toBe(true);
+  });
+});
+
+describe("automatic card rendering surface", () => {
+  const source = readFileSync(
+    new URL("../components/AutomaticFirmenakteCard.tsx", import.meta.url),
+    "utf8",
+  );
+
+  it("never renders provider_request_count", () => {
+    expect(source).not.toContain("provider_request_count");
+  });
+
+  it("issues no network request while rendering", () => {
+    expect(source).not.toMatch(/fetch\(|supabase\.functions|runRegistryCheck/);
+  });
+
+  it("keeps the manual cross-check collapsed behind an explicit toggle", () => {
+    expect(source).toContain("useState(false)");
+    expect(source).toContain("showManual && ");
   });
 });
