@@ -580,10 +580,24 @@ export function classifyAutomatic(response: RegistryCheckResponse): AutomaticSta
   return { kind: "resolved" };
 }
 
-/** True when the backend flagged unresolved, material contradictions. */
-export function hasUnresolvedContradiction(response: RegistryCheckResponse): boolean {
-  return response.contradictions.some(
+/**
+ * Contradictions the backend explicitly left unresolved. Anything resolved by
+ * policy / user decision, marked "no action required", or without an explicit
+ * status is not treated as open — frontend string inequality never counts.
+ */
+export function unresolvedContradictions(response: RegistryCheckResponse): Contradiction[] {
+  return response.contradictions.filter(
     (c) =>
       c.resolution_status === "unresolved" && c.recommended_escalation !== "no_action_required",
   );
+}
+
+/** True when the backend flagged unresolved, material contradictions. */
+export function hasUnresolvedContradiction(response: RegistryCheckResponse): boolean {
+  return unresolvedContradictions(response).length > 0;
+}
+
+/** Orange manual-review warning gate for the automatic card. */
+export function requiresManualReviewWarning(response: RegistryCheckResponse): boolean {
+  return response.manual_review_required || hasUnresolvedContradiction(response);
 }
