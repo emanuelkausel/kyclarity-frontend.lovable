@@ -247,15 +247,17 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
       registration_number: registrationNumber,
     });
     if (!validation.valid) {
+      const reason = "reason" in validation ? validation.reason : "invalid_field";
       setErrorText(
-        validation.reason === "invalid_registration_number"
+        reason === "invalid_registration_number"
           ? t.numberInvalid
-          : validation.reason === "missing_company"
+          : reason === "missing_company"
             ? t.missingCompany
             : t.invalidField,
       );
       return;
     }
+
 
     inFlight.current = true;
     setLoading(true);
