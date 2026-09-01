@@ -277,13 +277,13 @@ describe("manual-review warning gate", () => {
     expect(classifyAutomatic(parsed).kind).toBe("review");
   });
 
-  it("treats an unstated resolution status as unknown, not unresolved", () => {
+  it("fails closed on an unstated resolution status", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...productionCheck,
       contradictions: [{ normalized_field: "legal_form", comparison_type: "value_mismatch" }],
     })!;
     expect(parsed.contradictions[0].resolution_status).toBeNull();
-    expect(requiresManualReviewWarning(parsed)).toBe(false);
+    expect(requiresManualReviewWarning(parsed)).toBe(true);
   });
 
   it("keeps the ambiguous warning state", () => {
@@ -360,5 +360,63 @@ describe("automatic card rendering surface", () => {
   it("keeps the manual cross-check collapsed behind an explicit toggle", () => {
     expect(source).toContain("useState(false)");
     expect(source).toContain("showManual && ");
+  });
+});
+
+describe("fail-closed contradiction gating", () => {
+  const withStatus = (contradiction: Record<string, unknown>) =>
+    normalizeEmbeddedRegistryCheck({ ...resolvedCheck, contradictions: [contradiction] })!;
+
+  const base = {
+    normalized_field: "company_name",
+    comparison_type: "value_mismatch",
+    materiality: "material",
+    temporal_relationship: "unknown",
+    recommended_escalation: "no_action_required",
+  };
+
+  it("explicit resolved_by_explicit_policy → no warning", () => {
+    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "resolved_by_explicit_policy" }))).toBe(false);
+  });
+
+  it("explicit no_action_required → no warning", () => {
+    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "no_action_required" }))).toBe(false);
+  });
+
+  it("explicit unresolved → warning", () => {
+    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "unresolved" }))).toBe(true);
+  });
+
+  it("null status → warning", () => {
+    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: null }))).toBe(true);
+  });
+
+  it("missing status → warning", () => {
+    expect(requiresManualReviewWarning(withStatus({ ...base }))).toBe(true);
+  });
+
+  it("unknown future status → warning", () => {
+    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "resolved_by_future_thing" }))).toBe(true);
+  });
+
+  it("manual_review_required always warns", () => {
+    const parsed = normalizeEmbeddedRegistryCheck({
+      ...resolvedCheck,
+      manual_review_required: true,
+      contradictions: [{ ...base, resolution_status: "no_action_required" }],
+    })!;
+    expect(requiresManualReviewWarning(parsed)).toBe(true);
+  });
+
+  it("confirmed production case renders without the orange warning", () => {
+    const parsed = normalizeEmbeddedRegistryCheck({
+      ...resolvedCheck,
+      contradictions: [
+        { ...base, normalized_field: "registration_number", resolution_status: "resolved_by_explicit_policy" },
+        { ...base, normalized_field: "legal_form", resolution_status: "resolved_by_explicit_policy" },
+      ],
+    })!;
+    expect(requiresManualReviewWarning(parsed)).toBe(false);
+    expect(buildFactRows(parsed).find((r) => r.field === "registration_number")!.corrected).toBe(true);
   });
 });
