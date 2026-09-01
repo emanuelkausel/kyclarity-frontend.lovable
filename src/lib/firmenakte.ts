@@ -596,8 +596,7 @@ export function unresolvedContradictions(response: RegistryCheckResponse): Contr
   return response.contradictions.filter(
     (c) =>
       c.resolution_status !== "resolved_by_explicit_policy" &&
-      c.resolution_status !== "no_action_required" &&
-      c.resolution_status !== "resolved_by_user_decision",
+      c.resolution_status !== "no_action_required",
   );
 }
 
