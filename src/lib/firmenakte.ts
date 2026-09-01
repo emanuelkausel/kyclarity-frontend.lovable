@@ -329,7 +329,7 @@ export function buildDisplayRows(
 
   const record = response.matched_record;
   const fallbackExtracted: Record<DisplayField, string | null> = {
-    registration_number: extracted.registration_number ?? null,
+    registration_number: extracted.extracted_registration_number ?? null,
     company_name: extracted.company_name ?? null,
     legal_form: extracted.legal_form ?? null,
     status: extracted.status ?? null,
@@ -346,9 +346,15 @@ export function buildDisplayRows(
   return DISPLAY_FIELDS.map((field) => {
     const comparison = byField.get(field);
     const contradiction = contradictionByField.get(field) ?? null;
+    // The registration-number row always shows the untouched extracted document
+    // value; the lookup identifier must never be presented as evidence.
+    const extractedValue =
+      field === "registration_number"
+        ? fallbackExtracted.registration_number
+        : flatten(comparison?.extracted_value ?? null) ?? fallbackExtracted[field];
     return {
       field,
-      extracted: flatten(comparison?.extracted_value ?? null) ?? fallbackExtracted[field],
+      extracted: extractedValue,
       observed: flatten(comparison?.registry_value ?? null) ?? fallbackObserved[field],
       status: comparison?.status ?? null,
       comparisonType: contradiction?.comparison_type ?? null,
@@ -358,6 +364,7 @@ export function buildDisplayRows(
         contradiction.resolution_status === "unresolved",
     };
   });
+
 }
 
 export type RowTone = "success" | "info" | "warning" | "neutral";
