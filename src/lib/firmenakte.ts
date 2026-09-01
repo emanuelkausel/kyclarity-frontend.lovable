@@ -48,7 +48,11 @@ function sanitizeField(value: string | null | undefined): string | null | undefi
   return trimmed;
 }
 
-/** Validate the browser-side form before calling the edge function. */
+/**
+ * Validate the browser-side form before calling the edge function.
+ * The extracted registration number is passed through untouched (sanitized only);
+ * only the editable lookup identifier is validated and normalized.
+ */
 export function validateRegistryInput(input: RegistryCheckInput): InputValidation {
   const out: RegistryCheckInput = {};
   const keys = ["company_name", "legal_form", "address", "seat", "status"] as const;
@@ -58,21 +62,27 @@ export function validateRegistryInput(input: RegistryCheckInput): InputValidatio
     out[key] = sanitized;
   }
 
-  const rawNumber = sanitizeField(input.registration_number);
-  if (rawNumber === undefined) return { valid: false, reason: "invalid_field" };
-  if (rawNumber) {
-    const normalized = normalizeRegistrationNumber(rawNumber);
+  // Original extracted evidence — never normalized or rewritten.
+  const extracted = sanitizeField(input.extracted_registration_number);
+  if (extracted === undefined) return { valid: false, reason: "invalid_field" };
+  out.extracted_registration_number = extracted;
+
+  const rawLookup = sanitizeField(input.lookup_registration_number);
+  if (rawLookup === undefined) return { valid: false, reason: "invalid_field" };
+  if (rawLookup) {
+    const normalized = normalizeRegistrationNumber(rawLookup);
     if (!normalized) return { valid: false, reason: "invalid_registration_number" };
-    out.registration_number = normalized;
+    out.lookup_registration_number = normalized;
   } else {
-    out.registration_number = null;
+    out.lookup_registration_number = null;
   }
 
-  if (!out.company_name && !out.registration_number) {
+  if (!out.company_name && !out.lookup_registration_number) {
     return { valid: false, reason: "missing_company" };
   }
   return { valid: true, value: out };
 }
+
 
 // ---------------------------------------------------------------------------
 // Defensive response normalization (allowlist only documented fields)
