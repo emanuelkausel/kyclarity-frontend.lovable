@@ -71,6 +71,34 @@ const Index = () => {
 
   const severity: Severity = useMemo(() => deriveSeverity(quality), [quality]);
 
+  // Resolve the Austrian target company for the manual Firmenakte cross-check
+  const firmenakteTarget = useMemo(() => {
+    if (!extractedData) return null;
+    const entities = extractedData.entities ?? [];
+    const companies = entities.filter(
+      (e) => (e.type || "").toLowerCase() !== "person" && !!e.name,
+    );
+    if (!companies.length) return null;
+    const targetId = extractedData.ubo_analysis?.target_entity_id;
+    const target =
+      companies.find((e) => e.id === targetId) ??
+      companies.find((e) => (e.jurisdiction || "").toUpperCase().startsWith("AT")) ??
+      companies[0];
+    return {
+      key: `${target.id}-${target.name}`,
+      input: {
+        company_name: target.display_name || target.name,
+        registration_number: target.registration_number,
+        legal_form: null,
+        address: target.address,
+        seat: null,
+        status: null,
+      },
+    };
+  }, [extractedData]);
+
+
+
   const hasValidFiles = selectedFiles.length > 0 && selectedFiles.every((f) => validateFile(f) === null);
 
   const handleFilesSelected = (files: File[]) => {
