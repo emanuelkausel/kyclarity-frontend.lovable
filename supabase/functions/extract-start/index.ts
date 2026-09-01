@@ -123,7 +123,7 @@ serve(async (req) => {
     // Create job record
     const { data: job, error: jobError } = await supabase
       .from("extract_jobs")
-      .insert({ file_count: files.length, status: "queued" })
+      .insert({ file_count: files.length, status: "queued", user_id: userId })
       .select("id")
       .single();
 
@@ -167,6 +167,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${anonKey}`,
         "apikey": anonKey,
+        "X-Internal-Secret": Deno.env.get("EXTRACT_INTERNAL_SECRET") ?? "",
       },
       body: JSON.stringify({ job_id: job.id }),
     }).then((res) => {
