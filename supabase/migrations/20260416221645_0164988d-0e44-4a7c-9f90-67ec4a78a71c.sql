@@ -1,5 +1,5 @@
 
--- Replace handle_new_user to auto-promote the configured admin email
+-- Replace handle_new_user to create the profile and default user role
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -21,12 +21,7 @@ begin
   values (new.id, 'user')
   on conflict do nothing;
 
-  -- Auto-grant admin to the configured owner email
-  if lower(new.email) = 'emanuel.kausel@gmail.com' then
-    insert into public.user_roles (user_id, role)
-    values (new.id, 'admin')
-    on conflict do nothing;
-  end if;
+  -- (Superseded: admin auto-grant by hardcoded email was removed for security)
 
   return new;
 end;
