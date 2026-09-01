@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
   buildFactRows,
@@ -5,6 +6,7 @@ import {
   extractEmbeddedRegistryCheck,
   hasUnresolvedContradiction,
   normalizeEmbeddedRegistryCheck,
+  requiresManualReviewWarning,
 } from "./firmenakte";
 
 const resolvedCheck = {
@@ -200,5 +202,163 @@ describe("hasUnresolvedContradiction", () => {
       ],
     })!;
     expect(hasUnresolvedContradiction(parsed)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Semantic UI defects: resolved contradictions, legal-form representation
+// ---------------------------------------------------------------------------
+
+/** Production-shaped case: malformed FN corrected, legal form spelled out. */
+const productionCheck = {
+  ...resolvedCheck,
+  resolution_reason: "unique_exact_name_no_identity_conflict",
+  extracted_facts: {
+    company_name: "Muster GmbH",
+    registration_number: "34853f",
+    legal_form: "GmbH",
+    status: "active",
+    address_or_seat: "1010 Wien",
+  },
+  registry_observations: {
+    company_name: "Muster GmbH",
+    registration_number: "FN 34853 f",
+    legal_form: "Gesellschaft mit beschränkter Haftung",
+    status: "active",
+    address_or_seat: "1010 Wien",
+  },
+  resolved_verified_facts: {
+    company_name: "Muster GmbH",
+    registration_number: "FN 34853 f",
+    legal_form: "Gesellschaft mit beschränkter Haftung",
+    status: "active",
+    address_or_seat: "1010 Wien",
+  },
+  contradictions: [
+    {
+      normalized_field: "registration_number",
+      comparison_type: "value_mismatch",
+      materiality: "review",
+      temporal_relationship: "same_effective_time",
+      resolution_status: "resolved_by_explicit_policy",
+      recommended_escalation: "no_action_required",
+    },
+  ],
+};
+
+describe("manual-review warning gate", () => {
+  it("does not warn when the registration-number contradiction was resolved by policy", () => {
+    const parsed = normalizeEmbeddedRegistryCheck(productionCheck)!;
+    expect(hasUnresolvedContradiction(parsed)).toBe(false);
+    expect(requiresManualReviewWarning(parsed)).toBe(false);
+    expect(classifyAutomatic(parsed).kind).toBe("resolved");
+  });
+
+  it("still warns for a genuinely unresolved contradiction", () => {
+    const parsed = normalizeEmbeddedRegistryCheck({
+      ...productionCheck,
+      contradictions: [
+        {
+          ...productionCheck.contradictions[0],
+          resolution_status: "unresolved",
+          recommended_escalation: "manual_review_recommended",
+        },
+      ],
+    })!;
+    expect(requiresManualReviewWarning(parsed)).toBe(true);
+  });
+
+  it("warns when the backend requires manual review", () => {
+    const parsed = normalizeEmbeddedRegistryCheck({
+      ...productionCheck,
+      manual_review_required: true,
+    })!;
+    expect(requiresManualReviewWarning(parsed)).toBe(true);
+    expect(classifyAutomatic(parsed).kind).toBe("review");
+  });
+
+  it("treats an unstated resolution status as unknown, not unresolved", () => {
+    const parsed = normalizeEmbeddedRegistryCheck({
+      ...productionCheck,
+      contradictions: [{ normalized_field: "legal_form", comparison_type: "value_mismatch" }],
+    })!;
+    expect(parsed.contradictions[0].resolution_status).toBeNull();
+    expect(requiresManualReviewWarning(parsed)).toBe(false);
+  });
+
+  it("keeps the ambiguous warning state", () => {
+    const parsed = normalizeEmbeddedRegistryCheck({
+      ...productionCheck,
+      unique_company_resolved: false,
+    })!;
+    expect(classifyAutomatic(parsed).kind).toBe("ambiguous");
+  });
+});
+
+describe("legal-form representation semantics", () => {
+  const rows = buildFactRows(normalizeEmbeddedRegistryCheck(productionCheck)!);
+
+  it("marks GmbH vs the spelled-out label as normalized, not corrected", () => {
+    const legal = rows.find((r) => r.field === "legal_form")!;
+    expect(legal.normalized).toBe(true);
+    expect(legal.corrected).toBe(false);
+    expect(legal.divergent).toBe(false);
+  });
+
+  it("lists only the registration number as an automatic correction", () => {
+    expect(rows.filter((r) => r.corrected).map((r) => r.field)).toEqual(["registration_number"]);
+  });
+
+  it("preserves the extracted document evidence untouched", () => {
+    expect(rows.find((r) => r.field === "registration_number")!.extracted).toBe("34853f");
+    expect(rows.find((r) => r.field === "legal_form")!.extracted).toBe("GmbH");
+  });
+
+  it("keeps a legal-form difference as a correction when identity is not resolved", () => {
+    const parsed = normalizeEmbeddedRegistryCheck({
+      ...productionCheck,
+      manual_review_required: true,
+    })!;
+    const legal = buildFactRows(parsed).find((r) => r.field === "legal_form")!;
+    expect(legal.normalized).toBe(false);
+    expect(legal.corrected).toBe(true);
+  });
+
+  it("keeps a legal-form difference as a correction when that field is unresolved", () => {
+    const parsed = normalizeEmbeddedRegistryCheck({
+      ...productionCheck,
+      contradictions: [
+        {
+          normalized_field: "legal_form",
+          comparison_type: "value_mismatch",
+          materiality: "material",
+          temporal_relationship: "unknown",
+          resolution_status: "unresolved",
+          recommended_escalation: "manual_review_recommended",
+        },
+      ],
+    })!;
+    const legal = buildFactRows(parsed).find((r) => r.field === "legal_form")!;
+    expect(legal.corrected).toBe(true);
+  });
+});
+
+describe("automatic card rendering surface", () => {
+  const source = readFileSync(
+    new URL("../components/AutomaticFirmenakteCard.tsx", import.meta.url),
+    "utf8",
+  );
+
+  it("never renders provider_request_count", () => {
+    expect(source).not.toContain("provider_request_count");
+  });
+
+  it("issues no network request while rendering", () => {
+    expect(source).not.toMatch(/fetch\(|supabase\.functions|runRegistryCheck/);
+  });
+
+  it("keeps the manual cross-check collapsed behind an explicit toggle", () => {
+    expect(source).toContain("useState(false)");
+    expect(source).toContain("showManual && ");
   });
 });

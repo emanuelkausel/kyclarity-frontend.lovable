@@ -123,9 +123,11 @@ export interface Contradiction {
   comparison_type: ComparisonType;
   materiality: Materiality;
   temporal_relationship: TemporalRelationship;
-  resolution_status: ResolutionStatus;
+  /** `null` when the backend did not state a resolution status (unknown, not "unresolved"). */
+  resolution_status: ResolutionStatus | null;
   reason_code: string | null;
-  recommended_escalation: Escalation;
+  /** `null` when the backend did not state an escalation. */
+  recommended_escalation: Escalation | null;
 }
 
 export interface RegistryCompanyData {

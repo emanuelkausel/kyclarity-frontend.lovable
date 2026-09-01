@@ -18,7 +18,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import {
   buildFactRows,
   classifyAutomatic,
-  hasUnresolvedContradiction,
+  requiresManualReviewWarning,
   type FactField,
   type FactRow,
 } from "@/lib/firmenakte";
@@ -49,9 +49,10 @@ const copy = {
     fieldHeader: "Feld",
     correctionsTitle: "Automatisch korrigierte Werte",
     correctionNote:
-      "Der Wert aus dem Dokument bleibt als Beleg erhalten und wird nicht überschrieben.",
+      "Automatisch aufgelöst durch die deterministische Identitätsregel. Der Wert aus dem Dokument bleibt als Beleg erhalten und wird nicht überschrieben.",
     badgeConfirmed: "Bestätigt",
     badgeCorrected: "Korrigiert",
+    badgeNormalized: "Normalisiert",
     badgeDivergent: "Abweichung",
     badgeOneSource: "Nur eine Quelle",
     badgeOpen: "Offen",
@@ -73,7 +74,6 @@ const copy = {
     genericReason: "Ergebnis der automatischen Prüfung (Details liegen nicht in lesbarer Form vor).",
     crawl: "Datenstand der Quelle",
     crawlNote: "Zeitpunkt der Datenerhebung des Anbieters – kein rechtlich wirksamer Stichtag.",
-    requests: "Anbieter-Abfragen",
     privacy:
       "Ergebnisse werden nur in dieser Ansicht angezeigt – keine Speicherung, keine Überschreibung extrahierter Daten.",
     showEvidence: "Belegebenen anzeigen",
@@ -147,9 +147,10 @@ const copy = {
     fieldHeader: "Field",
     correctionsTitle: "Automatically corrected values",
     correctionNote:
-      "The document value is preserved as evidence and is never overwritten.",
+      "Automatically resolved by the deterministic identity policy. The document value is preserved as evidence and is never overwritten.",
     badgeConfirmed: "Confirmed",
     badgeCorrected: "Corrected",
+    badgeNormalized: "Normalized",
     badgeDivergent: "Divergent",
     badgeOneSource: "Single source",
     badgeOpen: "Open",
@@ -171,7 +172,6 @@ const copy = {
     genericReason: "Outcome of the automatic verification (no readable detail available).",
     crawl: "Provider crawl timestamp",
     crawlNote: "Provider data timestamp – not a legal effective date.",
-    requests: "Provider requests",
     privacy:
       "Results are shown in this view only – no storage, no overwriting of extracted data.",
     showEvidence: "Show evidence layers",
@@ -307,7 +307,7 @@ export function AutomaticFirmenakteCard({ data, manualFallback }: Props) {
   const rows: FactRow[] = useMemo(() => buildFactRows(data), [data]);
   const corrections = rows.filter((r) => r.corrected);
   const crawledAt = formatTimestamp(data.source_snapshot?.retrieved_at, lang);
-  const openContradiction = hasUnresolvedContradiction(data);
+  const openContradiction = requiresManualReviewWarning(data);
   const showResolvedTable = state.kind === "resolved" || state.kind === "review";
 
   const reasonText = data.resolution_reason
@@ -318,6 +318,7 @@ export function AutomaticFirmenakteCard({ data, manualFallback }: Props) {
     : null;
 
   const rowTonePill = (row: FactRow) => {
+    if (row.normalized) return { label: t.badgeNormalized, tone: "success" as const };
     if (row.corrected) return { label: t.badgeCorrected, tone: "info" as const };
     if (row.divergent) return { label: t.badgeDivergent, tone: "warning" as const };
     if (row.onlyOneSource) return { label: t.badgeOneSource, tone: "neutral" as const };
@@ -514,9 +515,6 @@ export function AutomaticFirmenakteCard({ data, manualFallback }: Props) {
                 </span>
               </div>
             )}
-            <div>
-              {t.requests}: {data.provider_request_count}
-            </div>
             <div>{t.privacy}</div>
           </div>
 

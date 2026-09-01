@@ -6,6 +6,7 @@ import type {
   ComparisonType,
   CompanyFactLayer,
   Contradiction,
+  Escalation,
   FailureClassification,
   FirmenakteFieldComparison,
   LegacyComparisonStatus,
@@ -13,6 +14,7 @@ import type {
   RegistryCheckInput,
   RegistryCheckResponse,
   RegistryCompanyData,
+  ResolutionStatus,
   SourceSnapshot,
 } from "./firmenakteTypes";
 
@@ -207,27 +209,21 @@ function normalizeContradictions(value: unknown): Contradiction[] {
       ["same_effective_time", "different_effective_time", "unknown"],
       "unknown",
     ),
-    resolution_status: oneOf(
-      c.resolution_status,
-      [
-        "unresolved",
-        "no_action_required",
-        "resolved_by_explicit_policy",
-        "resolved_by_user_decision",
-      ],
+    // Unknown / absent values stay `null`: a contradiction counts as unresolved
+    // only when the backend explicitly says so.
+    resolution_status: optionalOneOf<ResolutionStatus>(c.resolution_status, [
       "unresolved",
-    ),
+      "no_action_required",
+      "resolved_by_explicit_policy",
+      "resolved_by_user_decision",
+    ]),
     reason_code: str(c.reason_code),
-    recommended_escalation: oneOf(
-      c.recommended_escalation,
-      [
-        "no_action_required",
-        "manual_review_recommended",
-        "authoritative_verification_recommended",
-        "unresolved",
-      ],
+    recommended_escalation: optionalOneOf<Escalation>(c.recommended_escalation, [
+      "no_action_required",
+      "manual_review_recommended",
+      "authoritative_verification_recommended",
       "unresolved",
-    ),
+    ]),
   }));
 }
 
@@ -502,8 +498,10 @@ export interface FactRow {
   extracted: string | null;
   observed: string | null;
   resolved: string | null;
-  /** Resolved value differs from the extracted document value. */
+  /** Resolved value materially differs from the extracted document value. */
   corrected: boolean;
+  /** Same fact, different representation — confirmed by the resolution policy. */
+  normalized: boolean;
   /** Extracted and observed values differ (unresolved divergence). */
   divergent: boolean;
   /** Only one of the two sources carries a value. */
@@ -520,19 +518,40 @@ function sameValue(a: string | null, b: string | null): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+/**
+ * Fields whose extracted and registry representations may legitimately differ
+ * in wording while denoting the same fact (e.g. "GmbH" vs the spelled-out
+ * legal form). Only applied when the backend reports a uniquely resolved
+ * identity without an unresolved contradiction on that field — no fuzzy
+ * matching and no frontend alias table.
+ */
+const REPRESENTATION_FIELDS: ReadonlySet<FactField> = new Set(["legal_form"]);
+
 /** Build the three-layer fact table. Rows with no data at all are omitted. */
 export function buildFactRows(response: RegistryCheckResponse): FactRow[] {
+  const identityResolved = response.unique_company_resolved && !response.manual_review_required;
+  const unresolvedFields = new Set(
+    unresolvedContradictions(response).map((c) => c.normalized_field.toLowerCase()),
+  );
+
   return FACT_FIELDS.map((field) => {
     const extracted = factValue(response.extracted_facts, field);
     const observed = factValue(response.registry_observations, field);
     const resolved = factValue(response.resolved_verified_facts, field);
+    const differs = !!resolved && !!extracted && !sameValue(resolved, extracted);
+    const normalized =
+      differs &&
+      identityResolved &&
+      REPRESENTATION_FIELDS.has(field) &&
+      !unresolvedFields.has(field);
     return {
       field,
       extracted,
       observed,
       resolved,
-      corrected: !!resolved && !!extracted && !sameValue(resolved, extracted),
-      divergent: !!extracted && !!observed && !sameValue(extracted, observed),
+      corrected: differs && !normalized,
+      normalized,
+      divergent: !!extracted && !!observed && !sameValue(extracted, observed) && !normalized,
       onlyOneSource: (!!extracted && !observed) || (!extracted && !!observed),
     };
   }).filter((row) => row.extracted || row.observed || row.resolved);
@@ -563,10 +582,24 @@ export function classifyAutomatic(response: RegistryCheckResponse): AutomaticSta
   return { kind: "resolved" };
 }
 
-/** True when the backend flagged unresolved, material contradictions. */
-export function hasUnresolvedContradiction(response: RegistryCheckResponse): boolean {
-  return response.contradictions.some(
+/**
+ * Contradictions the backend explicitly left unresolved. Anything resolved by
+ * policy / user decision, marked "no action required", or without an explicit
+ * status is not treated as open — frontend string inequality never counts.
+ */
+export function unresolvedContradictions(response: RegistryCheckResponse): Contradiction[] {
+  return response.contradictions.filter(
     (c) =>
       c.resolution_status === "unresolved" && c.recommended_escalation !== "no_action_required",
   );
+}
+
+/** True when the backend flagged unresolved, material contradictions. */
+export function hasUnresolvedContradiction(response: RegistryCheckResponse): boolean {
+  return unresolvedContradictions(response).length > 0;
+}
+
+/** Orange manual-review warning gate for the automatic card. */
+export function requiresManualReviewWarning(response: RegistryCheckResponse): boolean {
+  return response.manual_review_required || hasUnresolvedContradiction(response);
 }
