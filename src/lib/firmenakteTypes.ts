@@ -145,6 +145,34 @@ export interface FirmenakteFieldComparison {
   status: LegacyComparisonStatus;
 }
 
+/** Allowlisted company facts shared by extracted, observed and resolved layers. */
+export interface CompanyFactLayer {
+  company_name?: string | null;
+  registration_number?: string | null;
+  legal_form?: string | null;
+  status?: string | null;
+  address_or_seat?: string | null;
+}
+
+export const RESOLUTION_POLICY_ID = "firmenakte_unique_exact_identity_v1" as const;
+export type ResolutionPolicyId = typeof RESOLUTION_POLICY_ID;
+
+/** Documented reasons; unknown future values fall back to a generic UI message. */
+export type KnownResolutionReason =
+  | "provider_not_configured"
+  | "valid_fnr_identity_consistent"
+  | "direct_lookup_unavailable"
+  | "direct_lookup_identity_conflict"
+  | "company_name_missing"
+  | "search_unavailable"
+  | "search_pagination_incomplete"
+  | "search_pagination_inconsistent"
+  | "search_pagination_completeness_unproven"
+  | "identity_ambiguous_or_conflicting"
+  | "unique_exact_name_no_identity_conflict"
+  | "prior_attempt_outcome_unknown"
+  | "idempotency_state_unavailable";
+
 export interface RegistryCheckResponse {
   overall_status: OverallStatus;
   confidence_score: number;
@@ -155,7 +183,18 @@ export interface RegistryCheckResponse {
   notes: string[];
   source_snapshot: SourceSnapshot | null;
   contradictions: Contradiction[];
+  /** Automatic verification layer (backend commit 733e32b5). */
+  automatic_verification_attempted: boolean;
+  unique_company_resolved: boolean;
+  extracted_facts: CompanyFactLayer;
+  registry_observations: CompanyFactLayer;
+  resolved_verified_facts: CompanyFactLayer;
+  resolution_policy_id: string | null;
+  resolution_reason: string | null;
+  manual_review_required: boolean;
+  provider_request_count: number;
 }
+
 
 /** Narrow browser → edge function request payload. */
 export interface RegistryCheckInput {

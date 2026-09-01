@@ -12,6 +12,8 @@ import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
 import { ResultMetaSignals } from "@/components/ResultMetaSignals";
 import { FirmenakteCrossCheckCard } from "@/components/FirmenakteCrossCheckCard";
+import { AutomaticFirmenakteCard } from "@/components/AutomaticFirmenakteCard";
+
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { UploadConsent } from "@/components/UploadConsent";
 import { FileText, Zap, Lock, FileJson, Play, RotateCcw } from "lucide-react";
@@ -24,6 +26,8 @@ import { extractDocuments, isExtractError } from "@/lib/api";
 import type { ExtractError, AnalysisPhase } from "@/lib/api";
 import { validateKycData } from "@/lib/validation";
 import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
+import { extractEmbeddedRegistryCheck } from "@/lib/firmenakte";
+
 import { validateFile } from "@/lib/types";
 import { extractQuality, deriveSeverity } from "@/lib/quality";
 import type { QualityInfo, Severity } from "@/lib/quality";
@@ -71,7 +75,15 @@ const Index = () => {
 
   const severity: Severity = useMemo(() => deriveSeverity(quality), [quality]);
 
+  // Automatic Firmenakte verification embedded in the completed job result.
+  // Read-only: no frontend or edge-function request is ever triggered for it.
+  const automaticRegistryCheck = useMemo(
+    () => (extractedData ? extractEmbeddedRegistryCheck(extractedData) : null),
+    [extractedData],
+  );
+
   // Resolve the Austrian target company for the manual Firmenakte cross-check
+
   const firmenakteTarget = useMemo(() => {
     if (!extractedData) return null;
     const entities = extractedData.entities ?? [];
@@ -360,17 +372,35 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* Firmenakte cross-check (manual, user-triggered only) */}
+        {/* Firmenakte verification — automatic result is the normal workflow;
+            the manual cross-check is only an explicit fallback. */}
         <AnimatePresence>
-          {firmenakteTarget && status === "success" && (
+          {status === "success" && (automaticRegistryCheck || firmenakteTarget) && (
             <motion.div {...fadeUp} className="mb-8">
-              <FirmenakteCrossCheckCard
-                target={firmenakteTarget.input}
-                resetKey={firmenakteTarget.key}
-              />
+              {automaticRegistryCheck ? (
+                <AutomaticFirmenakteCard
+                  data={automaticRegistryCheck}
+                  manualFallback={
+                    firmenakteTarget ? (
+                      <FirmenakteCrossCheckCard
+                        target={firmenakteTarget.input}
+                        resetKey={firmenakteTarget.key}
+                      />
+                    ) : undefined
+                  }
+                />
+              ) : (
+                firmenakteTarget && (
+                  <FirmenakteCrossCheckCard
+                    target={firmenakteTarget.input}
+                    resetKey={firmenakteTarget.key}
+                  />
+                )
+              )}
             </motion.div>
           )}
         </AnimatePresence>
+
 
         {/* Identity Result */}
         <AnimatePresence>

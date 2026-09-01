@@ -4,6 +4,7 @@
 import type {
   Availability,
   ComparisonType,
+  CompanyFactLayer,
   Contradiction,
   FailureClassification,
   FirmenakteFieldComparison,
@@ -240,11 +241,42 @@ function normalizeComparisons(value: unknown): FirmenakteFieldComparison[] {
   }));
 }
 
+function normalizeFactLayer(value: unknown): CompanyFactLayer {
+  if (!isRecord(value)) return {};
+  return {
+    company_name: str(value.company_name),
+    registration_number: str(value.registration_number),
+    legal_form: str(value.legal_form),
+    status: str(value.status),
+    address_or_seat: str(value.address_or_seat),
+  };
+}
+
 /** Returns null when the payload is not a usable registry-check envelope. */
 export function normalizeRegistryResponse(raw: unknown): RegistryCheckResponse | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.registry_check_available !== "boolean") return null;
+  return normalizeEnvelope(raw, raw.registry_check_available);
+}
 
+/**
+ * Embedded (automatic) result inside a completed job. `registry_check_available`
+ * carries a backend default of `true`, so tolerate its absence here.
+ */
+export function normalizeEmbeddedRegistryCheck(raw: unknown): RegistryCheckResponse | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.overall_status !== "string" && typeof raw.confidence_score !== "number") {
+    return null;
+  }
+  const available =
+    typeof raw.registry_check_available === "boolean" ? raw.registry_check_available : true;
+  return normalizeEnvelope(raw, available);
+}
+
+function normalizeEnvelope(
+  raw: Record<string, unknown>,
+  available: boolean,
+): RegistryCheckResponse {
   const enrichments: Record<string, string | string[]> = {};
   if (isRecord(raw.suggested_enrichments)) {
     for (const [key, value] of Object.entries(raw.suggested_enrichments)) {
@@ -257,18 +289,47 @@ export function normalizeRegistryResponse(raw: unknown): RegistryCheckResponse |
     ? Math.min(1, Math.max(0, raw.confidence_score))
     : 0;
 
+  const requestCount =
+    typeof raw.provider_request_count === "number" && Number.isFinite(raw.provider_request_count)
+      ? Math.min(2, Math.max(0, Math.trunc(raw.provider_request_count)))
+      : 0;
+
   return {
     overall_status: oneOf(raw.overall_status, OVERALL_STATUSES, "insufficient_data"),
     confidence_score: score,
-    registry_check_available: raw.registry_check_available,
+    registry_check_available: available,
     matched_record: normalizeMatchedRecord(raw.matched_record),
     field_comparisons: normalizeComparisons(raw.field_comparisons),
     suggested_enrichments: enrichments,
     notes: strArray(raw.notes),
     source_snapshot: normalizeSnapshot(raw.source_snapshot),
     contradictions: normalizeContradictions(raw.contradictions),
+    automatic_verification_attempted: raw.automatic_verification_attempted === true,
+    unique_company_resolved: raw.unique_company_resolved === true,
+    extracted_facts: normalizeFactLayer(raw.extracted_facts),
+    registry_observations: normalizeFactLayer(raw.registry_observations),
+    resolved_verified_facts: normalizeFactLayer(raw.resolved_verified_facts),
+    resolution_policy_id: str(raw.resolution_policy_id),
+    resolution_reason: str(raw.resolution_reason),
+    manual_review_required: raw.manual_review_required === true,
+    provider_request_count: requestCount,
   };
 }
+
+/**
+ * Locate the automatic registry check inside a completed job result.
+ * Documented paths: `result.registry_check` and `result.corporate_result.registry_check`.
+ * Older / skipped / non-corporate jobs may omit it entirely.
+ */
+export function extractEmbeddedRegistryCheck(result: unknown): RegistryCheckResponse | null {
+  if (!isRecord(result)) return null;
+  const direct = normalizeEmbeddedRegistryCheck(result.registry_check);
+  if (direct) return direct;
+  const corporate = result.corporate_result;
+  if (isRecord(corporate)) return normalizeEmbeddedRegistryCheck(corporate.registry_check);
+  return null;
+}
+
 
 // ---------------------------------------------------------------------------
 // Display mapping
@@ -420,4 +481,92 @@ export function classifyResponse(response: RegistryCheckResponse): CardState {
     return { kind: "partial", missingFields: snapshot.missing_fields };
   }
   return { kind: "result" };
+}
+
+// ---------------------------------------------------------------------------
+// Automatic verification layer (embedded job result)
+// ---------------------------------------------------------------------------
+
+export const FACT_FIELDS = [
+  "registration_number",
+  "company_name",
+  "legal_form",
+  "status",
+  "address_or_seat",
+] as const;
+
+export type FactField = (typeof FACT_FIELDS)[number];
+
+export interface FactRow {
+  field: FactField;
+  extracted: string | null;
+  observed: string | null;
+  resolved: string | null;
+  /** Resolved value differs from the extracted document value. */
+  corrected: boolean;
+  /** Extracted and observed values differ (unresolved divergence). */
+  divergent: boolean;
+  /** Only one of the two sources carries a value. */
+  onlyOneSource: boolean;
+}
+
+function factValue(layer: CompanyFactLayer, field: FactField): string | null {
+  const value = layer[field];
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function sameValue(a: string | null, b: string | null): boolean {
+  if (a == null || b == null) return false;
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** Build the three-layer fact table. Rows with no data at all are omitted. */
+export function buildFactRows(response: RegistryCheckResponse): FactRow[] {
+  return FACT_FIELDS.map((field) => {
+    const extracted = factValue(response.extracted_facts, field);
+    const observed = factValue(response.registry_observations, field);
+    const resolved = factValue(response.resolved_verified_facts, field);
+    return {
+      field,
+      extracted,
+      observed,
+      resolved,
+      corrected: !!resolved && !!extracted && !sameValue(resolved, extracted),
+      divergent: !!extracted && !!observed && !sameValue(extracted, observed),
+      onlyOneSource: (!!extracted && !observed) || (!extracted && !!observed),
+    };
+  }).filter((row) => row.extracted || row.observed || row.resolved);
+}
+
+export type AutomaticState =
+  | { kind: "not_attempted" }
+  | { kind: "unavailable"; classification: FailureClassification }
+  | { kind: "ambiguous" }
+  | { kind: "review" }
+  | { kind: "resolved" };
+
+/** Decide how the automatic result should be presented. Never mutates data. */
+export function classifyAutomatic(response: RegistryCheckResponse): AutomaticState {
+  if (!response.automatic_verification_attempted) return { kind: "not_attempted" };
+
+  const snapshot = response.source_snapshot;
+  const failure = snapshot?.failure_classification ?? null;
+  if (!response.registry_check_available) {
+    return { kind: "unavailable", classification: failure ?? "not_configured" };
+  }
+  if (failure) return { kind: "unavailable", classification: failure };
+  if (snapshot?.availability === "unavailable") {
+    return { kind: "unavailable", classification: "provider_unavailable" };
+  }
+  if (!response.unique_company_resolved) return { kind: "ambiguous" };
+  if (response.manual_review_required) return { kind: "review" };
+  return { kind: "resolved" };
+}
+
+/** True when the backend flagged unresolved, material contradictions. */
+export function hasUnresolvedContradiction(response: RegistryCheckResponse): boolean {
+  return response.contradictions.some(
+    (c) =>
+      c.resolution_status === "unresolved" && c.recommended_escalation !== "no_action_required",
+  );
 }
