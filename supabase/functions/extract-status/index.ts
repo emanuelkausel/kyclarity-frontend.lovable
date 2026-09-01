@@ -29,11 +29,37 @@ serve(async (req) => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(supabaseUrl, serviceRoleKey);
 
+  // --- Authenticate caller via user JWT ---
+  const authHeader = req.headers.get("Authorization") || "";
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (!token) {
+    return new Response(
+      JSON.stringify({ error: "Unauthorized" }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+  const { data: userData, error: userErr } = await supabase.auth.getUser(token);
+  if (userErr || !userData?.user) {
+    return new Response(
+      JSON.stringify({ error: "Unauthorized" }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+  const userId = userData.user.id;
+
   const { data: job, error } = await supabase
     .from("extract_jobs")
-    .select("id, status, result, error_message, error_code, created_at, updated_at")
+    .select("id, status, result, error_message, error_code, created_at, updated_at, user_id")
     .eq("id", jobId)
     .single();
+
+  // Ownership check — never leak another user's KYC results (generic 404)
+  if (job && job.user_id !== userId) {
+    return new Response(
+      JSON.stringify({ error: "Job not found" }),
+      { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
 
   if (error || !job) {
     return new Response(
@@ -56,8 +82,10 @@ serve(async (req) => {
     }
   }
 
+  const { user_id: _ownerId, ...jobResponse } = job as Record<string, unknown>;
+
   return new Response(
-    JSON.stringify(job),
+    JSON.stringify(jobResponse),
     { headers: { ...corsHeaders, "Content-Type": "application/json" } },
   );
 });

@@ -173,11 +173,21 @@ export async function extractDocuments(
 
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
 
+    const { data: { session: pollSession } } = await supabase.auth.getSession();
+    const pollToken = pollSession?.access_token;
+    if (!pollToken) {
+      throw {
+        code: "unauthorized",
+        message: "Deine Sitzung ist abgelaufen. Bitte erneut anmelden.",
+        requestId: job_id,
+      } as ExtractError;
+    }
+
     let statusResponse: Response;
     try {
       statusResponse = await fetch(
         `${supabaseUrl}/functions/v1/extract-status?job_id=${job_id}`,
-        { headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` } },
+        { headers: { apikey: supabaseKey, Authorization: `Bearer ${pollToken}` } },
       );
     } catch {
       // Transient network error during polling — keep trying

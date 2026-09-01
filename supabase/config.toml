@@ -1,8 +1,5 @@
 project_id = "ghheetmrnzmvbcuuttbh"
 
-[functions.extract]
-verify_jwt = false
-
 [functions.extract-start]
 verify_jwt = false
 
