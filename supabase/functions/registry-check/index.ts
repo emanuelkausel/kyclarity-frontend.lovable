@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { buildUpstreamBody } from "./request.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,19 +10,7 @@ const corsHeaders = {
 
 const BACKEND_TIMEOUT_MS = 60_000;
 const MAX_BODY_BYTES = 8_192;
-const MAX_FIELD_LENGTH = 300;
-// deno-lint-ignore no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 
-type InputField = "company_name" | "registration_number" | "legal_form" | "address" | "seat" | "status";
-const INPUT_FIELDS: InputField[] = [
-  "company_name",
-  "registration_number",
-  "legal_form",
-  "address",
-  "seat",
-  "status",
-];
 
 function json(body: unknown, status: number, requestId: string): Response {
   return new Response(JSON.stringify(body), {
