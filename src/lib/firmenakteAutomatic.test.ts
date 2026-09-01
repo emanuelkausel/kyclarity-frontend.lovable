@@ -217,7 +217,7 @@ const productionCheck = {
     registration_number: "34853f",
     legal_form: "GmbH",
     status: "active",
-    address_or_seat: "Wien",
+    address_or_seat: "1010 Wien",
   },
   registry_observations: {
     company_name: "Muster GmbH",
