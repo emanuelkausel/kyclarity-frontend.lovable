@@ -6,6 +6,7 @@ import type {
   ComparisonType,
   CompanyFactLayer,
   Contradiction,
+  Escalation,
   FailureClassification,
   FirmenakteFieldComparison,
   LegacyComparisonStatus,
@@ -13,6 +14,7 @@ import type {
   RegistryCheckInput,
   RegistryCheckResponse,
   RegistryCompanyData,
+  ResolutionStatus,
   SourceSnapshot,
 } from "./firmenakteTypes";
 
