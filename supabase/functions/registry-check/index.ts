@@ -87,37 +87,10 @@ serve(async (req) => {
     }
     if (!isRecord(parsed)) return errorResponse("invalid_input", 400, requestId);
 
-    const clean: Record<InputField, string | null> = {
-      company_name: null,
-      registration_number: null,
-      legal_form: null,
-      address: null,
-      seat: null,
-      status: null,
-    };
-    for (const field of INPUT_FIELDS) {
-      const result = sanitize(parsed[field]);
-      if (!result.ok) return errorResponse("invalid_input", 400, requestId);
-      clean[field] = result.value;
-    }
+    const built = buildUpstreamBody(parsed);
+    if (!built.ok) return errorResponse("invalid_input", 400, requestId);
+    const upstreamBody = built.body;
 
-    const registrationNumber = sanitizeRegistrationNumber(clean.registration_number);
-    if (registrationNumber === false) return errorResponse("invalid_input", 400, requestId);
-    if (!clean.company_name && !registrationNumber) {
-      return errorResponse("invalid_input", 400, requestId);
-    }
-
-    const upstreamBody = {
-      company: {
-        company_name: clean.company_name,
-        registration_number: registrationNumber,
-        legal_form: clean.legal_form,
-        address: clean.address,
-        seat: clean.seat,
-        status: clean.status,
-        managing_directors: [] as string[],
-      },
-    };
 
     const base = backendUrl.replace(/\/+$/, "");
     const targetUrl = base.endsWith("/registry/at/check") ? base : `${base}/registry/at/check`;
