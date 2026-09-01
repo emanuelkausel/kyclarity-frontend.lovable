@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { authorizeJobAccess, parseBearerToken } from "../_shared/authz.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,8 +31,7 @@ serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceRoleKey);
 
   // --- Authenticate caller via user JWT ---
-  const authHeader = req.headers.get("Authorization") || "";
-  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const token = parseBearerToken(req.headers.get("Authorization"));
   if (!token) {
     return new Response(
       JSON.stringify({ error: "Unauthorized" }),
@@ -54,7 +54,7 @@ serve(async (req) => {
     .single();
 
   // Ownership check — never leak another user's KYC results (generic 404)
-  if (job && job.user_id !== userId) {
+  if (authorizeJobAccess(job, userId) !== "ok") {
     return new Response(
       JSON.stringify({ error: "Job not found" }),
       { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
