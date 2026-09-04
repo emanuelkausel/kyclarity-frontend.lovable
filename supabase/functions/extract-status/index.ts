@@ -68,12 +68,12 @@ serve(async (req) => {
     );
   }
 
-  // Detect stale jobs
+  // Detect stale jobs — `timed_out` is a distinct terminal status
   if (job.status === "queued" || job.status === "processing") {
     const createdAt = new Date(job.created_at).getTime();
     if (Date.now() - createdAt > STALE_THRESHOLD_MS) {
       const staleUpdate = {
-        status: "failed",
+        status: "timed_out",
         error_code: "timeout",
         error_message: "Die Analyse hat das Zeitlimit überschritten. Bitte erneut versuchen.",
       };
@@ -82,7 +82,17 @@ serve(async (req) => {
     }
   }
 
-  const { user_id: _ownerId, ...jobResponse } = job as Record<string, unknown>;
+  const { user_id: _ownerId, last_error: _internalError, ...jobResponse } =
+    job as Record<string, unknown>;
+
+  // Public error surface: `code` + `message` only. The stored result payload is
+  // forwarded field-faithfully — no domain normalization happens here.
+  if (typeof jobResponse.error_code === "string" || typeof jobResponse.error_message === "string") {
+    jobResponse.error = {
+      code: typeof jobResponse.error_code === "string" ? jobResponse.error_code : "processing_error",
+      message: typeof jobResponse.error_message === "string" ? jobResponse.error_message : "",
+    };
+  }
 
   return new Response(
     JSON.stringify(jobResponse),

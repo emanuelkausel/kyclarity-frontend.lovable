@@ -7,6 +7,8 @@ import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
 import { UboAnalysisPanel } from "@/components/UboAnalysisPanel";
 import { IdentityResultPanel } from "@/components/IdentityResultPanel";
+import { OtherResultPanel } from "@/components/OtherResultPanel";
+import { TargetSelector } from "@/components/TargetSelector";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
@@ -24,7 +26,18 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { extractDocuments, isExtractError } from "@/lib/api";
 import type { ExtractError, AnalysisPhase } from "@/lib/api";
-import { validateKycData } from "@/lib/validation";
+import { validateExtraction } from "@/lib/validation";
+import type { CanonicalExtraction } from "@/lib/extractionAdapter";
+import {
+  getActiveCorporateView,
+  getActiveRegistryCheck,
+  getActiveTarget,
+  getDashboardMetrics,
+  getFirmenakteSubject,
+  getTargetOptions,
+  hasMultipleTargets,
+  selectTarget,
+} from "@/lib/extractionSelectors";
 import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
 import { extractEmbeddedRegistryCheck } from "@/lib/firmenakte";
 
@@ -55,7 +68,7 @@ const stagger = {
 const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [extractedData, setExtractedData] = useState<ExtractResponse | null>(null);
+  const [model, setModel] = useState<CanonicalExtraction | null>(null);
   const [error, setError] = useState<ExtractError | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [currentPhase, setCurrentPhase] = useState<AnalysisPhase | undefined>();
@@ -67,53 +80,43 @@ const Index = () => {
     aiAcknowledgement: false,
   });
 
-  // Derive quality info from extracted data
+  const activeTarget = useMemo(() => getActiveTarget(model), [model]);
+  const corporateView = useMemo(() => getActiveCorporateView(model), [model]);
+  const targetOptions = useMemo(() => getTargetOptions(model), [model]);
+  const showTargetSelector = hasMultipleTargets(model);
+  const dashboardMetrics = useMemo(() => getDashboardMetrics(model), [model]);
+
+  const showCorporate =
+    !!model && (model.documentResultType === "corporate" || model.documentResultType === "mixed") &&
+    model.components.corporate;
+  const showIdentity = !!model?.identity;
+  const showOther = !!model?.other;
+
+  // Derive quality info from the active target (falls back to root quality)
   const quality: QualityInfo | null = useMemo(() => {
-    if (!extractedData) return null;
-    return extractQuality(extractedData as unknown as Record<string, unknown>);
-  }, [extractedData]);
+    if (!model) return null;
+    const source = activeTarget?.quality ?? model.rootQuality;
+    return extractQuality(source as Record<string, unknown> | null);
+  }, [model, activeTarget]);
 
   const severity: Severity = useMemo(() => deriveSeverity(quality), [quality]);
 
   // Automatic Firmenakte verification embedded in the completed job result.
   // Read-only: no frontend or edge-function request is ever triggered for it.
-  const automaticRegistryCheck = useMemo(
-    () => (extractedData ? extractEmbeddedRegistryCheck(extractedData) : null),
-    [extractedData],
-  );
+  const automaticRegistryCheck = useMemo(() => {
+    const embedded = getActiveRegistryCheck(model);
+    return embedded ? extractEmbeddedRegistryCheck({ registry_check: embedded }) : null;
+  }, [model]);
 
-  // Resolve the Austrian target company for the manual Firmenakte cross-check
+  // Firmenakte lookup subject of the ACTIVE target — never a name-based guess.
+  const firmenakteTarget = useMemo(() => getFirmenakteSubject(model), [model]);
 
-  const firmenakteTarget = useMemo(() => {
-    if (!extractedData) return null;
-    const entities = extractedData.entities ?? [];
-    const companies = entities.filter(
-      (e) => (e.type || "").toLowerCase() !== "person" && !!e.name,
-    );
-    if (!companies.length) return null;
-    const targetId = extractedData.ubo_analysis?.target_entity_id;
-    const target =
-      companies.find((e) => e.id === targetId) ??
-      companies.find((e) => (e.jurisdiction || "").toUpperCase().startsWith("AT")) ??
-      companies[0];
-    return {
-      key: `${target.id}-${target.name}`,
-      input: {
-        company_name: target.display_name || target.name,
-        extracted_registration_number: target.registration_number,
-        lookup_registration_number: target.registration_number,
-        legal_form: null,
-        address: target.address,
-        seat: null,
-        status: null,
-      },
-
-    };
-  }, [extractedData]);
-
-
+  const handleSelectTarget = (targetScopeId: string) => {
+    setModel((prev) => (prev ? selectTarget(prev, targetScopeId) : prev));
+  };
 
   const hasValidFiles = selectedFiles.length > 0 && selectedFiles.every((f) => validateFile(f) === null);
+
 
   const handleFilesSelected = (files: File[]) => {
     setSelectedFiles((prev) => [...prev, ...files]);
@@ -162,7 +165,7 @@ const Index = () => {
     setStatus("analyzing");
     setCurrentPhase("uploading");
     setStatusMessage(t.status.uploading);
-    setExtractedData(null);
+    setModel(null);
     setError(null);
 
     // Log both consents BEFORE upload (immutable audit trail)
@@ -183,7 +186,7 @@ const Index = () => {
 
     try {
       const result = await extractDocuments(selectedFiles, handlePhaseChange);
-      setExtractedData(result.data);
+      setModel(result.model);
       setStatus("success");
       setCurrentPhase("completed");
       setStatusMessage(t.status.extractionSuccess);
@@ -205,7 +208,7 @@ const Index = () => {
   const handleReset = () => {
     setStatus("idle");
     setSelectedFiles([]);
-    setExtractedData(null);
+    setModel(null);
     setError(null);
     setStatusMessage("");
     setCurrentPhase(undefined);
@@ -219,16 +222,23 @@ const Index = () => {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      const validated = validateKycData(parsed);
+      // JSON import uses the exact same adapter as the API path.
+      const canonical = validateExtraction(parsed);
 
-      setExtractedData(validated as ExtractResponse);
+      setModel(canonical);
       setStatus("success");
       setStatusMessage(t.jsonImport.success);
       toast.success(t.jsonImport.successToast);
     } catch (err) {
-      console.error("JSON import failed");
-      const message = err instanceof Error ? err.message : t.jsonImport.error;
-      toast.error(message);
+      console.error("JSON import rejected");
+      const incompatible = err instanceof Error && err.name === "IncompatibleResultError";
+      toast.error(
+        incompatible
+          ? language === "de"
+            ? "Diese Datei entspricht nicht dem unterstützten Backend-Vertrag."
+            : "This file does not match the supported backend contract."
+          : t.jsonImport.error,
+      );
     }
 
     if (jsonInputRef.current) jsonInputRef.current.value = "";
@@ -348,7 +358,7 @@ const Index = () => {
 
         {/* Result Quality Banner */}
         <AnimatePresence>
-          {extractedData && status === "success" && quality && (
+          {model && status === "success" && quality && (
             <motion.div {...fadeUp} className="mb-6">
               <ResultQualityBanner quality={quality} />
             </motion.div>
@@ -357,17 +367,39 @@ const Index = () => {
 
         {/* Backend Meta Signals (partial, processing_errors, evidence_strength) */}
         <AnimatePresence>
-          {extractedData && status === "success" && (
+          {model && status === "success" && (
             <motion.div {...fadeUp} className="mb-6">
-              <ResultMetaSignals data={extractedData} />
+              <ResultMetaSignals
+                data={
+                  {
+                    partial: model.rootQuality?.partial,
+                    processing_errors: model.processingErrors,
+                    evidence_strength: model.rootQuality?.evidence_strength,
+                    degraded_mode: model.degradedState || model.rootQuality?.degraded_mode,
+                  } as ExtractResponse
+                }
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Target selection — mandatory whenever the dossier has several targets */}
+        <AnimatePresence>
+          {model && status === "success" && showTargetSelector && (
+            <motion.div {...fadeUp} className="mb-6">
+              <TargetSelector
+                options={targetOptions}
+                activeTargetScopeId={model.activeTargetScopeId}
+                onSelect={handleSelectTarget}
+              />
             </motion.div>
           )}
         </AnimatePresence>
 
         <AnimatePresence>
-          {extractedData && status === "success" && (
+          {model && status === "success" && showCorporate && activeTarget && (
             <motion.div {...fadeUp} className="mb-8">
-              <ResultDashboard data={extractedData} severity={severity} />
+              <ResultDashboard metrics={dashboardMetrics} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -404,35 +436,59 @@ const Index = () => {
 
         {/* Identity Result */}
         <AnimatePresence>
-          {extractedData?.identity_result && status === "success" && (
+          {model?.identity && showIdentity && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <IdentityResultPanel result={extractedData.identity_result} severity={severity} />
+              <IdentityResultPanel identity={model.identity} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* UBO Analysis */}
+        {/* Other Result */}
         <AnimatePresence>
-          {extractedData?.ubo_analysis && (extractedData.ubo_analysis.ubo_list?.length > 0 || extractedData.ubo_analysis.chains?.length > 0) && (
+          {model?.other && showOther && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <UboAnalysisPanel analysis={extractedData.ubo_analysis} severity={severity} />
+              <OtherResultPanel result={model.other} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Org Chart */}
+        {/* Multiple targets without an explicit selection */}
+        {model && status === "success" && showCorporate && !activeTarget && (
+          <p className="mb-8 text-sm text-muted-foreground text-center">
+            {language === "de"
+              ? "Bitte oben ein Zielunternehmen auswählen, um Beteiligungen, UBOs und Organigramm anzuzeigen."
+              : "Please select a target company above to display ownership, UBOs and the org chart."}
+          </p>
+        )}
+
+        {/* UBO Analysis — active target only */}
         <AnimatePresence>
-          {extractedData && extractedData.entities.length > 0 && (
+          {showCorporate && corporateView?.ubo_analysis &&
+            (corporateView.ubo_analysis.ubo_list?.length > 0 ||
+              corporateView.ubo_analysis.chains?.length > 0) && (
+              <motion.div {...fadeUp} className="mb-8">
+                <UboAnalysisPanel analysis={corporateView.ubo_analysis} severity={severity} />
+              </motion.div>
+            )}
+        </AnimatePresence>
+
+        {/* Org Chart — active target only */}
+        <AnimatePresence>
+          {showCorporate && corporateView && corporateView.entities.length > 0 && (
             <motion.div {...fadeUp} className="mb-8">
-              <OrgChart data={extractedData} severity={severity} />
+              <OrgChart data={corporateView} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* JSON Output */}
+        {/* JSON Output — validated raw contract only */}
         <motion.div {...fadeUp}>
-          <JsonOutput data={extractedData} isProcessing={status === "analyzing"} />
+          <JsonOutput
+            data={(model?.raw ?? null) as ExtractResponse | null}
+            isProcessing={status === "analyzing"}
+          />
         </motion.div>
+
 
         {/* Features */}
         <motion.div
