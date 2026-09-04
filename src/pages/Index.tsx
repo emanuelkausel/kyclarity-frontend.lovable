@@ -358,7 +358,7 @@ const Index = () => {
 
         {/* Result Quality Banner */}
         <AnimatePresence>
-          {extractedData && status === "success" && quality && (
+          {model && status === "success" && quality && (
             <motion.div {...fadeUp} className="mb-6">
               <ResultQualityBanner quality={quality} />
             </motion.div>
@@ -367,17 +367,39 @@ const Index = () => {
 
         {/* Backend Meta Signals (partial, processing_errors, evidence_strength) */}
         <AnimatePresence>
-          {extractedData && status === "success" && (
+          {model && status === "success" && (
             <motion.div {...fadeUp} className="mb-6">
-              <ResultMetaSignals data={extractedData} />
+              <ResultMetaSignals
+                data={
+                  {
+                    partial: model.rootQuality?.partial,
+                    processing_errors: model.processingErrors,
+                    evidence_strength: model.rootQuality?.evidence_strength,
+                    degraded_mode: model.degradedState || model.rootQuality?.degraded_mode,
+                  } as ExtractResponse
+                }
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Target selection — mandatory whenever the dossier has several targets */}
+        <AnimatePresence>
+          {model && status === "success" && showTargetSelector && (
+            <motion.div {...fadeUp} className="mb-6">
+              <TargetSelector
+                options={targetOptions}
+                activeTargetScopeId={model.activeTargetScopeId}
+                onSelect={handleSelectTarget}
+              />
             </motion.div>
           )}
         </AnimatePresence>
 
         <AnimatePresence>
-          {extractedData && status === "success" && (
+          {model && status === "success" && showCorporate && activeTarget && (
             <motion.div {...fadeUp} className="mb-8">
-              <ResultDashboard data={extractedData} severity={severity} />
+              <ResultDashboard metrics={dashboardMetrics} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -414,35 +436,59 @@ const Index = () => {
 
         {/* Identity Result */}
         <AnimatePresence>
-          {extractedData?.identity_result && status === "success" && (
+          {model?.identity && showIdentity && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <IdentityResultPanel result={extractedData.identity_result} severity={severity} />
+              <IdentityResultPanel identity={model.identity} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* UBO Analysis */}
+        {/* Other Result */}
         <AnimatePresence>
-          {extractedData?.ubo_analysis && (extractedData.ubo_analysis.ubo_list?.length > 0 || extractedData.ubo_analysis.chains?.length > 0) && (
+          {model?.other && showOther && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <UboAnalysisPanel analysis={extractedData.ubo_analysis} severity={severity} />
+              <OtherResultPanel result={model.other} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Org Chart */}
+        {/* Multiple targets without an explicit selection */}
+        {model && status === "success" && showCorporate && !activeTarget && (
+          <p className="mb-8 text-sm text-muted-foreground text-center">
+            {language === "de"
+              ? "Bitte oben ein Zielunternehmen auswählen, um Beteiligungen, UBOs und Organigramm anzuzeigen."
+              : "Please select a target company above to display ownership, UBOs and the org chart."}
+          </p>
+        )}
+
+        {/* UBO Analysis — active target only */}
         <AnimatePresence>
-          {extractedData && extractedData.entities.length > 0 && (
+          {showCorporate && corporateView?.ubo_analysis &&
+            (corporateView.ubo_analysis.ubo_list?.length > 0 ||
+              corporateView.ubo_analysis.chains?.length > 0) && (
+              <motion.div {...fadeUp} className="mb-8">
+                <UboAnalysisPanel analysis={corporateView.ubo_analysis} severity={severity} />
+              </motion.div>
+            )}
+        </AnimatePresence>
+
+        {/* Org Chart — active target only */}
+        <AnimatePresence>
+          {showCorporate && corporateView && corporateView.entities.length > 0 && (
             <motion.div {...fadeUp} className="mb-8">
-              <OrgChart data={extractedData} severity={severity} />
+              <OrgChart data={corporateView} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* JSON Output */}
+        {/* JSON Output — validated raw contract only */}
         <motion.div {...fadeUp}>
-          <JsonOutput data={extractedData} isProcessing={status === "analyzing"} />
+          <JsonOutput
+            data={(model?.raw ?? null) as ExtractResponse | null}
+            isProcessing={status === "analyzing"}
+          />
         </motion.div>
+
 
         {/* Features */}
         <motion.div
