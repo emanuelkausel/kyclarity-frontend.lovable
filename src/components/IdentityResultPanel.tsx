@@ -1,24 +1,33 @@
 import { motion } from "framer-motion";
-import { User, CreditCard, Calendar, Globe, Shield } from "lucide-react";
+import { User, CreditCard, Calendar, Globe, Shield, Landmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { IdentityResult } from "@/lib/types";
+import type { CanonicalIdentity } from "@/lib/extractionAdapter";
 import type { Severity } from "@/lib/quality";
 
 interface IdentityResultPanelProps {
-  result: IdentityResult;
+  /** Canonical identity component — legacy aliases are resolved in the adapter. */
+  identity: CanonicalIdentity;
   severity?: Severity;
 }
 
-export const IdentityResultPanel = ({ result, severity = "normal" }: IdentityResultPanelProps) => {
+export const IdentityResultPanel = ({ identity, severity = "normal" }: IdentityResultPanelProps) => {
   const { language } = useLanguage();
   const de = language === "de";
-  const holders = result.holders ?? [];
-  const documents = result.documents ?? [];
+  const holders = identity.holders;
+  const documents = identity.documents;
   const subdued = severity === "danger";
 
   return (
     <div className={cn("space-y-4", subdued && "opacity-80")}>
+      {identity.minimized && (
+        <p className="text-xs text-muted-foreground">
+          {de
+            ? "Aus Datenschutzgründen wurden für dieses Ergebnis nur reduzierte Identitätsfelder übermittelt."
+            : "For data protection reasons this result contains a reduced set of identity fields."}
+        </p>
+      )}
+
       {/* Holders */}
       {holders.length > 0 && (
         <div>
@@ -45,14 +54,14 @@ export const IdentityResultPanel = ({ result, severity = "normal" }: IdentityRes
                   <div className="space-y-1 min-w-0">
                     <p className="font-medium text-foreground">{holder.name || (de ? "Unbekannt" : "Unknown")}</p>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      {holder.date_of_birth && (
+                      {holder.birthDate && (
                         <span className="flex items-center gap-1">
-                          <Calendar className="w-3 h-3" /> {holder.date_of_birth}
+                          <Calendar className="w-3 h-3" /> {holder.birthDate}
                         </span>
                       )}
-                      {holder.nationality && (
+                      {holder.jurisdiction && (
                         <span className="flex items-center gap-1">
-                          <Globe className="w-3 h-3" /> {holder.nationality}
+                          <Globe className="w-3 h-3" /> {holder.jurisdiction}
                         </span>
                       )}
                       {holder.gender && <span>{holder.gender}</span>}
@@ -90,17 +99,22 @@ export const IdentityResultPanel = ({ result, severity = "normal" }: IdentityRes
                   </div>
                   <div className="space-y-1 min-w-0">
                     <p className="font-medium text-foreground">
-                      {doc.document_type || (de ? "Dokument" : "Document")}
+                      {doc.name || (de ? "Dokument" : "Document")}
                     </p>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      {doc.document_number && <span>#{doc.document_number}</span>}
-                      {doc.issuing_country && (
+                      {doc.documentNumber && <span>#{doc.documentNumber}</span>}
+                      {doc.jurisdiction && (
                         <span className="flex items-center gap-1">
-                          <Globe className="w-3 h-3" /> {doc.issuing_country}
+                          <Globe className="w-3 h-3" /> {doc.jurisdiction}
                         </span>
                       )}
-                      {doc.issue_date && <span>{de ? "Ausgestellt" : "Issued"}: {doc.issue_date}</span>}
-                      {doc.expiry_date && <span>{de ? "Gültig bis" : "Expires"}: {doc.expiry_date}</span>}
+                      {doc.issuingAuthority && (
+                        <span className="flex items-center gap-1">
+                          <Landmark className="w-3 h-3" /> {doc.issuingAuthority}
+                        </span>
+                      )}
+                      {doc.validFrom && <span>{de ? "Gültig ab" : "Valid from"}: {doc.validFrom}</span>}
+                      {doc.validUntil && <span>{de ? "Gültig bis" : "Valid until"}: {doc.validUntil}</span>}
                     </div>
                   </div>
                 </div>
