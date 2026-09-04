@@ -23,18 +23,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function previewValue(value: unknown): string {
-  if (typeof value === "string") {
-    return value.slice(0, 500);
-  }
-
-  try {
-    return JSON.stringify(value).slice(0, 500);
-  } catch {
-    return String(value).slice(0, 500);
-  }
-}
-
 function validateCompletedResult(rawResult: unknown): CompletedResultValidation {
   let parsedResult = rawResult;
 
@@ -73,11 +61,13 @@ function validateCompletedResult(rawResult: unknown): CompletedResultValidation 
         return { valid: false, reason: 'document_result_type "other" requires other_result' };
       }
       return { valid: true, payload };
-    case "mixed":
-      if (!hasCorporate && !hasIdentity && !hasOther) {
-        return { valid: false, reason: 'document_result_type "mixed" requires at least one sub-result' };
+    case "mixed": {
+      const componentCount = [hasCorporate, hasIdentity, hasOther].filter(Boolean).length;
+      if (componentCount < 2) {
+        return { valid: false, reason: 'document_result_type "mixed" requires at least two sub-results' };
       }
       return { valid: true, payload };
+    }
     case undefined:
       if (!hasLegacyGraph) {
         return { valid: false, reason: "missing document_result_type and legacy entities/relationships arrays" };
@@ -207,27 +197,27 @@ async function processJob(supabase: any, jobId: string) {
     clearTimeout(createTimeout);
 
     const createResponseText = await createResponse.text();
-    console.log(`Job ${jobId}: POST /jobs → status=${createResponse.status}, url=${jobsUrl}, body=${createResponseText.substring(0, 500)}`);
+    console.log(`Job ${jobId}: POST /jobs → status=${createResponse.status}`);
 
     if (!createResponse.ok) {
-      throw new Error(`Backend POST /jobs returned ${createResponse.status}: ${createResponseText.substring(0, 500)}`);
+      throw new Error(`Backend POST /jobs returned ${createResponse.status}`);
     }
 
     let createResult: any;
     try {
       createResult = JSON.parse(createResponseText);
     } catch {
-      throw new Error(`Backend POST /jobs returned non-JSON: ${createResponseText.substring(0, 200)}`);
+      throw new Error("Backend POST /jobs returned a non-JSON response");
     }
 
     const backendJobId = createResult.job_id;
     if (!backendJobId) {
-      throw new Error(`Backend did not return a job_id. Response keys: ${Object.keys(createResult).join(", ")}, body: ${createResponseText.substring(0, 300)}`);
+      throw new Error("Backend did not return a job_id");
     }
 
     // 3. Poll GET /jobs/{backend_job_id} until terminal state
     const pollUrl = `${normalizedBase}/jobs/${backendJobId}`;
-    console.log(`Job ${jobId}: backend job created → ${backendJobId}, polling at ${pollUrl}`);
+    console.log(`Job ${jobId}: backend job created, polling started`);
     const pollStart = Date.now();
 
     while (true) {
@@ -266,12 +256,16 @@ async function processJob(supabase: any, jobId: string) {
       if (status === "completed") {
         const validation = validateCompletedResult(isRecord(backendJob) ? backendJob.result : undefined);
         if (!validation.valid) {
-          console.error(`Job ${jobId}: invalid completed backend result`, {
-            reason: validation.reason,
-            envelopeKeys: isRecord(backendJob) ? Object.keys(backendJob) : [],
-            resultPreview: previewValue(isRecord(backendJob) ? backendJob.result : backendJob),
-          });
-          throw new Error(`Backend returned completed but with invalid result structure: ${validation.reason}`);
+          console.error(`Job ${jobId}: incompatible_result (${validation.reason})`);
+          await supabase.from("extract_jobs").update({
+            status: "failed",
+            error_code: "incompatible_result",
+            error_message:
+              "Das Ergebnis entspricht nicht dem unterstützten Backend-Vertrag.",
+            last_error: `incompatible_result: ${validation.reason}`,
+            failed_at: new Date().toISOString(),
+          }).eq("id", jobId);
+          break;
         }
 
         await supabase.from("extract_jobs").update({
@@ -283,23 +277,36 @@ async function processJob(supabase: any, jobId: string) {
         break;
       }
 
-      if (status === "failed" || status === "timed_out") {
+      if (status === "failed" || status === "timed_out" || status === "interrupted") {
+        // Public error surface: only `code` and `message`. Internal `details`
+        // are never promoted to a user-facing message.
         const lastError = isRecord(backendJob) ? backendJob.last_error : undefined;
-        const errorMessage = typeof lastError === "object" && lastError && "details" in lastError
-          ? String(lastError.details)
-          : (isRecord(backendJob) && typeof backendJob.error_message === "string"
-              ? backendJob.error_message
-              : "Backend processing failed");
+        const publicCode = isRecord(lastError) && typeof lastError.code === "string"
+          ? lastError.code
+          : isRecord(lastError) && typeof lastError.type === "string"
+            ? lastError.type
+            : status === "timed_out"
+              ? "timeout"
+              : status === "interrupted"
+                ? "interrupted"
+                : "processing_error";
+        const publicMessage = isRecord(lastError) && typeof lastError.message === "string"
+          ? lastError.message
+          : status === "timed_out"
+            ? "Die Analyse hat das Zeitlimit überschritten. Bitte erneut versuchen."
+            : status === "interrupted"
+              ? "Die Analyse wurde unterbrochen. Bitte erneut versuchen."
+              : "Die Analyse ist fehlgeschlagen. Bitte erneut versuchen.";
 
         await supabase.from("extract_jobs").update({
-          status: "failed",
-          error_code: isRecord(lastError) && typeof lastError.type === "string" ? lastError.type : "processing_error",
-          error_message: errorMessage,
-          last_error: typeof lastError === "object" ? JSON.stringify(lastError) : errorMessage,
+          status,
+          error_code: publicCode,
+          error_message: publicMessage,
+          last_error: publicCode,
           failed_at: new Date().toISOString(),
         }).eq("id", jobId);
 
-        console.error(`Job ${jobId} failed: ${errorMessage}`);
+        console.error(`Job ${jobId} terminal status=${status}, code=${publicCode}`);
         break;
       }
 
