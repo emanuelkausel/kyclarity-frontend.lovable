@@ -165,7 +165,7 @@ const Index = () => {
     setStatus("analyzing");
     setCurrentPhase("uploading");
     setStatusMessage(t.status.uploading);
-    setExtractedData(null);
+    setModel(null);
     setError(null);
 
     // Log both consents BEFORE upload (immutable audit trail)
@@ -186,7 +186,7 @@ const Index = () => {
 
     try {
       const result = await extractDocuments(selectedFiles, handlePhaseChange);
-      setExtractedData(result.data);
+      setModel(result.model);
       setStatus("success");
       setCurrentPhase("completed");
       setStatusMessage(t.status.extractionSuccess);
@@ -208,7 +208,7 @@ const Index = () => {
   const handleReset = () => {
     setStatus("idle");
     setSelectedFiles([]);
-    setExtractedData(null);
+    setModel(null);
     setError(null);
     setStatusMessage("");
     setCurrentPhase(undefined);
@@ -222,16 +222,23 @@ const Index = () => {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      const validated = validateKycData(parsed);
+      // JSON import uses the exact same adapter as the API path.
+      const canonical = validateExtraction(parsed);
 
-      setExtractedData(validated as ExtractResponse);
+      setModel(canonical);
       setStatus("success");
       setStatusMessage(t.jsonImport.success);
       toast.success(t.jsonImport.successToast);
     } catch (err) {
-      console.error("JSON import failed");
-      const message = err instanceof Error ? err.message : t.jsonImport.error;
-      toast.error(message);
+      console.error("JSON import rejected");
+      const incompatible = err instanceof Error && err.name === "IncompatibleResultError";
+      toast.error(
+        incompatible
+          ? language === "de"
+            ? "Diese Datei entspricht nicht dem unterstützten Backend-Vertrag."
+            : "This file does not match the supported backend contract."
+          : t.jsonImport.error,
+      );
     }
 
     if (jsonInputRef.current) jsonInputRef.current.value = "";
