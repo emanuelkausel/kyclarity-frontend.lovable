@@ -262,7 +262,7 @@ export async function extractDocuments(
 
     if (status === "completed") {
       const result = readCompletedResult(isRecord(job) ? job.result : null, job_id);
-      if (!result.ok) {
+      if ("error" in result) {
         onPhaseChange?.("failed");
         console.error(`[extractDocuments] completed job rejected: ${result.error.code}`);
         throw result.error;

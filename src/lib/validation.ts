@@ -44,7 +44,7 @@ export function safeJsonParse(jsonString: string): unknown {
 /** Validate + canonicalize any extraction payload (API response or JSON import). */
 export function validateExtraction(data: unknown): CanonicalExtraction {
   const result = adaptExtraction(data);
-  if (!result.ok) {
+  if ("reason" in result) {
     throw new IncompatibleResultError(result.reason);
   }
   return result.model;
