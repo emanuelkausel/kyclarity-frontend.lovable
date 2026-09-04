@@ -548,15 +548,25 @@ export function adaptExtraction(input: unknown): AdapterResult {
   const other = hasOtherSubstance(raw);
   const componentCount = [corporate, identity, other].filter(Boolean).length;
 
+  let legacyKind: DocumentResultType | null = null;
+
   if (legacy) {
-    // Legacy single-target corporate contract
-    if (!Array.isArray(raw.entities) || !Array.isArray(raw.relationships)) {
-      return { ok: false, code: "incompatible_result", reason: "legacy_missing_graph_arrays" };
+    if (componentCount > 1) {
+      return { ok: false, code: "incompatible_result", reason: "legacy_multiple_components" };
     }
-    if (identity || other) {
-      return { ok: false, code: "incompatible_result", reason: "legacy_with_current_components" };
+    if (identity) {
+      legacyKind = "identity";
+    } else if (other) {
+      legacyKind = "other";
+    } else {
+      // Legacy single-target corporate contract
+      if (!Array.isArray(raw.entities) || !Array.isArray(raw.relationships)) {
+        return { ok: false, code: "incompatible_result", reason: "legacy_missing_graph_arrays" };
+      }
+      legacyKind = "corporate";
     }
   } else {
+
     const drt = raw.document_result_type as DocumentResultType;
     if (drt === "mixed") {
       if (componentCount < 2) {
