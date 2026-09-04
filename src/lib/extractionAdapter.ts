@@ -591,7 +591,7 @@ export function adaptExtraction(input: unknown): AdapterResult {
 
   const targets: CanonicalTarget[] = [];
 
-  if (legacy) {
+  if (legacy && legacyKind === "corporate") {
     targets.push({
       targetScopeId: LEGACY_SINGLE_TARGET_SCOPE_ID,
       targetEntityId: raw.ubo_analysis?.target_entity_id ?? raw.graph?.target_entity_id ?? null,
@@ -615,7 +615,7 @@ export function adaptExtraction(input: unknown): AdapterResult {
         uboAnalysis: !!raw.ubo_analysis,
       },
     });
-  } else if (corporate) {
+  } else if (!legacy && corporate) {
     const c = raw.corporate_result;
     const nestedTargets = c?.targets ?? raw.targets;
 
@@ -722,7 +722,8 @@ export function adaptExtraction(input: unknown): AdapterResult {
       : null);
 
   const model: CanonicalExtraction = {
-    documentResultType: (raw.document_result_type as DocumentResultType) ?? "corporate",
+    documentResultType:
+      (raw.document_result_type as DocumentResultType | undefined) ?? legacyKind ?? "corporate",
     components: { corporate, identity, other },
     targets,
     documents,
