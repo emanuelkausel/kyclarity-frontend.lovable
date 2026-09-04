@@ -2,24 +2,25 @@ import { motion } from "framer-motion";
 import { Building2, Users, TrendingUp, AlertTriangle, HelpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { ExtractResponse } from "@/lib/types";
+import type { DashboardMetrics } from "@/lib/extractionSelectors";
 import type { Severity } from "@/lib/quality";
 
 interface ResultDashboardProps {
-  data: ExtractResponse;
+  /** Metrics of the ACTIVE target only. */
+  metrics: DashboardMetrics;
   severity?: Severity;
 }
 
-export const ResultDashboard = ({ data, severity = "normal" }: ResultDashboardProps) => {
+export const ResultDashboard = ({ metrics, severity = "normal" }: ResultDashboardProps) => {
   const { language } = useLanguage();
   const de = language === "de";
 
-  const entityCount = data.entities.length;
-  const relationshipCount = data.relationships.length;
-  const uboCount = data.ubo_analysis?.ubo_list?.length ?? 0;
+  const entityCount = metrics.entityCount;
+  const relationshipCount = metrics.relationshipCount;
+  const uboCount = metrics.uboCount;
 
-  // Use backend-provided top-level confidence directly — no client-side aggregation
-  const backendConfidence = data.confidence;
+  // Use backend-provided confidence directly — no client-side aggregation
+  const backendConfidence = metrics.confidence ?? undefined;
   const confidenceLabel = backendConfidence === "high" ? (de ? "Hoch" : "High")
     : backendConfidence === "medium" ? (de ? "Mittel" : "Medium")
     : backendConfidence === "low" ? (de ? "Niedrig" : "Low")
@@ -28,6 +29,7 @@ export const ResultDashboard = ({ data, severity = "normal" }: ResultDashboardPr
     : backendConfidence === "medium" ? "text-amber-600"
     : backendConfidence === "low" ? "text-destructive"
     : "text-muted-foreground";
+
 
   const cards = [
     {
