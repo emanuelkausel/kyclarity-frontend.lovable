@@ -430,7 +430,9 @@ describe("job status and error handling", () => {
 });
 
 describe("logging hygiene", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("does not log sensitive canary values when rejecting payloads", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
