@@ -173,3 +173,17 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+// Canonical frontend model (single source of truth for extraction results)
+export type {
+  CanonicalExtraction,
+  CanonicalTarget,
+  CanonicalDocument,
+  CanonicalDossier,
+  CanonicalIdentity,
+  CanonicalIdentityHolder,
+  CanonicalIdentityDocument,
+  CanonicalOther,
+  CanonicalComponents,
+  AdapterResult,
+} from "./extractionAdapter";
