@@ -941,7 +941,7 @@ BEGIN
     AND candidate.status IN ('completed', 'failed', 'timed_out', 'interrupted')
   ORDER BY candidate.updated_at, candidate.id
   LIMIT bounded_limit * 8
-  ON CONFLICT (job_id) DO NOTHING;
+  ON CONFLICT ON CONSTRAINT extract_job_cleanup_queue_pkey DO NOTHING;
 
   RETURN QUERY
   WITH candidates AS (

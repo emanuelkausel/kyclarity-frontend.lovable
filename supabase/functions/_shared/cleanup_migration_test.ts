@@ -467,6 +467,23 @@ Deno.test("cleanup database maintenance updates are bounded batches", () => {
   }
 });
 
+Deno.test("cleanup repair disambiguates its conflict target from the table return column", () => {
+  const claim = section(
+    "create or replace function public.claim_extract_job_cleanup(",
+    "create or replace function public.complete_extract_job_storage_cleanup(",
+  );
+  assert(
+    claim.includes(
+      "on conflict on constraint extract_job_cleanup_queue_pkey do nothing",
+    ),
+    "cleanup repair must name the queue primary key constraint explicitly",
+  );
+  assert(
+    !claim.includes("on conflict (job_id)"),
+    "RETURNS TABLE job_id makes an unqualified conflict target ambiguous in PL/pgSQL",
+  );
+});
+
 Deno.test("every historical and future ownerless row is immediately terminal and minimized", () => {
   assertIncludes(
     "before insert or update on public.extract_jobs for each row execute function public.minimize_ownerless_extract_job()",
@@ -606,7 +623,9 @@ Deno.test("all queue paths derive retention from semantic terminal time, never r
     "re-running migration backfill must preserve an existing deadline",
   );
   assert(
-    repair.includes("on conflict (job_id) do nothing"),
+    repair.includes(
+      "on conflict on constraint extract_job_cleanup_queue_pkey do nothing",
+    ),
     "re-running repair must preserve an existing deadline",
   );
   assert(
