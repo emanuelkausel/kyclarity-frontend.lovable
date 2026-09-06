@@ -72,7 +72,7 @@ describe("public extraction trust boundaries", () => {
       error: {
         code: "incompatible_result",
         message:
-          "Das Ergebnis entspricht nicht dem unterstützten Backend-Vertrag und kann nicht angezeigt werden.",
+          "Das gespeicherte Ergebnis ist nicht mehr kompatibel. Bitte starte die Verarbeitung der Dokumente erneut.",
         requestId: JOB_ID,
       },
     });

@@ -12,6 +12,7 @@ import untypedMetadataFixture from "../../tests/fixtures/public_contract/untyped
 import {
   adaptExtraction,
   CurrentExtractionSchema,
+  RawUboAnalysisSchema,
   validatedExtractionExport,
   type CanonicalExtraction,
 } from "./extractionAdapter";
@@ -21,7 +22,7 @@ import { isSubstantiveCurrentComponent } from "./extractionContract";
  * Every positive Current/public payload in this file comes directly from the
  * JSON fixtures above. scripts/validate_current_contract_fixtures.py proves
  * those files with ExtractionResultContract.model_validate_json at backend commit
- * 2bdd3bc725cfa4367fed5668d3c0a4bcdb7428c7.
+ * 7a40cfd7ac7384d8d145389faa2853b68d1166ae.
  *
  * Inline positive payloads below are deliberately Legacy-only. Invalid Current
  * cases are mutations of one of the backend-validated fixtures.
@@ -41,6 +42,202 @@ function asRecord(value: unknown): JsonRecord {
     throw new Error("expected object fixture");
   }
   return value as JsonRecord;
+}
+
+function correctnessV2CorporateFixture(): JsonRecord {
+  const payload = clone(corporateFixture) as unknown as JsonRecord;
+  const corporate = asRecord(payload.corporate_result);
+  const rootTarget = asRecord((payload.targets as unknown[])[0]);
+  const corporateTarget = asRecord((corporate.targets as unknown[])[0]);
+  const uboCopies = [
+    asRecord(payload.ubo_analysis),
+    asRecord(corporate.ubo_analysis),
+    asRecord(rootTarget.ubo_analysis),
+    asRecord(corporateTarget.ubo_analysis),
+  ];
+  for (const ubo of uboCopies) {
+    Object.assign(ubo, {
+      fallback_candidates: [],
+      direct_ownership_layer_complete: true,
+      ultimate_ownership_chain_complete: true,
+      resolved_direct_ownership_percent: 100,
+      resolved_ultimate_ownership_percent: 100,
+      unresolved_upstream_entities: [],
+      ubo_resolution_status: "determined",
+    });
+  }
+  rootTarget.result_status = "complete";
+  corporateTarget.result_status = "complete";
+
+  const documentMetadata = {
+    document_kind: "commercial_register_excerpt",
+    issued_at: null,
+    as_of_date: "2026-09-01",
+    registration_date: null,
+    is_historical: false,
+    freshness_status: "current",
+    freshness_age_days: 5,
+    source_label: "Synthetic commercial register excerpt",
+  };
+  Object.assign(asRecord((payload.documents as unknown[])[0]), documentMetadata);
+  Object.assign(asRecord((corporate.documents as unknown[])[0]), documentMetadata);
+
+  const dossierSummary = {
+    result_scope_count: 1,
+    result_status: "complete",
+    result_counts: { complete: 1, partial: 0, review: 0, failed: 0 },
+    confidence_counts: { high: 1, medium: 0, low: 0, unknown: 0 },
+  };
+  Object.assign(asRecord(payload.dossier), dossierSummary);
+  Object.assign(asRecord(corporate.dossier), dossierSummary);
+  return payload;
+}
+
+function replaceSyntheticFixtureValues<T>(value: T, replacements: [string, string][]): T {
+  let serialized = JSON.stringify(value);
+  for (const [source, replacement] of replacements) {
+    serialized = serialized.split(source).join(replacement);
+  }
+  return JSON.parse(serialized) as T;
+}
+
+function correctnessV2MultiTargetFixture(): JsonRecord {
+  const payload = correctnessV2CorporateFixture();
+  const corporate = asRecord(payload.corporate_result);
+  const firstTarget = asRecord((corporate.targets as unknown[])[0]);
+  const firstDocument = asRecord((corporate.documents as unknown[])[0]);
+  const secondTarget = replaceSyntheticFixtureValues(clone(firstTarget), [
+    ["document-synthetic-corporate-1", "document-synthetic-corporate-2"],
+    ["corporate-company-synthetic-target-1", "corporate-company-synthetic-target-2"],
+    ["corporate-person-synthetic-owner-1", "corporate-person-synthetic-owner-2"],
+    ["corporate-relationship-synthetic-owns-1", "corporate-relationship-synthetic-owns-2"],
+    [
+      "corporate-relationship-synthetic-shareholder-role-1",
+      "corporate-relationship-synthetic-shareholder-role-2",
+    ],
+    ["Synthetic Target Company", "Synthetic Open Chain Company"],
+    ["synthetic target company", "synthetic open chain company"],
+    ["Synthetic Target Co", "Synthetic Open Chain Co"],
+    ["Synthetic Corporate Owner", "Synthetic Partial Owner"],
+    ["synthetic corporate owner", "synthetic partial owner"],
+    ["SYNTHETIC-REG-0001", "SYNTHETIC-REG-0002"],
+    ["synthetic-corporate-register.txt", "synthetic-open-chain-register.txt"],
+  ]);
+  const secondDocument = replaceSyntheticFixtureValues(clone(firstDocument), [
+    ["document-synthetic-corporate-1", "document-synthetic-corporate-2"],
+    ["corporate-company-synthetic-target-1", "corporate-company-synthetic-target-2"],
+    ["synthetic-corporate-register.txt", "synthetic-open-chain-register.txt"],
+    ["Synthetic commercial register excerpt", "Synthetic partial register excerpt"],
+  ]);
+
+  const secondUbo = asRecord(secondTarget.ubo_analysis);
+  for (const listName of ["ubo_list", "ownership_ubos"] as const) {
+    asRecord((secondUbo[listName] as unknown[])[0]).total_effective_ownership_percent = 60;
+  }
+  asRecord((secondUbo.chains as unknown[])[0]).effective_ownership_percent = 60;
+  Object.assign(secondUbo, {
+    direct_ownership_layer_complete: false,
+    ultimate_ownership_chain_complete: false,
+    resolved_direct_ownership_percent: 60,
+    resolved_ultimate_ownership_percent: 60,
+    unresolved_upstream_entities: ["Unresolved 40% ownership branch"],
+    ubo_resolution_status: "partial",
+  });
+  const ownership = (secondTarget.relationships as unknown[])
+    .map(asRecord)
+    .find((relationship) => relationship.type === "owns");
+  if (ownership == null) throw new Error("expected synthetic ownership relationship");
+  const partialOwnershipEvidence =
+    "Synthetic Partial Owner holds 60 percent; the remaining branch is unresolved.";
+  Object.assign(ownership, {
+    ownership_percent: 60,
+    amount: 6000,
+    paid_amount: 6000,
+    evidence_text: partialOwnershipEvidence,
+  });
+  asRecord((ownership.evidence_references as unknown[])[0]).evidence_text =
+    partialOwnershipEvidence;
+  Object.assign(asRecord(secondTarget.quality), {
+    confidence: "medium",
+    evidence_coverage: "partial",
+  });
+  secondTarget.result_status = "partial";
+  Object.assign(secondDocument, {
+    as_of_date: "2025-03-15",
+    freshness_status: "stale",
+    freshness_age_days: 540,
+    source_label: "Synthetic partial register excerpt",
+  });
+
+  corporate.entities = [
+    ...clone(firstTarget.entities as unknown[]),
+    ...clone(secondTarget.entities as unknown[]),
+  ];
+  corporate.relationships = [
+    ...clone(firstTarget.relationships as unknown[]),
+    ...clone(secondTarget.relationships as unknown[]),
+  ];
+  corporate.targets = [firstTarget, secondTarget];
+  corporate.documents = [firstDocument, secondDocument];
+  corporate.graph = {
+    ...asRecord(corporate.graph),
+    target_entity_id: null,
+    target_resolution_status: "multiple_targets",
+    target_candidates: [
+      clone((asRecord(firstTarget.graph).target_candidates as unknown[])[0]),
+      clone((asRecord(secondTarget.graph).target_candidates as unknown[])[0]),
+    ],
+    global_graph_status: "multi_target_dossier",
+    connected_subgraph_only: false,
+  };
+  corporate.ubo_analysis = {
+    fallback_candidates: [],
+    direct_ownership_layer_complete: false,
+    ultimate_ownership_chain_complete: false,
+    resolved_direct_ownership_percent: 0,
+    resolved_ultimate_ownership_percent: 0,
+    unresolved_upstream_entities: [],
+    ubo_resolution_status: "unresolved",
+  };
+  Object.assign(asRecord(corporate.quality), {
+    confidence: "medium",
+    evidence_coverage: "partial",
+  });
+  Object.assign(asRecord(corporate.dossier), {
+    source_document_ids: [
+      "document-synthetic-corporate-1",
+      "document-synthetic-corporate-2",
+    ],
+    target_entity_ids: [
+      "corporate-company-synthetic-target-1",
+      "corporate-company-synthetic-target-2",
+    ],
+    target_scope_ids: [
+      "corporate-company-synthetic-target-1",
+      "corporate-company-synthetic-target-2",
+    ],
+    target_count: 2,
+    entity_count: (corporate.entities as unknown[]).length,
+    relationship_count: (corporate.relationships as unknown[]).length,
+    result_scope_count: 2,
+    result_status: "mixed",
+    result_counts: { complete: 1, partial: 1, review: 0, failed: 0 },
+    confidence_counts: { high: 1, medium: 1, low: 0, unknown: 0 },
+  });
+
+  for (const field of [
+    "entities",
+    "relationships",
+    "graph",
+    "ubo_analysis",
+    "quality",
+    "documents",
+    "targets",
+    "dossier",
+  ] as const) {
+    payload[field] = clone(corporate[field]);
+  }
+  return payload;
 }
 
 function ok(input: unknown): CanonicalExtraction {
@@ -260,37 +457,19 @@ describe("explicit Current/Legacy contract union", () => {
 });
 
 describe("Current variant preservation", () => {
-  it("keeps a Pydantic-substantive empty Corporate dossier visible without creating sibling components", () => {
-    const model = ok(clone(minimalCurrentCorporateDossierFixture));
-
-    expect(model.contract).toBe("current");
-    expect(model.documentResultType).toBe("corporate");
-    expect(model.components).toEqual({ corporate: true, identity: false, other: false });
-    expect(model.corporate).not.toBeNull();
-    expect(model.dossier).toMatchObject({
-      scope: "all_documents",
-      sourceDocumentIds: [],
-      targetEntityIds: [],
-      targetScopeIds: [],
-      unresolvedSourceDocumentIds: [],
-      targetCount: 0,
-      entityCount: 0,
-      relationshipCount: 0,
-    });
-    expect(model.identity).toBeNull();
-    expect(model.other).toBeNull();
-    expect(validatedExtractionExport(model)).toEqual(minimalCurrentCorporateDossierFixture);
+  it("does not treat a default-only Corporate dossier as a substantive result", () => {
+    expect(reject(clone(minimalCurrentCorporateDossierFixture))).toMatch(/^schema_violation/);
   });
 
   it.each([
     ["corporate", corporateFixture.corporate_result, true],
     ["identity", identityFixture.identity_result, true],
     ["other", otherFixture.other_result, true],
-    ["corporate", minimalCurrentCorporateDossierFixture.corporate_result, true],
+    ["corporate", minimalCurrentCorporateDossierFixture.corporate_result, false],
     ["identity", minimalCurrentCorporateDossierFixture.identity_result, false],
     ["other", minimalCurrentCorporateDossierFixture.other_result, false],
   ] as const)(
-    "matches Pydantic substance for the backend-validated %s component",
+    "matches pinned Pydantic substance for the %s component",
     (component, value, expected) => {
       expect(isSubstantiveCurrentComponent(component, value)).toBe(expected);
     },
@@ -419,6 +598,136 @@ describe("Current variant preservation", () => {
     expect(raw.partial).toBe(false);
     expect(model.partial).toBe(false);
     expect(model.evidenceStrength).toBe("strong");
+  });
+
+  it("accepts and preserves the complete correctness-v2 corporate extension", () => {
+    const payload = correctnessV2CorporateFixture();
+    const model = ok(payload);
+    const raw = model.raw as unknown as JsonRecord;
+    const corporate = asRecord(raw.corporate_result);
+    const target = asRecord((corporate.targets as unknown[])[0]);
+    const ubo = asRecord(target.ubo_analysis);
+    const document = asRecord((corporate.documents as unknown[])[0]);
+    const dossier = asRecord(corporate.dossier);
+
+    expect(ubo).toMatchObject({
+      fallback_candidates: [],
+      direct_ownership_layer_complete: true,
+      ultimate_ownership_chain_complete: true,
+      resolved_direct_ownership_percent: 100,
+      resolved_ultimate_ownership_percent: 100,
+      unresolved_upstream_entities: [],
+      ubo_resolution_status: "determined",
+    });
+    expect(target.result_status).toBe("complete");
+    expect(document).toMatchObject({
+      document_kind: "commercial_register_excerpt",
+      issued_at: null,
+      as_of_date: "2026-09-01",
+      registration_date: null,
+      is_historical: false,
+      freshness_status: "current",
+      freshness_age_days: 5,
+      source_label: "Synthetic commercial register excerpt",
+    });
+    expect(dossier).toMatchObject({
+      result_scope_count: 1,
+      result_status: "complete",
+      result_counts: { complete: 1, partial: 0, review: 0, failed: 0 },
+      confidence_counts: { high: 1, medium: 0, low: 0, unknown: 0 },
+    });
+    expect(validatedExtractionExport(model)).toEqual(payload);
+  });
+
+  it("accepts a target-local multi-target result with a partial open UBO branch", () => {
+    const payload = correctnessV2MultiTargetFixture();
+    const parsed = CurrentExtractionSchema.safeParse(payload);
+    expect(parsed.success, parsed.success ? undefined : JSON.stringify(parsed.error.issues)).toBe(true);
+    const model = ok(payload);
+    const raw = asRecord(model.raw);
+    const corporate = asRecord(raw.corporate_result);
+    const globalUbo = asRecord(corporate.ubo_analysis);
+
+    expect(model.targets).toHaveLength(2);
+    expect(model.targets[0]).toMatchObject({
+      targetEntityId: "corporate-company-synthetic-target-1",
+      resultStatus: "complete",
+    });
+    expect(model.targets[1]).toMatchObject({
+      targetEntityId: "corporate-company-synthetic-target-2",
+      resultStatus: "partial",
+    });
+    expect(model.targets[1].uboAnalysis).toMatchObject({
+      ubo_resolution_status: "partial",
+      direct_ownership_layer_complete: false,
+      ultimate_ownership_chain_complete: false,
+      resolved_direct_ownership_percent: 60,
+      resolved_ultimate_ownership_percent: 60,
+      unresolved_upstream_entities: ["Unresolved 40% ownership branch"],
+    });
+    expect(globalUbo).toMatchObject({
+      ubo_resolution_status: "unresolved",
+    });
+    expect(globalUbo.ubo_list).toBeUndefined();
+    expect(model.dossier).toMatchObject({
+      resultScopeCount: 2,
+      resultStatus: "mixed",
+      resultCounts: { complete: 1, partial: 1, review: 0, failed: 0 },
+      confidenceCounts: { high: 1, medium: 1, low: 0, unknown: 0 },
+    });
+    expect(validatedExtractionExport(model)).toEqual(payload);
+  });
+
+  it("preserves omission of additive correctness-v2 fields in older payloads", () => {
+    const payload = clone(corporateFixture);
+    const model = ok(payload);
+    const raw = asRecord(model.raw);
+    const corporate = asRecord(raw.corporate_result);
+    const target = asRecord((corporate.targets as unknown[])[0]);
+    const ubo = asRecord(target.ubo_analysis);
+    const dossier = asRecord(corporate.dossier);
+
+    expect(Object.prototype.hasOwnProperty.call(ubo, "ubo_resolution_status")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(ubo, "ultimate_ownership_chain_complete")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(dossier, "result_status")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(dossier, "result_counts")).toBe(false);
+    expect(validatedExtractionExport(model)).toEqual(payload);
+  });
+
+  it("accepts fallback candidates only as non-finalized candidates", () => {
+    const candidate = {
+      person_name: "Synthetic Candidate",
+      canonical_name: "synthetic candidate",
+      total_effective_ownership_percent: null,
+      control_basis: ["senior_managing_official_fallback_candidate"],
+      chains: [],
+      is_fallback_ubo: false,
+      confidence: "medium",
+      ubo_entity_id: null,
+      confidence_dimensions: null,
+    };
+    expect(RawUboAnalysisSchema.safeParse({
+      fallback_candidates: [candidate],
+      ubo_resolution_status: "fallback_candidate",
+    }).success).toBe(true);
+    expect(RawUboAnalysisSchema.safeParse({
+      fallback_candidates: [{ ...candidate, is_fallback_ubo: true }],
+      ubo_resolution_status: "fallback_candidate",
+    }).success).toBe(false);
+    expect(RawUboAnalysisSchema.safeParse({
+      fallback_candidates: [candidate],
+      ubo_list: [candidate],
+      ubo_resolution_status: "fallback_candidate",
+    }).success).toBe(false);
+  });
+
+  it("does not make an empty Current component substantive from the new UBO default", () => {
+    expect(isSubstantiveCurrentComponent("other", {
+      ubo_analysis: { ubo_resolution_status: "unresolved" },
+    })).toBe(false);
+    expect(isSubstantiveCurrentComponent("corporate", {
+      dossier: { scope: "all_documents", result_status: "empty" },
+    })).toBe(false);
   });
 
   it("keeps registry_check typed, scoped and provenance-rich", () => {
@@ -719,10 +1028,10 @@ describe("backend-equivalent Current rejection rules", () => {
     expect(reject(payload)).toMatch(/^schema_violation/);
   });
 
-  it("rejects an empty dossier object where Pydantic fills a substantive root scope", () => {
+  it("accepts an empty root dossier where Pydantic excludes every default", () => {
     const payload = clone(otherFixture) as unknown as JsonRecord;
     payload.dossier = {};
-    expect(reject(payload)).toMatch(/^schema_violation/);
+    expect(validatedExtractionExport(ok(payload))).toEqual(payload);
   });
 
   it("rejects a Pydantic-nonempty dossier stub duplicated above a Mixed corporate component", () => {
@@ -807,6 +1116,69 @@ describe("backend-equivalent Current rejection rules", () => {
     payload.corporate_result.graph.target_candidates[0].registration_number = "2";
     payload.targets[0].entities[1].registration_number = "²";
     payload.corporate_result.targets[0].entities[1].registration_number = "²";
+    expect(reject(payload)).toMatch(/^schema_violation/);
+  });
+
+  it("rejects contradictory correctness-v2 UBO completeness", () => {
+    const payload = correctnessV2CorporateFixture();
+    const corporate = asRecord(payload.corporate_result);
+    for (const ubo of [
+      asRecord(payload.ubo_analysis),
+      asRecord(corporate.ubo_analysis),
+      asRecord(asRecord((payload.targets as unknown[])[0]).ubo_analysis),
+      asRecord(asRecord((corporate.targets as unknown[])[0]).ubo_analysis),
+    ]) {
+      ubo.resolved_ultimate_ownership_percent = 50;
+    }
+    expect(reject(payload)).toMatch(/^schema_violation/);
+  });
+
+  it("rejects a UBO item bound to a non-person entity", () => {
+    const payload = correctnessV2CorporateFixture();
+    const corporate = asRecord(payload.corporate_result);
+    for (const ubo of [
+      asRecord(payload.ubo_analysis),
+      asRecord(corporate.ubo_analysis),
+      asRecord(asRecord((payload.targets as unknown[])[0]).ubo_analysis),
+      asRecord(asRecord((corporate.targets as unknown[])[0]).ubo_analysis),
+    ]) {
+      for (const listName of ["ubo_list", "ownership_ubos"] as const) {
+        asRecord((ubo[listName] as unknown[])[0]).ubo_entity_id =
+          "corporate-company-synthetic-target-1";
+      }
+    }
+    expect(reject(payload)).toMatch(/^schema_violation/);
+  });
+
+  it("rejects contradictory formation-document history and impossible dates", () => {
+    const payload = correctnessV2CorporateFixture();
+    const corporate = asRecord(payload.corporate_result);
+    for (const document of [
+      asRecord((payload.documents as unknown[])[0]),
+      asRecord((corporate.documents as unknown[])[0]),
+    ]) {
+      document.document_class = "formation_deed";
+      document.document_kind = "formation_deed";
+      document.is_historical = false;
+      document.freshness_status = "current";
+      document.as_of_date = "2026-02-30";
+    }
+    expect(reject(payload)).toMatch(/^schema_violation/);
+  });
+
+  it("rejects a dossier distribution that contradicts its target", () => {
+    const payload = correctnessV2CorporateFixture();
+    const corporate = asRecord(payload.corporate_result);
+    for (const dossier of [asRecord(payload.dossier), asRecord(corporate.dossier)]) {
+      dossier.result_status = "review";
+      dossier.result_counts = { complete: 0, partial: 0, review: 1, failed: 0 };
+    }
+    expect(reject(payload)).toMatch(/^schema_violation/);
+  });
+
+  it("rejects a mismatched additive UBO root mirror", () => {
+    const payload = correctnessV2CorporateFixture();
+    asRecord(payload.ubo_analysis).resolved_ultimate_ownership_percent = 99.75;
     expect(reject(payload)).toMatch(/^schema_violation/);
   });
 });

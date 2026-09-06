@@ -13,6 +13,7 @@ import {
   shouldShowCorporateResultPresence,
 } from "@/components/CorporateResultPresence";
 import { TargetSelector } from "@/components/TargetSelector";
+import { CorporateScopePanel } from "@/components/CorporateScopePanel";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
 import { ResultDashboard } from "@/components/ResultDashboard";
@@ -40,6 +41,7 @@ import {
   getActiveCorporateView,
   getActiveRegistryCheck,
   getActiveTarget,
+  getActiveTargetDocuments,
   getDashboardMetrics,
   getFirmenakteSubject,
   getTargetOptions,
@@ -125,6 +127,7 @@ const Index = () => {
   }, []);
 
   const activeTarget = useMemo(() => getActiveTarget(model), [model]);
+  const activeTargetDocuments = useMemo(() => getActiveTargetDocuments(model), [model]);
   const corporateView = useMemo(() => getActiveCorporateView(model), [model]);
   const targetOptions = useMemo(() => getTargetOptions(model), [model]);
   const showTargetSelector = hasMultipleTargets(model);
@@ -146,12 +149,34 @@ const Index = () => {
   const showOther = visibleComponents.other;
   const showCorporatePresence = shouldShowCorporateResultPresence(model);
 
-  // Derive quality info from the active target (falls back to root quality)
+  // Corporate quality is target-local. The dossier/root rating is never used
+  // as a substitute while a target selection is pending.
   const quality: QualityInfo | null = useMemo(() => {
     if (!model) return null;
-    const source = activeTarget?.quality ?? model.rootQuality;
+    const source = model.components.corporate && model.targets.length > 0
+      ? activeTarget?.quality ?? (activeTarget?.contract === "legacy" ? model.rootQuality : null)
+      : model.rootQuality;
     return extractQuality(source as Record<string, unknown> | null);
   }, [model, activeTarget]);
+
+  const resultMetaSignals = useMemo(() => {
+    if (!model) return null;
+    if (model.components.corporate && model.targets.length > 0) {
+      if (!activeTarget || !corporateView) return null;
+      return {
+        partial: activeTarget.resultStatus === "partial",
+        processing_errors: corporateView.processing_errors,
+        evidence_strength: activeTarget.quality?.evidence_strength ?? null,
+        degraded_mode: activeTarget.quality?.degraded_mode === true,
+      };
+    }
+    return {
+      partial: model.partial,
+      processing_errors: model.processingErrors,
+      evidence_strength: model.evidenceStrength,
+      degraded_mode: model.degradedState,
+    };
+  }, [activeTarget, corporateView, model]);
 
   const severity: Severity = useMemo(() => deriveSeverity(quality), [quality]);
 
@@ -466,8 +491,8 @@ const Index = () => {
       toast.error(
         incompatible
           ? language === "de"
-            ? "Diese Datei entspricht nicht dem unterstützten Backend-Vertrag."
-            : "This file does not match the supported backend contract."
+            ? "Diese Datei ist nicht kompatibel. Bitte verarbeite die Originaldokumente erneut."
+            : "This file is not compatible. Please process the original documents again."
           : t.jsonImport.error,
       );
     }
@@ -601,31 +626,6 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* Result Quality Banner */}
-        <AnimatePresence>
-          {model && status === "success" && quality && (
-            <motion.div {...fadeUp} className="mb-6">
-              <ResultQualityBanner quality={quality} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Backend Meta Signals (partial, processing_errors, evidence_strength) */}
-        <AnimatePresence>
-          {model && status === "success" && (
-            <motion.div {...fadeUp} className="mb-6">
-              <ResultMetaSignals
-                data={{
-                  partial: model.partial,
-                  processing_errors: model.processingErrors,
-                  evidence_strength: model.evidenceStrength,
-                  degraded_mode: model.degradedState,
-                }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Target selection — mandatory whenever the dossier has several targets */}
         <AnimatePresence>
           {model && status === "success" && showTargetSelector && (
@@ -639,6 +639,36 @@ const Index = () => {
           )}
         </AnimatePresence>
 
+        {/* Dossier aggregate and exact source scope of the selected target. */}
+        <AnimatePresence>
+          {model && status === "success" && showCorporate && (model.dossier || activeTarget) && (
+            <motion.div {...fadeUp} className="mb-6">
+              <CorporateScopePanel
+                dossier={model.dossier}
+                target={activeTarget}
+                documents={activeTargetDocuments}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Result quality and warnings are scoped to the selected target. */}
+        <AnimatePresence>
+          {model && status === "success" && quality && (
+            <motion.div {...fadeUp} className="mb-6">
+              <ResultQualityBanner quality={quality} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {model && status === "success" && resultMetaSignals && (
+            <motion.div {...fadeUp} className="mb-6">
+              <ResultMetaSignals data={resultMetaSignals} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <AnimatePresence>
           {model && status === "success" && showCorporate && activeTarget && (
             <motion.div {...fadeUp} className="mb-8">
@@ -648,7 +678,7 @@ const Index = () => {
         </AnimatePresence>
 
         <AnimatePresence>
-          {model && status === "success" && showCorporatePresence && (
+          {model && status === "success" && showCorporatePresence && !model.dossier && (
             <motion.div {...fadeUp} className="mb-8">
               <CorporateResultPresence dossier={model.dossier} />
             </motion.div>

@@ -16,7 +16,7 @@ import {
 
 /*
  * Closed frontend representation of the public extraction DTOs in
- * kyclarity-backend@2bdd3bc725cfa4367fed5668d3c0a4bcdb7428c7.
+ * kyclarity-backend@7a40cfd7ac7384d8d145389faa2853b68d1166ae.
  *
  * Backend source of truth:
  *   api/response_schemas.py
@@ -32,6 +32,23 @@ const nullableNumber = z.number().nullable().optional();
 const nonNegativeInteger = z.number().int().min(0);
 const pydanticDateTimeString = z.string().datetime({ offset: true, local: true });
 const nullablePydanticDateTimeString = pydanticDateTimeString.nullable().optional();
+
+function isIsoCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= daysInMonth[month - 1];
+}
+
+const isoCalendarDateString = z.string().refine(isIsoCalendarDate, {
+  message: "date must use a valid ISO YYYY-MM-DD calendar date",
+});
+const nullableIsoCalendarDateString = isoCalendarDateString.nullable().optional();
 
 const closed = <T extends z.ZodRawShape>(shape: T) => z.object(shape).strict();
 
@@ -73,7 +90,7 @@ const EvidenceReferenceListSchema = z.preprocess(
 export const StatusEventSchema = closed({
   status_type: nullableString,
   status: nullableString,
-  event_date: nullableString,
+  event_date: nullableIsoCalendarDateString,
   source_document_id: nullableString,
   source_file: nullableString,
   page: z.number().int().min(1).nullable().optional(),
@@ -220,7 +237,7 @@ export const AmbiguityDetailSchema = closed({
   message: z.string(),
 });
 
-export const CurrentUboAnalysisSchema = closed({
+const CurrentUboAnalysisBaseSchema = closed({
   target_entity: nullableString,
   target_entity_id: nullableString,
   methodology_version: nullableString,
@@ -229,6 +246,20 @@ export const CurrentUboAnalysisSchema = closed({
   foundation_ubos: z.array(UboItemSchema).optional(),
   control_ubos: z.array(UboItemSchema).optional(),
   fallback_ubos: z.array(UboItemSchema).optional(),
+  fallback_candidates: z.array(UboItemSchema).optional(),
+  direct_ownership_layer_complete: z.boolean().optional(),
+  ultimate_ownership_chain_complete: z.boolean().optional(),
+  resolved_direct_ownership_percent: z.number().min(0).max(100.5).optional(),
+  resolved_ultimate_ownership_percent: z.number().min(0).max(100.5).optional(),
+  unresolved_upstream_entities: z.array(z.string()).optional(),
+  ubo_resolution_status: z.enum([
+    "determined",
+    "partial",
+    "unresolved",
+    "fallback_candidate",
+    "historical_only",
+    "not_applicable",
+  ]).optional(),
   chains: z.array(UboChainSchema).optional(),
   notes: z.array(z.string()).optional(),
   unresolved_ambiguities: z.array(z.string()).optional(),
@@ -240,6 +271,156 @@ export const CurrentUboAnalysisSchema = closed({
   weak_evidence_flags: z.array(z.string()).optional(),
   ambiguity_details: z.array(AmbiguityDetailSchema).optional(),
 });
+
+export const CurrentUboAnalysisSchema = CurrentUboAnalysisBaseSchema.superRefine(
+  (value, context) => {
+    const supplied = (field: string) => Object.prototype.hasOwnProperty.call(value, field);
+    const directComplete = value.direct_ownership_layer_complete ?? false;
+    const ultimateComplete = value.ultimate_ownership_chain_complete ?? false;
+    const resolvedDirect = value.resolved_direct_ownership_percent ?? 0;
+    const resolvedUltimate = value.resolved_ultimate_ownership_percent ?? 0;
+    const unresolvedUpstream = value.unresolved_upstream_entities ?? [];
+
+    if (supplied("direct_ownership_layer_complete") && directComplete &&
+      !(resolvedDirect >= 99.5 && resolvedDirect <= 100.5)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["direct_ownership_layer_complete"],
+        message: "complete direct ownership requires resolved direct ownership near 100 percent",
+      });
+    }
+
+    if (supplied("ultimate_ownership_chain_complete") && ultimateComplete) {
+      if (!directComplete) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ultimate_ownership_chain_complete"],
+          message: "complete ultimate ownership requires a complete direct ownership layer",
+        });
+      }
+      if (!(resolvedUltimate >= 99.5 && resolvedUltimate <= 100.5)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["resolved_ultimate_ownership_percent"],
+          message: "complete ultimate ownership requires resolved ultimate ownership near 100 percent",
+        });
+      }
+      if (unresolvedUpstream.length > 0) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["unresolved_upstream_entities"],
+          message: "complete ultimate ownership cannot contain unresolved upstream entities",
+        });
+      }
+    }
+
+    // Historical stored payloads may omit this additive state entirely.
+    if (!supplied("ubo_resolution_status")) return;
+
+    const finalizedLists = [
+      value.ubo_list,
+      value.ownership_ubos,
+      value.foundation_ubos,
+      value.control_ubos,
+      value.fallback_ubos,
+    ];
+    const hasFinalizedUbo = finalizedLists.some((items) => (items?.length ?? 0) > 0);
+    const candidates = value.fallback_candidates ?? [];
+    const hasCandidates = candidates.length > 0;
+    const resolution = value.ubo_resolution_status;
+
+    if (resolution === "fallback_candidate") {
+      if (!hasCandidates) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fallback_candidates"],
+          message: "fallback_candidate resolution requires at least one fallback candidate",
+        });
+      }
+      if (hasFinalizedUbo || (value.chains?.length ?? 0) > 0) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ubo_resolution_status"],
+          message: "fallback_candidate resolution cannot expose finalized UBO conclusions",
+        });
+      }
+      if (candidates.some((candidate) => candidate.is_fallback_ubo === true)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fallback_candidates"],
+          message: "fallback candidates cannot be marked as finalized fallback UBOs",
+        });
+      }
+    } else if (resolution !== "historical_only" && hasCandidates) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fallback_candidates"],
+        message: "fallback candidates require fallback_candidate or historical_only resolution",
+      });
+    }
+
+    if (resolution === "determined") {
+      const hasCategorizedFinalBasis = [
+        value.ownership_ubos,
+        value.foundation_ubos,
+        value.control_ubos,
+      ].some((items) => (items?.length ?? 0) > 0);
+      if (!hasCategorizedFinalBasis) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ubo_resolution_status"],
+          message: "determined resolution requires a categorized final UBO basis",
+        });
+      }
+      const completenessFields = [
+        "direct_ownership_layer_complete",
+        "ultimate_ownership_chain_complete",
+        "resolved_direct_ownership_percent",
+        "resolved_ultimate_ownership_percent",
+        "unresolved_upstream_entities",
+      ];
+      if (
+        (value.ownership_ubos?.length ?? 0) > 0 &&
+        completenessFields.some(supplied) &&
+        !ultimateComplete
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ultimate_ownership_chain_complete"],
+          message: "determined ownership basis requires a complete ultimate ownership chain",
+        });
+      }
+    }
+
+    if ((resolution === "determined" || resolution === "partial") &&
+      (value.ubo_list?.length ?? 0) === 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["ubo_list"],
+        message: `${resolution} resolution requires a finalized UBO list`,
+      });
+    }
+    if (resolution === "unresolved" &&
+      (hasFinalizedUbo || (value.chains?.length ?? 0) > 0)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["ubo_resolution_status"],
+        message: "unresolved resolution cannot expose finalized UBO conclusions or chains",
+      });
+    }
+    if (resolution === "not_applicable" && (
+      hasFinalizedUbo || hasCandidates || (value.chains?.length ?? 0) > 0 ||
+      directComplete || ultimateComplete || resolvedDirect !== 0 || resolvedUltimate !== 0 ||
+      unresolvedUpstream.length > 0
+    )) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["ubo_resolution_status"],
+        message: "not_applicable resolution cannot expose UBO conclusions",
+      });
+    }
+  },
+);
 
 const PublicProcessingErrorCodeSchema = z.enum([
   "bad_request",
@@ -602,7 +783,7 @@ export const CorporateTargetAliasSchema = closed({
   source_document_id: z.string(),
 });
 
-export const CorporateTargetSchema = closed({
+const CorporateTargetBaseSchema = closed({
   target_entity_id: z.string(),
   target_scope_id: nullableString,
   source_document_ids: z.array(z.string()).optional(),
@@ -613,12 +794,76 @@ export const CorporateTargetSchema = closed({
   ubo_analysis: CurrentUboAnalysisSchema.optional(),
   quality: CurrentQualitySchema.optional(),
   registry_subject: RegistrySubjectSchema.nullable().optional(),
+  result_status: z.enum(["complete", "partial", "review", "failed"]).nullable().optional(),
 });
 
-export const CorporateDocumentSchema = closed({
+export const CorporateTargetSchema = CorporateTargetBaseSchema.superRefine(
+  (value, context) => {
+    const ubo = value.ubo_analysis ?? {};
+    const uboFieldSupplied = (field: string) =>
+      Object.prototype.hasOwnProperty.call(ubo, field);
+    const resolutionIncomplete = uboFieldSupplied("ubo_resolution_status") &&
+      ["partial", "unresolved", "fallback_candidate", "historical_only"]
+        .includes(ubo.ubo_resolution_status ?? "");
+    const unresolvedUpstream = uboFieldSupplied("unresolved_upstream_entities") &&
+      (ubo.unresolved_upstream_entities?.length ?? 0) > 0;
+    const hasOwnershipBasis = (ubo.ownership_ubos?.length ?? 0) > 0 ||
+      (ubo.ubo_list ?? []).some((item) =>
+        (item.control_basis ?? []).some((basis) =>
+          basis === "direct_ownership" || basis === "indirect_ownership"
+        )
+      );
+    const ownershipChainIncomplete = hasOwnershipBasis &&
+      uboFieldSupplied("ultimate_ownership_chain_complete") &&
+      ubo.ultimate_ownership_chain_complete !== true;
+    if (!(resolutionIncomplete || unresolvedUpstream || ownershipChainIncomplete)) return;
+
+    if (Object.prototype.hasOwnProperty.call(value, "result_status") &&
+      value.result_status === "complete") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["result_status"],
+        message: "incomplete UBO resolution cannot have complete target status",
+      });
+    }
+    const quality = value.quality ?? {};
+    if (Object.prototype.hasOwnProperty.call(quality, "evidence_coverage") &&
+      quality.evidence_coverage === "complete") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["quality", "evidence_coverage"],
+        message: "incomplete UBO resolution cannot have complete evidence coverage",
+      });
+    }
+    if (Object.prototype.hasOwnProperty.call(quality, "confidence") &&
+      quality.confidence === "high") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["quality", "confidence"],
+        message: "incomplete UBO resolution cannot have high overall confidence",
+      });
+    }
+  },
+);
+
+const CorporateDocumentBaseSchema = closed({
   source_document_id: z.string(),
   source_file: nullableString,
   document_class: nullableString,
+  document_kind: nullableString,
+  issued_at: nullableIsoCalendarDateString,
+  as_of_date: nullableIsoCalendarDateString,
+  registration_date: nullableIsoCalendarDateString,
+  is_historical: z.boolean().optional(),
+  freshness_status: z.enum([
+    "current",
+    "stale",
+    "historical",
+    "future_dated",
+    "unknown",
+  ]).nullable().optional(),
+  freshness_age_days: nonNegativeInteger.nullable().optional(),
+  source_label: nullableString,
   pipeline: nullableString,
   target_entity_ids: z.array(z.string()).optional(),
   target_scope_ids: z.array(z.string()).optional(),
@@ -626,7 +871,74 @@ export const CorporateDocumentSchema = closed({
   processing_errors: z.array(ProcessingErrorSchema).optional(),
 });
 
-export const CorporateDossierSchema = closed({
+export const CorporateDocumentSchema = CorporateDocumentBaseSchema.superRefine(
+  (value, context) => {
+    const supplied = (field: string) => Object.prototype.hasOwnProperty.call(value, field);
+    const classIsFormation = value.document_class === "formation_deed";
+    const kindIsFormation = value.document_kind === "formation_deed";
+    if (supplied("document_class") && supplied("document_kind") &&
+      classIsFormation !== kindIsFormation) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["document_kind"],
+        message: "formation document_class and document_kind must agree",
+      });
+    }
+
+    const formationIsExplicit =
+      (supplied("document_class") && classIsFormation) ||
+      (supplied("document_kind") && kindIsFormation);
+    if (formationIsExplicit) {
+      if (supplied("is_historical") && value.is_historical !== true) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["is_historical"],
+          message: "formation documents must be historical",
+        });
+      }
+      if (supplied("freshness_status") && value.freshness_status !== "historical") {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["freshness_status"],
+          message: "formation documents must have historical freshness",
+        });
+      }
+    }
+
+    if (supplied("is_historical") && supplied("freshness_status")) {
+      if (value.is_historical === true && value.freshness_status === "current") {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["freshness_status"],
+          message: "historical documents cannot have current freshness",
+        });
+      }
+      if (value.is_historical !== true && value.freshness_status === "historical") {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["freshness_status"],
+          message: "current documents cannot have historical freshness",
+        });
+      }
+    }
+  },
+);
+
+export const CorporateDossierResultCountsSchema = closed({
+  complete: nonNegativeInteger.optional(),
+  partial: nonNegativeInteger.optional(),
+  review: nonNegativeInteger.optional(),
+  failed: nonNegativeInteger.optional(),
+});
+
+export const CorporateDossierConfidenceCountsSchema = closed({
+  high: nonNegativeInteger.optional(),
+  medium: nonNegativeInteger.optional(),
+  low: nonNegativeInteger.optional(),
+  unknown: nonNegativeInteger.optional(),
+});
+
+const CorporateDossierBaseSchema = closed({
   scope: z.literal("all_documents").optional(),
   source_document_ids: z.array(z.string()).optional(),
   target_entity_ids: z.array(z.string()).optional(),
@@ -635,7 +947,52 @@ export const CorporateDossierSchema = closed({
   target_count: nonNegativeInteger.optional(),
   entity_count: nonNegativeInteger.optional(),
   relationship_count: nonNegativeInteger.optional(),
+  result_scope_count: nonNegativeInteger.optional(),
+  result_status: z.enum([
+    "complete",
+    "partial",
+    "review",
+    "failed",
+    "mixed",
+    "empty",
+  ]).optional(),
+  result_counts: CorporateDossierResultCountsSchema.optional(),
+  confidence_counts: CorporateDossierConfidenceCountsSchema.optional(),
 });
+
+function dossierResultStatusFromCounts(
+  counts: z.infer<typeof CorporateDossierResultCountsSchema>,
+): "complete" | "partial" | "review" | "failed" | "mixed" | "empty" {
+  const populated = (["complete", "partial", "review", "failed"] as const)
+    .filter((status) => (counts[status] ?? 0) > 0);
+  if (populated.length === 0) return "empty";
+  return populated.length === 1 ? populated[0] : "mixed";
+}
+
+export const CorporateDossierSchema = CorporateDossierBaseSchema.superRefine(
+  (value, context) => {
+    if (!Object.prototype.hasOwnProperty.call(value, "result_counts")) return;
+    const counts = value.result_counts ?? {};
+    const countedScopes = (counts.complete ?? 0) + (counts.partial ?? 0) +
+      (counts.review ?? 0) + (counts.failed ?? 0);
+    if (Object.prototype.hasOwnProperty.call(value, "result_scope_count") &&
+      countedScopes !== value.result_scope_count) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["result_counts"],
+        message: "dossier result_counts must sum to result_scope_count",
+      });
+    }
+    if (Object.prototype.hasOwnProperty.call(value, "result_status") &&
+      value.result_status !== dossierResultStatusFromCounts(counts)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["result_status"],
+        message: "dossier result_status must summarize result_counts",
+      });
+    }
+  },
+);
 
 const CorporateResultBaseSchema = closed({
   registry_check: CurrentRegistryCheckSchema.nullable().optional(),
@@ -659,7 +1016,7 @@ export const IdentityHolderSchema = closed({
   name: nullableString,
   canonical_name: nullableString,
   jurisdiction: nullableString,
-  birth_date: nullableString,
+  birth_date: nullableIsoCalendarDateString,
   page: z.number().int().min(1).nullable().optional(),
   confidence_dimensions: ConfidenceDimensionsSchema.nullable().optional(),
 });
@@ -715,7 +1072,17 @@ const UBO_CONCLUSION_FIELDS = [
   "foundation_ubos",
   "control_ubos",
   "fallback_ubos",
+  "fallback_candidates",
   "chains",
+] as const;
+
+const UBO_PERSON_LIST_FIELDS = [
+  "ubo_list",
+  "ownership_ubos",
+  "foundation_ubos",
+  "control_ubos",
+  "fallback_ubos",
+  "fallback_candidates",
 ] as const;
 
 function isMeaningful(value: unknown): boolean {
@@ -727,27 +1094,36 @@ function isMeaningful(value: unknown): boolean {
   return Boolean(value);
 }
 
+function isMeaningfulCurrentComponent(value: unknown, fieldName?: string): boolean {
+  // Pydantic's component decision excludes model defaults. The additive UBO
+  // status is the first truthy default and must not turn an otherwise empty
+  // Current projection into a substantive result.
+  if (fieldName === "ubo_resolution_status" && value === "unresolved") return false;
+  if (fieldName === "scope" && value === "all_documents") return false;
+  if (fieldName === "result_status" && value === "empty") return false;
+  if (Array.isArray(value)) return value.some((item) => isMeaningfulCurrentComponent(item));
+  if (value != null && typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .some(([key, item]) => isMeaningfulCurrentComponent(item, key));
+  }
+  if (typeof value === "string") return value.trim().length > 0;
+  return Boolean(value);
+}
+
 /**
  * Mirrors the pinned backend's `_has_meaningful_content` decision after
  * Pydantic has materialized the selected result component.
  *
- * The wire schemas intentionally retain omission versus presence. All
- * component defaults are recursively falsey except
- * `CorporateDossierContract.scope="all_documents"`; therefore any present,
- * non-null corporate dossier is substantive even when its wire value is `{}`.
- * Keep every Current component decision at this single boundary.
+ * The wire schemas intentionally retain omission versus presence. Pydantic
+ * excludes defaults before making this decision, so default-only objects such
+ * as `ubo_analysis: { ubo_resolution_status: "unresolved" }` and
+ * `dossier: {}` remain non-substantive.
  */
 export function isSubstantiveCurrentComponent(
-  component: "corporate" | "identity" | "other",
+  _component: "corporate" | "identity" | "other",
   value: unknown,
 ): boolean {
-  return isMeaningful(value) || (
-    component === "corporate" &&
-    value != null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    (value as { dossier?: unknown }).dossier != null
-  );
+  return isMeaningfulCurrentComponent(value);
 }
 
 function hasUboConclusion(ubo: CurrentUboAnalysis | null | undefined): boolean {
@@ -856,6 +1232,7 @@ function validateUboTargetIdentity(
     ubo.foundation_ubos,
     ubo.control_ubos,
     ubo.fallback_ubos,
+    ubo.fallback_candidates,
     ubo.chains,
   ].some(isMeaningful);
   const targetId = ubo.target_entity_id;
@@ -886,6 +1263,44 @@ function validateUboTargetIdentity(
     .filter(Boolean);
   if (!allowedNames.includes(normalizeName(targetName))) {
     addIssue(context, [...path, "target_entity"], "UBO target name must match its entity or alias");
+  }
+
+  for (const listName of UBO_PERSON_LIST_FIELDS) {
+    (ubo[listName] ?? []).forEach((item, itemIndex) => {
+      const uboEntityId = item.ubo_entity_id;
+      if (uboEntityId == null) return;
+      const matchingPeople = entities.filter(
+        (entity) => entity.id === uboEntityId && entity.type === "person",
+      );
+      const itemPath = [...path, listName, itemIndex];
+      if (matchingPeople.length !== 1) {
+        addIssue(
+          context,
+          [...itemPath, "ubo_entity_id"],
+          "UBO item must reference exactly one scoped person entity",
+        );
+        return;
+      }
+      const person = matchingPeople[0];
+      const personNames = [person.name, person.display_name, person.canonical_name]
+        .map(normalizeName)
+        .filter(Boolean);
+      if (!personNames.includes(normalizeName(item.person_name))) {
+        addIssue(
+          context,
+          [...itemPath, "person_name"],
+          "UBO item person_name must match its referenced person entity",
+        );
+      }
+      if (item.canonical_name != null &&
+        !personNames.includes(normalizeName(item.canonical_name))) {
+        addIssue(
+          context,
+          [...itemPath, "canonical_name"],
+          "UBO item canonical_name must match its referenced person entity",
+        );
+      }
+    });
   }
 }
 
@@ -1187,6 +1602,105 @@ function validateCorporateResult(
     addIssue(context, [...basePath, "dossier", "unresolved_source_document_ids"], "documents cannot be both resolved and unresolved");
   }
 
+  const dossierHas = (field: string) => Object.prototype.hasOwnProperty.call(dossier, field);
+  if ((dossierHas("result_counts") || dossierHas("result_status")) &&
+    targets.some((target) =>
+      !Object.prototype.hasOwnProperty.call(target, "result_status") ||
+      target.result_status == null
+    )) {
+    addIssue(
+      context,
+      [...basePath, "dossier", "result_status"],
+      "explicit dossier result summary requires every target result_status",
+    );
+  }
+
+  const expectedScopeCount = targets.length + unresolvedDocumentIds.length;
+  if (dossierHas("result_scope_count") && dossier.result_scope_count !== expectedScopeCount) {
+    addIssue(
+      context,
+      [...basePath, "dossier", "result_scope_count"],
+      "dossier result_scope_count must equal targets plus unresolved documents",
+    );
+  }
+
+  const knownResultCounts = { complete: 0, partial: 0, review: 0, failed: 0 };
+  let unknownTargetStatuses = 0;
+  targets.forEach((target) => {
+    if (target.result_status == null) {
+      unknownTargetStatuses += 1;
+    } else {
+      knownResultCounts[target.result_status] += 1;
+    }
+  });
+  const documentById = new Map(
+    documents.map((document) => [document.source_document_id, document]),
+  );
+  unresolvedDocumentIds.forEach((documentId) => {
+    const document = documentById.get(documentId);
+    knownResultCounts[(document?.processing_errors?.length ?? 0) > 0 ? "failed" : "review"] += 1;
+  });
+
+  if (dossierHas("result_counts")) {
+    const actual = dossier.result_counts ?? {};
+    const actualResultCounts = {
+      complete: actual.complete ?? 0,
+      partial: actual.partial ?? 0,
+      review: actual.review ?? 0,
+      failed: actual.failed ?? 0,
+    };
+    const countedScopes = Object.values(actualResultCounts)
+      .reduce((total, count) => total + count, 0);
+    if (countedScopes !== expectedScopeCount) {
+      addIssue(
+        context,
+        [...basePath, "dossier", "result_counts"],
+        "dossier result_counts must count targets plus unresolved documents",
+      );
+    }
+    if (!backendDeepEqual(actualResultCounts, knownResultCounts)) {
+      addIssue(
+        context,
+        [...basePath, "dossier", "result_counts"],
+        "dossier result_counts must match known target and unresolved-document statuses",
+      );
+    }
+  } else if (
+    dossierHas("result_status") && unknownTargetStatuses === 0 &&
+    dossier.result_status !== dossierResultStatusFromCounts(knownResultCounts)
+  ) {
+    addIssue(
+      context,
+      [...basePath, "dossier", "result_status"],
+      "dossier result_status must summarize target and unresolved-document statuses",
+    );
+  }
+
+  if (dossierHas("confidence_counts")) {
+    const expectedConfidenceCounts = { high: 0, medium: 0, low: 0, unknown: 0 };
+    targets.forEach((target) => {
+      const confidence = target.quality?.confidence;
+      const bucket = confidence === "high" || confidence === "medium" || confidence === "low"
+        ? confidence
+        : "unknown";
+      expectedConfidenceCounts[bucket] += 1;
+    });
+    const actual = dossier.confidence_counts ?? {};
+    const actualConfidenceCounts = {
+      high: actual.high ?? 0,
+      medium: actual.medium ?? 0,
+      low: actual.low ?? 0,
+      unknown: actual.unknown ?? 0,
+    };
+    if (!backendDeepEqual(actualConfidenceCounts, expectedConfidenceCounts)) {
+      addIssue(
+        context,
+        [...basePath, "dossier", "confidence_counts"],
+        "dossier confidence_counts must match target confidence values",
+      );
+    }
+  }
+
   const ambiguousDossier = targets.length !== 1 || unresolvedDocumentIds.length > 0;
   if (ambiguousDossier) {
     const candidateScopeIds: string[] = [];
@@ -1226,13 +1740,35 @@ function validateCorporateResult(
     if (globalUboTargetId != null && globalUboTargetId !== target.target_entity_id) {
       addIssue(context, [...basePath, "ubo_analysis", "target_entity_id"], "single-target UBO must match dossier target");
     }
-    if (hasUboConclusion(uboAnalysis)) {
+    const hasGlobalUboProjection = uboAnalysis.target_entity_id != null ||
+      hasUboConclusion(uboAnalysis);
+    if (hasGlobalUboProjection) {
       const normalizedGlobalUbo = normalizeUboForMirror(uboAnalysis);
       const normalizedTargetUbo = normalizeUboForMirror(target.ubo_analysis);
       for (const field of UBO_CONCLUSION_FIELDS.filter((field) => field !== "target_entity_id")) {
         if (!backendDeepEqual(normalizedGlobalUbo[field], normalizedTargetUbo[field])) {
           addIssue(context, [...basePath, "ubo_analysis", field], "global UBO basis must match target-scoped analysis");
         }
+      }
+    }
+    for (const field of [
+      "fallback_candidates",
+      "direct_ownership_layer_complete",
+      "ultimate_ownership_chain_complete",
+      "resolved_direct_ownership_percent",
+      "resolved_ultimate_ownership_percent",
+      "unresolved_upstream_entities",
+      "ubo_resolution_status",
+    ] as const) {
+      if (!Object.prototype.hasOwnProperty.call(uboAnalysis, field)) continue;
+      const normalizedGlobalUbo = normalizeUboForMirror(uboAnalysis);
+      const normalizedTargetUbo = normalizeUboForMirror(target.ubo_analysis);
+      if (!backendDeepEqual(normalizedGlobalUbo[field], normalizedTargetUbo[field])) {
+        addIssue(
+          context,
+          [...basePath, "ubo_analysis", field],
+          `single-target global UBO field ${field} must match the target-scoped analysis`,
+        );
       }
     }
   }
@@ -1362,6 +1898,7 @@ const UBO_ITEM_LIST_FIELDS = [
   "foundation_ubos",
   "control_ubos",
   "fallback_ubos",
+  "fallback_candidates",
 ] as const;
 
 function normalizeUboForMirror(value: unknown): JsonRecord {
@@ -1373,6 +1910,14 @@ function normalizeUboForMirror(value: unknown): JsonRecord {
       : [];
   });
   result.chains = Array.isArray(ubo.chains) ? ubo.chains.map(normalizeUboChainForMirror) : [];
+  result.direct_ownership_layer_complete = ubo.direct_ownership_layer_complete ?? false;
+  result.ultimate_ownership_chain_complete = ubo.ultimate_ownership_chain_complete ?? false;
+  result.resolved_direct_ownership_percent = ubo.resolved_direct_ownership_percent ?? 0;
+  result.resolved_ultimate_ownership_percent = ubo.resolved_ultimate_ownership_percent ?? 0;
+  result.unresolved_upstream_entities = Array.isArray(ubo.unresolved_upstream_entities)
+    ? ubo.unresolved_upstream_entities
+    : [];
+  result.ubo_resolution_status = ubo.ubo_resolution_status ?? "unresolved";
   for (const field of [
     "notes",
     "unresolved_ambiguities",
@@ -1488,6 +2033,7 @@ function normalizeTargetForMirror(value: unknown): JsonRecord {
   const target = asRecord(value);
   return {
     ...target,
+    result_status: target.result_status ?? null,
     source_document_ids: Array.isArray(target.source_document_ids) ? target.source_document_ids : [],
     aliases: Array.isArray(target.aliases) ? target.aliases : [],
     entities: Array.isArray(target.entities) ? target.entities.map(normalizeEntityForMirror) : [],
@@ -1507,6 +2053,14 @@ function normalizeDocumentForMirror(value: unknown): JsonRecord {
   const document = asRecord(value);
   return {
     ...document,
+    document_kind: document.document_kind ?? null,
+    issued_at: document.issued_at ?? null,
+    as_of_date: document.as_of_date ?? null,
+    registration_date: document.registration_date ?? null,
+    is_historical: document.is_historical ?? false,
+    freshness_status: document.freshness_status ?? null,
+    freshness_age_days: document.freshness_age_days ?? null,
+    source_label: document.source_label ?? null,
     target_entity_ids: Array.isArray(document.target_entity_ids) ? document.target_entity_ids : [],
     target_scope_ids: Array.isArray(document.target_scope_ids) ? document.target_scope_ids : [],
     processing_errors: Array.isArray(document.processing_errors) ? document.processing_errors : [],
@@ -1528,6 +2082,20 @@ function normalizeDossierForMirror(value: unknown): JsonRecord {
     target_count: dossier.target_count ?? 0,
     entity_count: dossier.entity_count ?? 0,
     relationship_count: dossier.relationship_count ?? 0,
+    result_scope_count: dossier.result_scope_count ?? 0,
+    result_status: dossier.result_status ?? "empty",
+    result_counts: {
+      complete: asRecord(dossier.result_counts).complete ?? 0,
+      partial: asRecord(dossier.result_counts).partial ?? 0,
+      review: asRecord(dossier.result_counts).review ?? 0,
+      failed: asRecord(dossier.result_counts).failed ?? 0,
+    },
+    confidence_counts: {
+      high: asRecord(dossier.confidence_counts).high ?? 0,
+      medium: asRecord(dossier.confidence_counts).medium ?? 0,
+      low: asRecord(dossier.confidence_counts).low ?? 0,
+      unknown: asRecord(dossier.confidence_counts).unknown ?? 0,
+    },
   };
 }
 
@@ -1690,7 +2258,7 @@ export const TypedCurrentExtractionSchema = CurrentExtractionBaseSchema.superRef
       documents: value.documents,
       dossier: value.dossier,
     })) {
-      if (isMeaningful(fieldValue) || (field === "dossier" && fieldValue != null)) {
+      if (isMeaningfulCurrentComponent(fieldValue)) {
         addIssue(context, [field], "identity extraction cannot expose corporate facts at root");
       }
     }
@@ -1702,7 +2270,7 @@ export const TypedCurrentExtractionSchema = CurrentExtractionBaseSchema.superRef
       documents: value.documents,
       dossier: value.dossier,
     })) {
-      if (isMeaningful(fieldValue) || (field === "dossier" && fieldValue != null)) {
+      if (isMeaningfulCurrentComponent(fieldValue)) {
         addIssue(context, [field], "other extraction cannot expose corporate-only facts at root");
       }
     }
@@ -1785,8 +2353,7 @@ export const UntypedCurrentExtractionSchema = UntypedCurrentExtractionBaseSchema
       ["quality", value.quality, false],
       ["documents", value.documents, false],
       ["targets", value.targets, false],
-      // An empty dossier object gains the truthy default scope in Pydantic.
-      ["dossier", value.dossier, value.dossier != null],
+      ["dossier", value.dossier, false],
     ];
     for (const [field, fieldValue, pydanticDefaultIsMeaningful] of content) {
       if (pydanticDefaultIsMeaningful || isMeaningful(fieldValue)) {
@@ -1973,6 +2540,13 @@ const CURRENT_ONLY_LEGACY_UBO_FIELDS = [
   "unsupported_regions",
   "weak_evidence_flags",
   "ambiguity_details",
+  "fallback_candidates",
+  "direct_ownership_layer_complete",
+  "ultimate_ownership_chain_complete",
+  "resolved_direct_ownership_percent",
+  "resolved_ultimate_ownership_percent",
+  "unresolved_upstream_entities",
+  "ubo_resolution_status",
 ] as const;
 const CURRENT_ONLY_LEGACY_ERROR_FIELDS = [
   "stage",

@@ -12,6 +12,7 @@ import { createFirmenakteRequestFingerprint } from "./firmenakteRequestIdentity"
 import {
   getActiveCorporateView,
   getActiveRegistryCheck,
+  getActiveTargetDocuments,
   getDashboardMetrics,
   getFirmenakteSubject,
   getTargetOptions,
@@ -179,6 +180,59 @@ describe("current extraction selectors", () => {
 
     expect(getActiveRegistryCheck(multiTarget)).toEqual(secondRegistry);
     expect(getActiveCorporateView(multiTarget)?.registry_check).toEqual(secondRegistry);
+  });
+
+  it("scopes documents, historical markers and processing notices to the active target", () => {
+    const model = loadBackendValidatedCorporateFixture();
+    const seedTarget = model.targets[0];
+    const seedDocument = model.documents[0];
+    const firstError = {
+      code: "processing_error" as const,
+      message: "Document processing failed." as const,
+      source_document_id: "document-synthetic-a",
+    };
+    const secondError = {
+      code: "processing_error" as const,
+      message: "Document processing failed." as const,
+      source_document_id: "document-synthetic-b",
+    };
+    const multi = {
+      ...model,
+      targets: [
+        { ...seedTarget, targetScopeId: "target-a", sourceDocumentIds: ["document-synthetic-a"] },
+        { ...seedTarget, targetScopeId: "target-b", sourceDocumentIds: ["document-synthetic-b"] },
+      ],
+      documents: [
+        {
+          ...seedDocument,
+          sourceDocumentId: "document-synthetic-a",
+          isHistorical: false,
+          processingErrors: [firstError],
+        },
+        {
+          ...seedDocument,
+          sourceDocumentId: "document-synthetic-b",
+          isHistorical: true,
+          processingErrors: [secondError],
+        },
+      ],
+      activeTargetScopeId: "target-b",
+      activeSourceDocumentId: "document-synthetic-b",
+      partial: true,
+      degradedState: true,
+      evidenceStrength: "weak",
+    };
+
+    expect(getActiveTargetDocuments(multi).map((document) => document.sourceDocumentId))
+      .toEqual(["document-synthetic-b"]);
+    expect(getActiveCorporateView(multi)?.processing_errors).toEqual([secondError]);
+    expect(getActiveCorporateView(multi)?.historicalSourceDocumentIds)
+      .toEqual(["document-synthetic-b"]);
+    expect(getActiveCorporateView(multi)).toMatchObject({
+      partial: false,
+      degraded_mode: false,
+      evidence_strength: "strong",
+    });
   });
 
   it("quarantines a Legacy embedded check for an active scoped target", () => {

@@ -71,6 +71,7 @@ interface Relationship {
 }
 
 interface UboAnalysisView {
+  ubo_resolution_status?: "determined" | "partial" | "unresolved" | "fallback_candidate" | "historical_only" | "not_applicable";
   ubo_list?: Array<{
     entity_id?: string | null;
     ubo_entity_id?: string | null;
@@ -101,6 +102,7 @@ interface OrgChartData {
   relationships: unknown[];
   ubo_analysis?: UboAnalysisView | null;
   graph?: { target_entity_id?: string | null };
+  historicalSourceDocumentIds?: string[];
 }
 
 interface OrgChartProps {
@@ -114,6 +116,7 @@ interface OwnershipLink {
   percentage?: number;
   relationType?: string;
   uncertain?: boolean;
+  historical?: boolean;
 }
 
 interface Level {
@@ -332,6 +335,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     });
 
     // Build ownership links (normalized)
+    const historicalDocumentIds = new Set(data.historicalSourceDocumentIds ?? []);
     const ownershipLinks: OwnershipLink[] = allOwnershipRels.map((r) => {
       let pct: number | undefined;
       if (typeof r.percentage === 'number') {
@@ -340,7 +344,14 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         const parsed = parseFloat(r.percentage);
         if (!isNaN(parsed)) pct = parsed;
       }
-      return { fromId: r.from, toId: r.to, percentage: pct, relationType: r.type, uncertain: isNoisyRelationship(r as Record<string, unknown>) };
+      return {
+        fromId: r.from,
+        toId: r.to,
+        percentage: pct,
+        relationType: r.type,
+        uncertain: isNoisyRelationship(r as Record<string, unknown>),
+        historical: typeof r.source_document_id === "string" && historicalDocumentIds.has(r.source_document_id),
+      };
     });
 
 
@@ -865,9 +876,12 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       });
 
       // Add connectors (vertical lines with arrows) for ownership relationships
-      const pptLabelTexts = ownershipLinks.map((link) =>
-        formatOrgChartEdgeLabel(link.relationType, link.percentage, language)
-      );
+      const pptLabelTexts = ownershipLinks.map((link) => {
+        const label = formatOrgChartEdgeLabel(link.relationType, link.percentage, language);
+        return link.historical
+          ? `${label ? `${label} · ` : ""}${language === "de" ? "historisch" : "historical"}`
+          : label;
+      });
       const pptLabelWidths = pptLabelTexts.map((label) =>
         label ? Math.max(0.7, label.length * 0.08 + 0.2) : 0
       );
@@ -1168,6 +1182,10 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const hasConfirmedUbos = useMemo(() => {
     const uboAnalysis = data?.ubo_analysis;
     if (!uboAnalysis) return false;
+    if (uboAnalysis.ubo_resolution_status === "historical_only" ||
+        uboAnalysis.ubo_resolution_status === "fallback_candidate" ||
+        uboAnalysis.ubo_resolution_status === "unresolved" ||
+        uboAnalysis.ubo_resolution_status === "not_applicable") return false;
     const uboList = uboAnalysis.ubo_list || [];
     const ownershipUbos = uboAnalysis.ownership_ubos || [];
     const controlUbos = uboAnalysis.control_ubos || [];
@@ -1390,6 +1408,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         language,
       );
       const edgeIsUncertain = uncertaintyActive || link.uncertain === true;
+      if (link.historical) {
+        return `${baseLabel ? `${baseLabel} · ` : ""}${language === "de" ? "historisch" : "historical"}`;
+      }
       return edgeIsUncertain
         ? (baseLabel
           ? `${baseLabel} · ${language === "de" ? "unsicher" : "uncertain"}`
@@ -1467,12 +1488,16 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       );
 
       const edgeIsUncertain = uncertaintyActive || link.uncertain === true;
-      const edgeStroke = edgeIsUncertain ? "hsl(var(--warning))" : chartStyle.primaryColor;
-      const edgeOpacity = edgeIsUncertain ? "0.55" : "0.7";
-      const edgeDash = edgeIsUncertain ? "6 4" : undefined;
+      const edgeStroke = edgeIsUncertain || link.historical ? "hsl(var(--warning))" : chartStyle.primaryColor;
+      const edgeOpacity = edgeIsUncertain || link.historical ? "0.55" : "0.7";
+      const edgeDash = edgeIsUncertain || link.historical ? "6 4" : undefined;
 
       arrows.push(
-        <g key={`arrow-${index}`} data-uncertain={edgeIsUncertain || undefined}>
+        <g
+          key={`arrow-${index}`}
+          data-uncertain={edgeIsUncertain || undefined}
+          data-historical={link.historical || undefined}
+        >
           <path
             d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
             fill="none"
@@ -1491,7 +1516,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   height={LABEL_H}
                   rx="6"
                   fill="hsl(var(--background))"
-                  stroke={edgeIsUncertain ? "hsl(var(--warning))" : "hsl(var(--border))"}
+                  stroke={edgeIsUncertain || link.historical ? "hsl(var(--warning))" : "hsl(var(--border))"}
                   strokeWidth="1"
                 />
                 <text
@@ -1500,7 +1525,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight="600"
-                  fill={edgeIsUncertain ? "hsl(var(--warning))" : chartStyle.primaryColor}
+                  fill={edgeIsUncertain || link.historical ? "hsl(var(--warning))" : chartStyle.primaryColor}
                 >
                   {labelText}
                 </text>
@@ -1619,6 +1644,12 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
           <div className="flex items-center gap-1.5">
             <div className="w-3 h-3 rounded ring-2 ring-primary ring-offset-1" />
             <span>UBO</span>
+          </div>
+        )}
+        {(data.historicalSourceDocumentIds?.length ?? 0) > 0 && (
+          <div className="flex items-center gap-1.5">
+            <div className="h-0 w-4 border-t border-dashed border-amber-500" />
+            <span>{language === "de" ? "Historische Beziehung" : "Historical relationship"}</span>
           </div>
         )}
       </div>

@@ -3,6 +3,7 @@
 // the active target is the single source of truth.
 
 import type {
+  CanonicalDocument,
   CanonicalExtraction,
   CanonicalGraphView,
   CanonicalTarget,
@@ -56,6 +57,7 @@ export interface TargetOption {
   jurisdiction: string | null;
   registrationNumber: string | null;
   sourceDocumentIds: string[];
+  resultStatus: CanonicalTarget["resultStatus"];
 }
 
 export function getTargetOptions(model: CanonicalExtraction | null): TargetOption[] {
@@ -66,7 +68,21 @@ export function getTargetOptions(model: CanonicalExtraction | null): TargetOptio
     jurisdiction: t.jurisdiction,
     registrationNumber: t.registrationNumber ?? t.registrySubject?.registration_number ?? null,
     sourceDocumentIds: t.sourceDocumentIds,
+    resultStatus: t.resultStatus,
   }));
+}
+
+/** Documents explicitly bound by the backend to the active target, in target order. */
+export function getActiveTargetDocuments(
+  model: CanonicalExtraction | null,
+): CanonicalDocument[] {
+  const target = getActiveTarget(model);
+  if (!model || !target) return [];
+  const byId = new Map(model.documents.map((document) => [document.sourceDocumentId, document]));
+  return target.sourceDocumentIds.flatMap((id) => {
+    const document = byId.get(id);
+    return document ? [document] : [];
+  });
 }
 
 /** Immutably switch the active target. Unknown scope ids are rejected. */
@@ -109,13 +125,16 @@ export function getDashboardMetrics(model: CanonicalExtraction | null): Dashboar
     entityCount: target.entities.length,
     relationshipCount: target.relationships.length,
     uboCount: target.uboAnalysis?.ubo_list?.length ?? 0,
-    confidence: (target.quality ?? model?.rootQuality)?.confidence ?? null,
+    confidence: target.quality?.confidence ?? null,
   };
 }
 
 export function getEffectiveQuality(model: CanonicalExtraction | null): RawQuality | null {
   const target = getActiveTarget(model);
-  return target?.quality ?? model?.rootQuality ?? null;
+  if (target) {
+    return target.quality ?? (target.contract === "legacy" ? model?.rootQuality ?? null : null);
+  }
+  return model?.targets.length ? null : model?.rootQuality ?? null;
 }
 
 /** Exact document scope shared by embedded and manually triggered checks. */
@@ -161,7 +180,9 @@ export function getActiveCorporateView(model: CanonicalExtraction | null): Canon
   if (!model?.components.corporate) return null;
   const target = getActiveTarget(model);
   if (!target) return null;
-  const q = target.quality ?? model.rootQuality ?? null;
+  const q = target.quality ?? (target.contract === "legacy" ? model.rootQuality : null);
+  const targetDocuments = getActiveTargetDocuments(model);
+  const isLegacy = target.contract === "legacy";
   return {
     contract: target.contract,
     viewKey: target.targetScopeId,
@@ -170,13 +191,16 @@ export function getActiveCorporateView(model: CanonicalExtraction | null): Canon
     ubo_analysis: target.uboAnalysis ?? undefined,
     graph: target.graph ?? undefined,
     quality: q,
-    partial: model.partial,
-    processing_errors: model.processingErrors,
-    degraded_mode: model.degradedState || q?.degraded_mode === true,
-    evidence_strength: q?.evidence_strength ?? model.evidenceStrength,
+    partial: isLegacy ? model.partial : target.resultStatus === "partial",
+    processing_errors: targetDocuments.flatMap((document) => document.processingErrors),
+    degraded_mode: isLegacy ? model.degradedState || q?.degraded_mode === true : q?.degraded_mode === true,
+    evidence_strength: q?.evidence_strength ?? (isLegacy ? model.evidenceStrength : null),
     evidence_coverage: q?.evidence_coverage,
     ambiguity_flags: q?.ambiguity_flags,
     registry_check: getActiveRegistryCheck(model) ?? undefined,
+    historicalSourceDocumentIds: targetDocuments
+      .filter((document) => document.isHistorical)
+      .map((document) => document.sourceDocumentId),
   };
 }
 

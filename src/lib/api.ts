@@ -103,7 +103,7 @@ export const START_AMBIGUITY_SETTLE_MS = 150_000;
 const resumeAttemptLocks = new Map<string, Promise<void>>();
 const INVALID_RESPONSE_MESSAGE = "Ungültige Antwortstruktur vom Backend.";
 const INCOMPATIBLE_RESULT_MESSAGE =
-  "Das Ergebnis entspricht nicht dem unterstützten Backend-Vertrag und kann nicht angezeigt werden.";
+  "Das gespeicherte Ergebnis ist nicht mehr kompatibel. Bitte starte die Verarbeitung der Dokumente erneut.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

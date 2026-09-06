@@ -10,7 +10,12 @@ interface ErrorDisplayProps {
 
 export const ErrorDisplay = ({ error }: ErrorDisplayProps) => {
   const [copied, setCopied] = useState(false);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const message = error.code === "incompatible_result"
+    ? language === "de"
+      ? "Das gespeicherte Ergebnis ist nicht mehr kompatibel. Bitte starte die Verarbeitung der Dokumente erneut."
+      : "The stored result is no longer compatible. Please process the documents again."
+    : error.message;
 
   const handleCopyRequestId = async () => {
     if (error.requestId) {
@@ -25,7 +30,7 @@ export const ErrorDisplay = ({ error }: ErrorDisplayProps) => {
       <div className="flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
         <div className="flex-1 space-y-2">
-          <p className="font-medium text-foreground">{error.message}</p>
+          <p className="font-medium text-foreground">{message}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>
               {t.errorDisplay.code}: <code className="px-1 py-0.5 rounded bg-muted font-mono">{error.code}</code>

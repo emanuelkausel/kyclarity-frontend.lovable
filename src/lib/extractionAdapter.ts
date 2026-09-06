@@ -91,6 +91,8 @@ export interface CanonicalGraphView {
   evidence_coverage?: string | null;
   ambiguity_flags?: string[] | null;
   registry_check?: RegistryCheck | null;
+  /** Source documents that make individual relationships historical. */
+  historicalSourceDocumentIds?: string[];
 }
 
 export type CanonicalProcessingError = RawProcessingError | {
@@ -108,6 +110,7 @@ export interface CanonicalTarget {
   displayName: string | null;
   jurisdiction: string | null;
   registrationNumber: string | null;
+  resultStatus: CurrentCorporateTarget["result_status"] | null;
   entities: RawEntity[];
   relationships: RawRelationship[];
   uboAnalysis: RawUboAnalysis | null;
@@ -122,6 +125,14 @@ export interface CanonicalDocument {
   sourceDocumentId: string;
   sourceFile: string | null;
   documentClass: string | null;
+  documentKind: string | null;
+  issuedAt: string | null;
+  asOfDate: string | null;
+  registrationDate: string | null;
+  isHistorical: boolean;
+  freshnessStatus: CurrentCorporateDocument["freshness_status"] | null;
+  freshnessAgeDays: number | null;
+  sourceLabel: string | null;
   pipeline: string | null;
   targetEntityIds: string[];
   targetScopeIds: string[];
@@ -139,6 +150,10 @@ export interface CanonicalDossier {
   targetCount: number;
   entityCount: number;
   relationshipCount: number;
+  resultScopeCount: number | null;
+  resultStatus: CurrentCorporateDossier["result_status"] | null;
+  resultCounts: CurrentCorporateDossier["result_counts"] | null;
+  confidenceCounts: CurrentCorporateDossier["confidence_counts"] | null;
   raw: CurrentCorporateDossier;
 }
 
@@ -254,6 +269,7 @@ function toCanonicalTarget(
     jurisdiction: targetEntity?.jurisdiction ?? null,
     registrationNumber:
       target.registry_subject?.registration_number ?? targetEntity?.registration_number ?? null,
+    resultStatus: target.result_status ?? null,
     entities,
     relationships: target.relationships ?? [],
     uboAnalysis: target.ubo_analysis ?? null,
@@ -270,6 +286,14 @@ function toCanonicalDocument(document: CurrentCorporateDocument): CanonicalDocum
     sourceDocumentId: document.source_document_id,
     sourceFile: document.source_file ?? null,
     documentClass: document.document_class ?? null,
+    documentKind: document.document_kind ?? null,
+    issuedAt: document.issued_at ?? null,
+    asOfDate: document.as_of_date ?? null,
+    registrationDate: document.registration_date ?? null,
+    isHistorical: document.is_historical === true,
+    freshnessStatus: document.freshness_status ?? null,
+    freshnessAgeDays: document.freshness_age_days ?? null,
+    sourceLabel: document.source_label ?? null,
     pipeline: document.pipeline ?? null,
     targetEntityIds: document.target_entity_ids ?? [],
     targetScopeIds: document.target_scope_ids ?? [],
@@ -290,6 +314,10 @@ function toCanonicalDossier(dossier: CurrentCorporateDossier | null | undefined)
     targetCount: dossier.target_count ?? 0,
     entityCount: dossier.entity_count ?? 0,
     relationshipCount: dossier.relationship_count ?? 0,
+    resultScopeCount: dossier.result_scope_count ?? null,
+    resultStatus: dossier.result_status ?? null,
+    resultCounts: dossier.result_counts ?? null,
+    confidenceCounts: dossier.confidence_counts ?? null,
     raw: dossier,
   };
 }
@@ -485,6 +513,7 @@ function adaptLegacy(raw: LegacyExtraction): CanonicalExtraction {
       displayName: uboAnalysis?.target_entity ?? null,
       jurisdiction: null,
       registrationNumber: null,
+      resultStatus: null,
       entities: corporateRaw.entities,
       relationships: corporateRaw.relationships ?? [],
       uboAnalysis,

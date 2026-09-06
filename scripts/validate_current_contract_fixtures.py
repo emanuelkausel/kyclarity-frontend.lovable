@@ -15,7 +15,7 @@ import sys
 
 # This is the reviewed, committed backend basis for the active cross-repository
 # contract and fixture validation gate.
-EXPECTED_BACKEND_BASIS_COMMIT = "2bdd3bc725cfa4367fed5668d3c0a4bcdb7428c7"
+EXPECTED_BACKEND_BASIS_COMMIT = "7a40cfd7ac7384d8d145389faa2853b68d1166ae"
 EXPECTED_FIXTURES = (
     "corporate.json",
     "identity.json",
@@ -227,6 +227,7 @@ def main() -> int:
     sys.path.insert(0, str(backend))
 
     from api.response_schemas import (
+        CorporateExtractionResultContract,
         ExtractionResultContract,
         JobStatusResponse,
         _has_meaningful_content,
@@ -502,28 +503,23 @@ def main() -> int:
 
     minimal_corporate_path = frontend / MINIMAL_CORPORATE_DOSSIER_FIXTURE
     try:
-        minimal_corporate = ExtractionResultContract.model_validate_json(
-            minimal_corporate_path.read_text(encoding="utf-8")
+        minimal_component = CorporateExtractionResultContract.model_validate(
+            {"dossier": {}}
         )
         _require(
-            minimal_corporate.document_result_type == "corporate"
-            and minimal_corporate.corporate_result is not None
-            and minimal_corporate.corporate_result.dossier is not None,
-            "minimal Corporate dossier fixture must remain a typed result",
+            not _has_meaningful_content(minimal_component),
+            "default-only Corporate dossier component must remain non-substantive",
         )
-        _require(
-            minimal_corporate.corporate_result.dossier.scope == "all_documents",
-            "Pydantic must materialize the Corporate dossier scope",
-        )
-        _require(
-            _has_meaningful_content(minimal_corporate.corporate_result),
-            "materialized Corporate dossier component must be substantive",
-        )
-        _require(
-            not _has_meaningful_content(minimal_corporate.identity_result)
-            and not _has_meaningful_content(minimal_corporate.other_result),
-            "empty identity/other sibling stubs must remain non-substantive",
-        )
+        try:
+            ExtractionResultContract.model_validate_json(
+                minimal_corporate_path.read_text(encoding="utf-8")
+            )
+        except Exception:
+            pass
+        else:
+            raise RuntimeError(
+                "typed Corporate result unexpectedly accepted a default-only dossier"
+            )
     except Exception as exc:  # Do not print payloads or raw validation errors.
         print(
             f"INVALID {MINIMAL_CORPORATE_DOSSIER_FIXTURE}: {type(exc).__name__}",
@@ -532,8 +528,7 @@ def main() -> int:
         return 1
     print(
         f"VALID {MINIMAL_CORPORATE_DOSSIER_FIXTURE} "
-        "document_result_type=corporate materialized_dossier_scope=all_documents "
-        "substantive_components=corporate"
+        "default_only_component=non_substantive typed_envelope=rejected"
     )
 
     empty_projection_fixture = frontend / UNTYPED_EMPTY_PROJECTION_FIXTURE

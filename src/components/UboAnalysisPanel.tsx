@@ -32,6 +32,7 @@ export function hasUboAnalysisContent(
     analysis.foundation_ubos,
     analysis.control_ubos,
     analysis.fallback_ubos,
+    current?.fallback_candidates,
     analysis.chains,
     analysis.notes,
     analysis.unresolved_ambiguities,
@@ -42,7 +43,14 @@ export function hasUboAnalysisContent(
     current?.unsupported_regions,
     current?.weak_evidence_flags,
     current?.ambiguity_details,
-  ].some((items) => (items?.length ?? 0) > 0) || hasMetadata;
+    current?.unresolved_upstream_entities,
+  ].some((items) => (items?.length ?? 0) > 0) || hasMetadata || Boolean(
+    current?.ubo_resolution_status ||
+    current?.direct_ownership_layer_complete ||
+    current?.ultimate_ownership_chain_complete ||
+    current?.resolved_direct_ownership_percent ||
+    current?.resolved_ultimate_ownership_percent
+  );
 }
 
 const confidenceColor = (c: string) => {
@@ -71,6 +79,9 @@ export const UboAnalysisPanel = ({ analysis, contract, severity = "normal" }: Ub
   const notes = analysis.notes ?? [];
   const unresolvedAmbiguities = analysis.unresolved_ambiguities ?? [];
   const currentAnalysis = contract === "current" ? analysis as CurrentRawUboAnalysis : null;
+  const resolutionStatus = currentAnalysis?.ubo_resolution_status ?? null;
+  const fallbackCandidates = currentAnalysis?.fallback_candidates ?? [];
+  const unresolvedUpstream = currentAnalysis?.unresolved_upstream_entities ?? [];
   const structuredUncertainty = currentAnalysis
     ? [
         ["ambiguous_entities", currentAnalysis.ambiguous_entities ?? []],
@@ -100,9 +111,87 @@ export const UboAnalysisPanel = ({ analysis, contract, severity = "normal" }: Ub
   const isDanger = severity === "danger";
   const isWarning = severity === "warning";
   const qualityLabels = getQualityLabels(language as "en" | "de");
+  const resolutionCopy = resolutionStatus ? {
+    determined: {
+      title: de ? "UBO ermittelt" : "UBO determined",
+      detail: de
+        ? "Das Backend hat eine abschließende UBO-Basis ermittelt."
+        : "The backend determined a final UBO basis.",
+    },
+    partial: {
+      title: de ? "UBO teilweise ermittelt" : "UBO partially determined",
+      detail: de
+        ? "Mindestens ein UBO ist belegt, die Beteiligungskette ist jedoch noch nicht vollständig aufgelöst."
+        : "At least one UBO is supported, but the ownership chain is not fully resolved.",
+    },
+    unresolved: {
+      title: de ? "UBO noch nicht geklärt" : "UBO unresolved",
+      detail: de
+        ? "Offene Beteiligungsketten verhindern derzeit eine abschließende UBO-Aussage."
+        : "Open ownership chains currently prevent a final UBO conclusion.",
+    },
+    fallback_candidate: {
+      title: de ? "Nur mögliche UBO-Kandidaten" : "Possible UBO candidates only",
+      detail: de
+        ? "Die genannten Personen sind Fallback-Kandidaten und keine abschließend festgestellten UBOs."
+        : "The listed people are fallback candidates, not finalized UBOs.",
+    },
+    historical_only: {
+      title: de ? "Nur historische UBO-Angaben" : "Historical UBO information only",
+      detail: de
+        ? "Diese Angaben erlauben keine Aussage zum aktuellen UBO-Status."
+        : "This information does not establish the current UBO status.",
+    },
+    not_applicable: {
+      title: de ? "UBO-Ermittlung nicht anwendbar" : "UBO determination not applicable",
+      detail: de
+        ? "Das Backend hat für diese belegte Struktur keine anwendbare UBO-Grundlage festgestellt."
+        : "The backend found no applicable UBO basis for this documented structure.",
+    },
+  }[resolutionStatus] : null;
+  const resolutionOpen = resolutionStatus === "partial" ||
+    resolutionStatus === "unresolved" ||
+    resolutionStatus === "fallback_candidate" ||
+    resolutionStatus === "historical_only";
+  const directCoverage = currentAnalysis?.resolved_direct_ownership_percent;
+  const ultimateCoverage = currentAnalysis?.resolved_ultimate_ownership_percent;
+  const hasOwnershipCoverage = (currentAnalysis?.ownership_ubos?.length ?? 0) > 0 ||
+    unresolvedUpstream.length > 0 ||
+    currentAnalysis?.direct_ownership_layer_complete === true ||
+    currentAnalysis?.ultimate_ownership_chain_complete === true ||
+    (directCoverage ?? 0) > 0 ||
+    (ultimateCoverage ?? 0) > 0;
 
   return (
     <div className="space-y-4">
+    {resolutionCopy && (
+      <div className={cn(
+        "rounded-lg border px-4 py-3 text-sm",
+        resolutionOpen
+          ? "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400"
+          : "border-border bg-muted/40 text-foreground",
+      )} data-testid="ubo-resolution-status">
+        <p className="font-medium">{resolutionCopy.title}</p>
+        <p className="mt-1 text-xs opacity-90">{resolutionCopy.detail}</p>
+        {hasOwnershipCoverage && (typeof directCoverage === "number" || typeof ultimateCoverage === "number") &&
+          resolutionStatus !== "not_applicable" && (
+          <p className="mt-2 text-xs">
+            {typeof directCoverage === "number" && (
+              <span className="mr-4">
+                {de ? "Direkte Ebene aufgelöst" : "Direct layer resolved"}: {directCoverage.toFixed(2)}%
+                {currentAnalysis?.direct_ownership_layer_complete ? " ✓" : ""}
+              </span>
+            )}
+            {typeof ultimateCoverage === "number" && (
+              <span>
+                {de ? "Gesamtkette aufgelöst" : "Ultimate chain resolved"}: {ultimateCoverage.toFixed(2)}%
+                {currentAnalysis?.ultimate_ownership_chain_complete ? " ✓" : ""}
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+    )}
     {/* Severity disclaimer for UBO section */}
     {(isDanger || isWarning) && (
       <div className={cn(
@@ -138,7 +227,11 @@ export const UboAnalysisPanel = ({ analysis, contract, severity = "normal" }: Ub
         <div className="flex items-center gap-2 mb-4">
           <Users className="w-5 h-5 text-primary" />
           <h3 className="font-semibold text-foreground">
-            {t.orgChart.uboTitle}
+            {resolutionStatus === "historical_only"
+              ? de ? "Historische UBO-Angaben" : "Historical UBO information"
+              : resolutionStatus === "partial"
+                ? de ? "Belegte UBOs (unvollständig)" : "Supported UBOs (incomplete)"
+                : t.orgChart.uboTitle}
           </h3>
         </div>
         <div className="grid gap-3">
@@ -188,6 +281,29 @@ export const UboAnalysisPanel = ({ analysis, contract, severity = "normal" }: Ub
       </div>
     )}
 
+    {fallbackCandidates.length > 0 && (
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-5" data-testid="ubo-fallback-candidates">
+        <div className="mb-2 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-amber-600" />
+          <h3 className="font-semibold text-foreground">
+            {de ? "Mögliche Kandidaten – nicht bestätigt" : "Possible candidates — not confirmed"}
+          </h3>
+        </div>
+        <div className="grid gap-2">
+          {fallbackCandidates.map((candidate, index) => (
+            <div key={`${candidate.ubo_entity_id ?? candidate.person_name ?? "candidate"}:${index}`} className="rounded-lg border border-border bg-background p-3">
+              <p className="font-medium text-foreground">{candidate.person_name ?? "–"}</p>
+              {(candidate.control_basis?.length ?? 0) > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {(candidate.control_basis ?? []).map((basis) => basis.replace(/_/g, " ")).join(", ")}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+
       {/* Ownership Chains */}
       {chains.length > 0 && (
         <div className="rounded-xl border border-border bg-card p-5">
@@ -217,7 +333,7 @@ export const UboAnalysisPanel = ({ analysis, contract, severity = "normal" }: Ub
       )}
 
       {/* Notes & Ambiguities */}
-      {(notes.length > 0 || unresolvedAmbiguities.length > 0 || hasStructuredUncertainty) && (
+      {(notes.length > 0 || unresolvedAmbiguities.length > 0 || unresolvedUpstream.length > 0 || hasStructuredUncertainty) && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-3">
           {notes.length > 0 && (
             <div>
@@ -242,6 +358,19 @@ export const UboAnalysisPanel = ({ analysis, contract, severity = "normal" }: Ub
               </div>
               <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
                 {unresolvedAmbiguities.map((a, i) => <li key={i}>{a}</li>)}
+              </ul>
+            </div>
+          )}
+          {unresolvedUpstream.length > 0 && (
+            <div>
+              <div className="mb-2 flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 text-amber-500" />
+                <h4 className="text-sm font-medium text-foreground">
+                  {de ? "Offene Beteiligungsketten" : "Open ownership chains"}
+                </h4>
+              </div>
+              <ul className="list-inside list-disc space-y-1 text-xs text-muted-foreground">
+                {unresolvedUpstream.map((entity, index) => <li key={`${entity}:${index}`}>{entity}</li>)}
               </ul>
             </div>
           )}

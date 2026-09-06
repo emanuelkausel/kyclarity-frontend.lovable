@@ -20,10 +20,28 @@ function loadBackendValidatedFixture(relativePath: string): CanonicalExtraction 
 }
 
 describe("Corporate result presence gate", () => {
-  it("renders the Pydantic-substantive dossier-only Current result", () => {
-    const model = loadBackendValidatedFixture(
-      "../../tests/fixtures/public_contract/minimal_current_corporate_dossier.json",
+  it("rejects a default-only dossier and renders an explicit substantive no-target state", () => {
+    const defaultOnly = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../tests/fixtures/public_contract/minimal_current_corporate_dossier.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    ) as unknown;
+    expect(adaptExtraction(defaultOnly).ok).toBe(false);
+
+    const populated = loadBackendValidatedFixture(
+      "../../tests/fixtures/current_contract/corporate.json",
     );
+    const model = {
+      ...populated,
+      targets: [],
+      activeTargetScopeId: null,
+      activeSourceDocumentId: null,
+      dossier: null,
+    };
 
     expect(getVisibleResultComponents(model)).toEqual({
       corporate: true,
@@ -39,8 +57,7 @@ describe("Corporate result presence gate", () => {
     );
     expect(markup).toContain("Corporate result available");
     expect(markup).toContain("without a target-scoped view");
-    expect(markup).toContain("Dossier scope");
-    expect(markup).toContain("all_documents");
+    expect(markup).not.toContain("Dossier scope");
   });
 
   it("does not replace a real target view or a non-Corporate result", () => {

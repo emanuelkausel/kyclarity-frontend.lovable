@@ -226,7 +226,34 @@ Deno.test("active deadlines follow dispatch identity or consumed recovery cycles
 Deno.test("completed backend result is persisted field-faithfully with one GET and one CAS", async () => {
   let reads = 0;
   let writes = 0;
-  const result = { document_result_type: "other", note: "synthetic" };
+  const result = {
+    document_result_type: "corporate",
+    corporate_result: {
+      targets: [{
+        target_scope_id: "synthetic-target",
+        result_status: "partial",
+        ubo_analysis: {
+          ubo_resolution_status: "partial",
+          fallback_candidates: [],
+          direct_ownership_layer_complete: true,
+          ultimate_ownership_chain_complete: false,
+          resolved_direct_ownership_percent: 100,
+          resolved_ultimate_ownership_percent: 33.3333,
+          unresolved_upstream_entities: ["Synthetic Holding A GmbH"],
+        },
+      }],
+      documents: [{
+        source_document_id: "document_synthetic",
+        document_kind: "commercial_register_excerpt",
+        as_of_date: "2026-09-01",
+        freshness_status: "current",
+      }],
+      dossier: {
+        result_scope_count: 1,
+        result_status: "partial",
+      },
+    },
+  };
   const job = snapshot();
   const outcome = await reconcileActiveJob(job, {
     async readBackendStatus(scoped) {
