@@ -1,4 +1,7 @@
-// Backend contract types — strictly aligned with KYClarity API
+// Historical frontend DTOs. Current backend contracts live in
+// extractionContract.ts and must enter the UI through extractionAdapter.ts.
+
+import type { RegistryCheck } from "./extractionContract";
 
 export type Confidence = "high" | "medium" | "low";
 
@@ -94,7 +97,7 @@ export interface IdentityResult {
   [key: string]: unknown;
 }
 
-export interface ExtractResponse {
+export interface LegacyExtractResponse {
   entities: Entity[];
   relationships: Relationship[];
   ubo_analysis: UboAnalysis;
@@ -125,9 +128,12 @@ export interface ExtractResponse {
    * Documented paths: `registry_check` and `corporate_result.registry_check`.
    * Older, skipped and non-corporate jobs may omit it.
    */
-  registry_check?: unknown;
+  registry_check?: RegistryCheck | null;
 
 }
+
+/** @deprecated Legacy-only compatibility alias. Never use for Current results. */
+export type ExtractResponse = LegacyExtractResponse;
 
 export interface ApiError {
   code: string;
@@ -139,7 +145,13 @@ export interface ApiErrorResponse {
   error: ApiError;
 }
 
-export type ProcessingStatus = "idle" | "files_selected" | "analyzing" | "success" | "error";
+export type ProcessingStatus =
+  | "idle"
+  | "files_selected"
+  | "analyzing"
+  | "status_unknown"
+  | "success"
+  | "error";
 
 // File validation
 export const ALLOWED_EXTENSIONS = [

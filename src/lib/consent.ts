@@ -28,7 +28,6 @@ export async function logConsent(
     },
   ]);
   if (error) {
-    console.error("[consent] failed to log", consentType, error.message);
     return false;
   }
   return true;

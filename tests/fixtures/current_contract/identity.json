@@ -1,0 +1,148 @@
+{
+  "document_result_type": "identity",
+  "identity_result": {
+    "holders": [
+      {
+        "id": "identity-holder-synthetic-1",
+        "name": "Synthetic Identity Holder",
+        "canonical_name": "synthetic identity holder",
+        "jurisdiction": "XY",
+        "birth_date": "2000-01-01",
+        "page": 1,
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high"
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "identity-document-synthetic-1",
+        "name": "Synthetic Identity Card",
+        "document_number": "SYNTHETIC-ID-0001",
+        "jurisdiction": "XY",
+        "issuing_authority": "Synthetic Test Authority",
+        "page": 1,
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high"
+        }
+      }
+    ],
+    "notes": [
+      "Synthetic identity fixture; no real person or document."
+    ],
+    "graph": {
+      "target_entity_id": null,
+      "target_resolution_status": "not_applicable",
+      "graph_type": "identity",
+      "entity_resolution_confidence": "high",
+      "relationship_resolution_confidence": "not_applicable",
+      "target_candidates": [],
+      "global_graph_status": "identity_only",
+      "connected_subgraph_only": true,
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high"
+      }
+    },
+    "quality": {
+      "confidence": "high",
+      "degraded_mode": false,
+      "degraded_reasons": [],
+      "evidence_strength": "strong",
+      "evidence_coverage": "complete",
+      "ambiguity_flags": [],
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high"
+      },
+      "failure_categories": [],
+      "scope": "document"
+    },
+    "confidence": "high",
+    "degraded_mode": false,
+    "evidence_strength": "strong",
+    "evidence_coverage": "complete",
+    "ambiguity_flags": []
+  },
+  "graph": {
+    "target_entity_id": null,
+    "target_resolution_status": "not_applicable",
+    "graph_type": "identity",
+    "entity_resolution_confidence": "high",
+    "relationship_resolution_confidence": "not_applicable",
+    "target_candidates": [],
+    "global_graph_status": "identity_only",
+    "connected_subgraph_only": true,
+    "confidence_dimensions": {
+      "overall_confidence": "high",
+      "factual_confidence": "high",
+      "entity_factual_confidence": "high"
+    }
+  },
+  "quality": {
+    "confidence": "high",
+    "degraded_mode": false,
+    "degraded_reasons": [],
+    "evidence_strength": "strong",
+    "evidence_coverage": "complete",
+    "ambiguity_flags": [],
+    "confidence_dimensions": {
+      "overall_confidence": "high",
+      "factual_confidence": "high",
+      "entity_factual_confidence": "high"
+    },
+    "failure_categories": [],
+    "scope": "document"
+  },
+  "confidence": "high",
+  "degraded_mode": false,
+  "evidence_strength": "strong",
+  "evidence_coverage": "complete",
+  "ambiguity_flags": [],
+  "routing": {
+    "pipelines_executed": [
+      "identity"
+    ],
+    "pages_by_class": {
+      "corporate": 0,
+      "identity": 1,
+      "other": 0
+    }
+  },
+  "partial": false,
+  "processing_errors": [
+    {
+      "code": "processing_error",
+      "message": "Document processing failed.",
+      "stage": null,
+      "type": null,
+      "upstream_service": null,
+      "request_id": null,
+      "failure_category": null,
+      "retryable": null,
+      "upstream_status_code": null,
+      "model": "gpt-5.2",
+      "retry_attempt": null,
+      "execution_mode": null,
+      "timeout_profile": null,
+      "source_document_id": null
+    }
+  ],
+  "degraded": {
+    "upstream_failure": false,
+    "content_failure": false,
+    "minimization_starvation": false,
+    "preprocessing_failure": false,
+    "failure_categories": []
+  },
+  "result_version": "synthetic-current-contract-v1",
+  "extractor_version": "synthetic-offline-fixture-v1",
+  "response_schema_version": "current",
+  "pipeline_version": "synthetic-offline-pipeline-v1",
+  "postprocess_version": "synthetic-offline-postprocess-v1",
+  "git_sha": "2bdd3bc725cfa4367fed5668d3c0a4bcdb7428c7"
+}

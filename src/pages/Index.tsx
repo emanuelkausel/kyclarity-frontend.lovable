@@ -1,13 +1,17 @@
-import { useState, useRef, useMemo } from "react";
+import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Header } from "@/components/Header";
 import { DropZone } from "@/components/DropZone";
 import { FileList } from "@/components/FileList";
 import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
-import { UboAnalysisPanel } from "@/components/UboAnalysisPanel";
+import { UboAnalysisPanel, hasUboAnalysisContent } from "@/components/UboAnalysisPanel";
 import { IdentityResultPanel } from "@/components/IdentityResultPanel";
 import { OtherResultPanel } from "@/components/OtherResultPanel";
+import {
+  CorporateResultPresence,
+  shouldShowCorporateResultPresence,
+} from "@/components/CorporateResultPresence";
 import { TargetSelector } from "@/components/TargetSelector";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
@@ -24,10 +28,14 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { extractDocuments, isExtractError } from "@/lib/api";
+import { extractDocuments, isExtractError, resumeExtractDocuments } from "@/lib/api";
 import type { ExtractError, AnalysisPhase } from "@/lib/api";
 import { validateExtraction } from "@/lib/validation";
-import type { CanonicalExtraction } from "@/lib/extractionAdapter";
+import {
+  validatedExtractionExport,
+  type CanonicalExtraction,
+  type RawExtraction,
+} from "@/lib/extractionAdapter";
 import {
   getActiveCorporateView,
   getActiveRegistryCheck,
@@ -35,16 +43,20 @@ import {
   getDashboardMetrics,
   getFirmenakteSubject,
   getTargetOptions,
+  getVisibleResultComponents,
   hasMultipleTargets,
   selectTarget,
 } from "@/lib/extractionSelectors";
-import type { ExtractResponse, ProcessingStatus } from "@/lib/types";
+import type { ProcessingStatus } from "@/lib/types";
 import { extractEmbeddedRegistryCheck } from "@/lib/firmenakte";
 
 import { validateFile } from "@/lib/types";
 import { extractQuality, deriveSeverity } from "@/lib/quality";
 import type { QualityInfo, Severity } from "@/lib/quality";
 import { logConsent } from "@/lib/consent";
+import {
+  readExtractJobResumeReference,
+} from "@/lib/extractJobResume";
 
 /** Estimate processing time based on total file size */
 function getEstimatedSeconds(files: File[]): number {
@@ -73,24 +85,66 @@ const Index = () => {
   const [statusMessage, setStatusMessage] = useState("");
   const [currentPhase, setCurrentPhase] = useState<AnalysisPhase | undefined>();
   const { t, language } = useLanguage();
-  const { user } = useAuth();
+  const {
+    user,
+    session,
+    loading: authLoading,
+    authReady,
+    sessionVerified,
+  } = useAuth();
+  const authenticatedUserId = user?.id ?? null;
+  const hasAuthenticatedSession = Boolean(
+    authReady &&
+    sessionVerified &&
+    authenticatedUserId &&
+    session?.access_token &&
+    session.user.id === authenticatedUserId,
+  );
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const userIdRef = useRef<string | null>(user?.id ?? null);
+  userIdRef.current = user?.id ?? null;
+  const sessionVerifiedRef = useRef(sessionVerified);
+  sessionVerifiedRef.current = sessionVerified;
+  const activeAccountRef = useRef<string | null>(null);
+  const observationControllerRef = useRef<AbortController | null>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const [uploadConsent, setUploadConsent] = useState({
     dataResponsibility: false,
     aiAcknowledgement: false,
   });
 
+  const accessTokenForUser = useCallback((expectedUserId: string) => {
+    const currentSession = sessionRef.current;
+    if (
+      !sessionVerifiedRef.current ||
+      userIdRef.current !== expectedUserId ||
+      currentSession?.user?.id !== expectedUserId
+    ) return null;
+    return currentSession.access_token;
+  }, []);
+
   const activeTarget = useMemo(() => getActiveTarget(model), [model]);
   const corporateView = useMemo(() => getActiveCorporateView(model), [model]);
   const targetOptions = useMemo(() => getTargetOptions(model), [model]);
   const showTargetSelector = hasMultipleTargets(model);
   const dashboardMetrics = useMemo(() => getDashboardMetrics(model), [model]);
+  const validatedRaw: RawExtraction | null = useMemo(() => {
+    if (!model) return null;
+    try {
+      return validatedExtractionExport(model);
+    } catch {
+      return null;
+    }
+  }, [model]);
 
-  const showCorporate =
-    !!model && (model.documentResultType === "corporate" || model.documentResultType === "mixed") &&
-    model.components.corporate;
-  const showIdentity = !!model?.identity;
-  const showOther = !!model?.other;
+  // The selector exposes the adapter's one backend-equivalent Current
+  // substance decision. Object presence alone must never create a panel.
+  const visibleComponents = getVisibleResultComponents(model);
+  const showCorporate = visibleComponents.corporate;
+  const showIdentity = visibleComponents.identity;
+  const showOther = visibleComponents.other;
+  const showCorporatePresence = shouldShowCorporateResultPresence(model);
 
   // Derive quality info from the active target (falls back to root quality)
   const quality: QualityInfo | null = useMemo(() => {
@@ -132,7 +186,7 @@ const Index = () => {
     });
   };
 
-  const handlePhaseChange = (phase: AnalysisPhase) => {
+  const handlePhaseChange = useCallback((phase: AnalysisPhase) => {
     setCurrentPhase(phase);
     switch (phase) {
       case "uploading":
@@ -145,11 +199,183 @@ const Index = () => {
         setStatusMessage(t.status.extracting);
         break;
     }
+  }, [t.status.extracting, t.status.queued, t.status.uploading]);
+
+  const acceptExtractionResult = useCallback((result: Awaited<ReturnType<typeof extractDocuments>>) => {
+    setModel(result.model);
+    setStatus("success");
+    setCurrentPhase("completed");
+    setStatusMessage(t.status.extractionSuccess);
+    setError(null);
+    setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
+  }, [t.status.extractionSuccess]);
+
+  const acceptExtractionError = useCallback((err: unknown) => {
+    if (isExtractError(err) && err.code === "observation_paused") return;
+    if (isExtractError(err)) {
+      const observationCanResume = err.code === "status_unknown" ||
+        (err.code === "unauthorized" && err.requestId !== null);
+      if (!observationCanResume) {
+        setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
+      }
+      setStatus(observationCanResume ? "status_unknown" : "error");
+      setError(err);
+      setStatusMessage(err.message);
+      return;
+    }
+    setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
+    const message = t.errors.processingError;
+    setStatus("error");
+    setError({ code: "unknown", message, requestId: null });
+    setStatusMessage(message);
+  }, [t.errors.processingError]);
+  const handlePhaseChangeRef = useRef(handlePhaseChange);
+  handlePhaseChangeRef.current = handlePhaseChange;
+  const acceptExtractionResultRef = useRef(acceptExtractionResult);
+  acceptExtractionResultRef.current = acceptExtractionResult;
+  const acceptExtractionErrorRef = useRef(acceptExtractionError);
+  acceptExtractionErrorRef.current = acceptExtractionError;
+  const resumeStatusTextRef = useRef({
+    queued: t.status.queued,
+    uploading: t.status.uploading,
+  });
+  resumeStatusTextRef.current = {
+    queued: t.status.queued,
+    uploading: t.status.uploading,
   };
+
+  // Auth is resolved before reading the account-bound reference. A reload or
+  // a newly opened tab therefore resumes only the matching owner's job.
+  useEffect(() => {
+    observationControllerRef.current?.abort();
+    observationControllerRef.current = null;
+    if (authLoading || !authReady) return;
+    const accountId = authenticatedUserId;
+    if (activeAccountRef.current !== accountId) {
+      activeAccountRef.current = accountId;
+      setStatus("idle");
+      setSelectedFiles([]);
+      setModel(null);
+      setError(null);
+      setStatusMessage("");
+      setCurrentPhase(undefined);
+      setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
+    }
+    if (!authenticatedUserId || !hasAuthenticatedSession) return;
+    const reference = readExtractJobResumeReference(authenticatedUserId);
+    if (!reference) return;
+
+    const controller = new AbortController();
+    observationControllerRef.current = controller;
+    setStatus("analyzing");
+    setCurrentPhase(reference.jobId ? "queued" : "uploading");
+    setStatusMessage(
+      reference.jobId
+        ? resumeStatusTextRef.current.queued
+        : resumeStatusTextRef.current.uploading,
+    );
+    setError(null);
+    void resumeExtractDocuments(
+      (phase) => handlePhaseChangeRef.current(phase),
+      () => accessTokenForUser(authenticatedUserId),
+      { userId: authenticatedUserId, signal: controller.signal },
+    ).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result) {
+        acceptExtractionResultRef.current(result);
+      } else {
+        setStatus("idle");
+        setCurrentPhase(undefined);
+        setStatusMessage("");
+      }
+    }).catch((err: unknown) => {
+      if (!controller.signal.aborted) acceptExtractionErrorRef.current(err);
+    }).finally(() => {
+      if (observationControllerRef.current === controller) {
+        observationControllerRef.current = null;
+      }
+    });
+    return () => controller.abort();
+  }, [
+    accessTokenForUser,
+    authenticatedUserId,
+    authLoading,
+    authReady,
+    hasAuthenticatedSession,
+  ]);
+
+  const handleResume = useCallback(async (replayUpload = false) => {
+    if (
+      !authReady || !sessionVerified || !user ||
+      !accessTokenForUser(user.id) || observationControllerRef.current
+    ) return;
+    const expectedUserId = user.id;
+    const controller = new AbortController();
+    observationControllerRef.current = controller;
+    setStatus("analyzing");
+    setError(null);
+    try {
+      const reference = readExtractJobResumeReference(user.id);
+      const result = replayUpload && (reference?.state === "starting" ||
+          reference?.state === "start_retry_required" ||
+          reference?.state === "repost_authorized") && selectedFiles.length > 0
+        ? await extractDocuments(
+            selectedFiles,
+            handlePhaseChange,
+            () => accessTokenForUser(expectedUserId),
+            { userId: expectedUserId, signal: controller.signal },
+          )
+        : await resumeExtractDocuments(
+            handlePhaseChange,
+            () => accessTokenForUser(expectedUserId),
+            { userId: expectedUserId, signal: controller.signal },
+          );
+      if (result && !controller.signal.aborted) acceptExtractionResult(result);
+      if (!result && !controller.signal.aborted) {
+        setStatus(selectedFiles.length > 0 ? "files_selected" : "idle");
+        setStatusMessage("");
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) acceptExtractionError(err);
+    } finally {
+      if (observationControllerRef.current === controller) {
+        observationControllerRef.current = null;
+      }
+    }
+  }, [
+    acceptExtractionError,
+    acceptExtractionResult,
+    accessTokenForUser,
+    handlePhaseChange,
+    selectedFiles,
+    authReady,
+    sessionVerified,
+    user,
+  ]);
+
+  // Once a bounded observation has yielded an explicitly non-terminal
+  // unknown state, restored connectivity or a visible tab initiates one new
+  // bounded observation. The button below is the equivalent manual trigger.
+  useEffect(() => {
+    if (status !== "status_unknown") return;
+    const onOnline = () => void handleResume(false);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void handleResume(false);
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [handleResume, status]);
 
   const handleAnalyze = async () => {
     if (!hasValidFiles) return;
-    if (!user) {
+    if (
+      !authReady || !sessionVerified || !user ||
+      !accessTokenForUser(user.id)
+    ) {
       toast.error(language === "de" ? "Bitte zuerst anmelden." : "Please sign in first.");
       return;
     }
@@ -162,6 +388,12 @@ const Index = () => {
       return;
     }
 
+    if (observationControllerRef.current) return;
+    const expectedUserId = user.id;
+    const filesForAttempt = [...selectedFiles];
+    const controller = new AbortController();
+    observationControllerRef.current = controller;
+
     setStatus("analyzing");
     setCurrentPhase("uploading");
     setStatusMessage(t.status.uploading);
@@ -169,38 +401,37 @@ const Index = () => {
     setError(null);
 
     // Log both consents BEFORE upload (immutable audit trail)
-    const fileMeta = selectedFiles.map((f) => ({ name: f.name, size: f.size }));
-    const [okData, okAi] = await Promise.all([
-      logConsent(user.id, "upload_data_responsibility", { files: fileMeta }),
-      logConsent(user.id, "upload_ai_acknowledgement", { files: fileMeta }),
-    ]);
-    if (!okData || !okAi) {
-      setStatus("files_selected");
-      toast.error(
-        language === "de"
-          ? "Zustimmung konnte nicht gespeichert werden. Bitte erneut versuchen."
-          : "Consent could not be saved. Please try again.",
-      );
-      return;
-    }
-
+    const consentContext = {
+      file_count: filesForAttempt.length,
+      total_size_bytes: filesForAttempt.reduce((total, file) => total + file.size, 0),
+    };
     try {
-      const result = await extractDocuments(selectedFiles, handlePhaseChange);
-      setModel(result.model);
-      setStatus("success");
-      setCurrentPhase("completed");
-      setStatusMessage(t.status.extractionSuccess);
-      setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
+      const [okData, okAi] = await Promise.all([
+        logConsent(expectedUserId, "upload_data_responsibility", consentContext),
+        logConsent(expectedUserId, "upload_ai_acknowledgement", consentContext),
+      ]);
+      if (controller.signal.aborted || !accessTokenForUser(expectedUserId)) return;
+      if (!okData || !okAi) {
+        setStatus("files_selected");
+        toast.error(
+          language === "de"
+            ? "Zustimmung konnte nicht gespeichert werden. Bitte erneut versuchen."
+            : "Consent could not be saved. Please try again.",
+        );
+        return;
+      }
+      const result = await extractDocuments(
+        filesForAttempt,
+        handlePhaseChange,
+        () => accessTokenForUser(expectedUserId),
+        { userId: expectedUserId, signal: controller.signal },
+      );
+      if (!controller.signal.aborted) acceptExtractionResult(result);
     } catch (err) {
-      setStatus("error");
-      setUploadConsent({ dataResponsibility: false, aiAcknowledgement: false });
-      if (isExtractError(err)) {
-        setError(err);
-        setStatusMessage(err.message);
-      } else {
-        const message = err instanceof Error ? err.message : t.errors.processingError;
-        setError({ code: "unknown", message, requestId: null });
-        setStatusMessage(message);
+      if (!controller.signal.aborted) acceptExtractionError(err);
+    } finally {
+      if (observationControllerRef.current === controller) {
+        observationControllerRef.current = null;
       }
     }
   };
@@ -330,7 +561,21 @@ const Index = () => {
             </Button>
           )}
 
-          {status !== "analyzing" && (
+          {status === "status_unknown" && (
+            <Button
+              variant="outline"
+              onClick={() => void handleResume(true)}
+              size="lg"
+              className="gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              {selectedFiles.length > 0
+                ? language === "de" ? "Upload erneut versuchen" : "Retry upload"
+                : language === "de" ? "Status erneut prüfen" : "Check status again"}
+            </Button>
+          )}
+
+          {status !== "analyzing" && status !== "status_unknown" && (
             <>
               <input
                 ref={jsonInputRef}
@@ -370,14 +615,12 @@ const Index = () => {
           {model && status === "success" && (
             <motion.div {...fadeUp} className="mb-6">
               <ResultMetaSignals
-                data={
-                  {
-                    partial: model.rootQuality?.partial,
-                    processing_errors: model.processingErrors,
-                    evidence_strength: model.rootQuality?.evidence_strength,
-                    degraded_mode: model.degradedState || model.rootQuality?.degraded_mode,
-                  } as ExtractResponse
-                }
+                data={{
+                  partial: model.partial,
+                  processing_errors: model.processingErrors,
+                  evidence_strength: model.evidenceStrength,
+                  degraded_mode: model.degradedState,
+                }}
               />
             </motion.div>
           )}
@@ -400,6 +643,14 @@ const Index = () => {
           {model && status === "success" && showCorporate && activeTarget && (
             <motion.div {...fadeUp} className="mb-8">
               <ResultDashboard metrics={dashboardMetrics} severity={severity} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {model && status === "success" && showCorporatePresence && (
+            <motion.div {...fadeUp} className="mb-8">
+              <CorporateResultPresence dossier={model.dossier} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -436,24 +687,24 @@ const Index = () => {
 
         {/* Identity Result */}
         <AnimatePresence>
-          {model?.identity && showIdentity && status === "success" && (
+          {model && showIdentity && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <IdentityResultPanel identity={model.identity} severity={severity} />
+              <IdentityResultPanel identity={model.identity!} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Other Result */}
         <AnimatePresence>
-          {model?.other && showOther && status === "success" && (
+          {model && showOther && status === "success" && (
             <motion.div {...fadeUp} className="mb-8">
-              <OtherResultPanel result={model.other} severity={severity} />
+              <OtherResultPanel result={model.other!} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Multiple targets without an explicit selection */}
-        {model && status === "success" && showCorporate && !activeTarget && (
+        {model && status === "success" && showCorporate && showTargetSelector && !activeTarget && (
           <p className="mb-8 text-sm text-muted-foreground text-center">
             {language === "de"
               ? "Bitte oben ein Zielunternehmen auswählen, um Beteiligungen, UBOs und Organigramm anzuzeigen."
@@ -464,10 +715,13 @@ const Index = () => {
         {/* UBO Analysis — active target only */}
         <AnimatePresence>
           {showCorporate && corporateView?.ubo_analysis &&
-            (corporateView.ubo_analysis.ubo_list?.length > 0 ||
-              corporateView.ubo_analysis.chains?.length > 0) && (
+            hasUboAnalysisContent(corporateView.ubo_analysis, corporateView.contract) && (
               <motion.div {...fadeUp} className="mb-8">
-                <UboAnalysisPanel analysis={corporateView.ubo_analysis} severity={severity} />
+                <UboAnalysisPanel
+                  analysis={corporateView.ubo_analysis}
+                  contract={corporateView.contract}
+                  severity={severity}
+                />
               </motion.div>
             )}
         </AnimatePresence>
@@ -484,8 +738,8 @@ const Index = () => {
         {/* JSON Output — validated raw contract only */}
         <motion.div {...fadeUp}>
           <JsonOutput
-            data={(model?.raw ?? null) as ExtractResponse | null}
-            isProcessing={status === "analyzing"}
+            data={validatedRaw}
+            isProcessing={status === "analyzing" || status === "status_unknown"}
           />
         </motion.div>
 

@@ -8,10 +8,23 @@ import { createDownloadGate } from "@/lib/downloadGate";
 import { Button } from "@/components/ui/button";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
-import pptxgen from "pptxgenjs";
 import { OrgChartStyleCustomizer, DEFAULT_ORG_CHART_STYLE, type OrgChartStyle } from "@/components/OrgChartStyleCustomizer";
 import { assessUncertainty, isNoisyRelationship } from "@/lib/uncertainty";
+import {
+  createOrgChartPdf,
+  createOrgChartPresentation,
+  decodePngDimensions,
+  ORG_CHART_PNG_FILE_NAME,
+  saveOrgChartPdf,
+  saveOrgChartPresentation,
+  withTemporaryOrgChartExportState,
+} from "@/lib/orgChartExport";
+import {
+  assignParallelOrgChartLabelOffsets,
+  formatOrgChartEdgeLabel,
+  formatOrgChartRelationshipLabel,
+  mergeOrgChartRelationships,
+} from "@/lib/orgChartRelationships";
 import { UncertaintyWarning } from "@/components/UncertaintyWarning";
 
 // Internal entity type aligned with backend contract
@@ -19,6 +32,7 @@ interface Entity {
   id: string;
   type: string;
   name: string;
+  display_name?: string | null;
   canonical_name?: string;
   jurisdiction?: string | null;
   registration_number?: string | null;
@@ -33,7 +47,7 @@ interface Entity {
 // Helper to extract display info from backend entity
 const getEntityInfo = (entity: Entity) => {
   return {
-    name: (entity as any).display_name || entity.name || "",
+    name: entity.display_name || entity.name || "",
     jurisdiction: entity.jurisdiction || undefined,
     registrationNumber: entity.registration_number || undefined,
     address: typeof entity.address === "string" ? entity.address : undefined,
@@ -46,20 +60,47 @@ interface Relationship {
   to: string;
   from_entity_id?: string | null;
   to_entity_id?: string | null;
-  percentage?: number;
+  percentage?: number | string;
   ownership_percent?: number | null;
   ownership_basis?: string;
   attributes?: {
     ownership_pct?: number;
     [key: string]: unknown;
   };
+  [key: string]: unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+interface UboAnalysisView {
+  ubo_list?: Array<{
+    entity_id?: string | null;
+    ubo_entity_id?: string | null;
+    person_name?: string | null;
+    canonical_name?: string | null;
+  }>;
+  chains?: Array<{
+    chain_type?: string | null;
+    basis?: string | null;
+    ubo_name?: string | null;
+    path?: string[];
+    effective_ownership_percent?: number | null;
+    links?: Array<{
+      from: string;
+      to: string;
+      relationship_type?: string;
+      ownership_percentage?: number;
+    }>;
+  }>;
+  ownership_ubos?: unknown[];
+  control_ubos?: unknown[];
+  foundation_ubos?: unknown[];
+  fallback_ubos?: unknown[];
+}
+
 interface OrgChartData {
-  entities: any[];
-  relationships: any[];
-  ubo_analysis?: any;
+  entities: unknown[];
+  relationships: unknown[];
+  ubo_analysis?: UboAnalysisView | null;
+  graph?: { target_entity_id?: string | null };
 }
 
 interface OrgChartProps {
@@ -80,27 +121,9 @@ interface Level {
   label?: string;
 }
 
-const formatRelationshipLabel = (type: string | undefined, lang: string): string | undefined => {
-  if (!type) return undefined;
-  const t = type.toLowerCase();
-  const de = lang === "de";
-  const labels: Record<string, [string, string]> = {
-    general_partner_of: ["Komplementär", "General Partner"],
-    limited_partner_of: ["Kommanditist", "Limited Partner"],
-    managing_director_of: ["Geschäftsführer", "Managing Director"],
-    director_of: ["Direktor", "Director"],
-    beneficiary_of: ["Begünstigter", "Beneficiary"],
-    beneficiary_of_foundation: ["Begünstigter", "Beneficiary"],
-    founder_of_foundation: ["Stifter", "Founder"],
-    foundation_board_member_of: ["Stiftungsvorstand", "Board Member"],
-    trustee_of: ["Treuhänder", "Trustee"],
-    settlor_of: ["Treugeber", "Settlor"],
-    supervisory_board_member_of: ["Aufsichtsrat", "Supervisory Board"],
-    controls: ["Kontrolle", "Control"],
-  };
-  const pair = labels[t];
-  return pair ? (de ? pair[0] : pair[1]) : undefined;
-};
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const { t, language } = useLanguage();
@@ -111,6 +134,8 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [allExpanded, setAllExpanded] = useState(true);
   const chartRef = useRef<HTMLDivElement>(null);
+  const currentDataRef = useRef(data);
+  currentDataRef.current = data;
   const [chartStyle, setChartStyle] = useState<OrgChartStyle>({ ...DEFAULT_ORG_CHART_STYLE });
   const [safeModeActive, setSafeModeActive] = useState(false);
 
@@ -127,19 +152,53 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount } = useMemo(() => {
     if (!data) return { levels: [], ownershipLinks: [], entityMap: new Map(), uboIds: new Set<string>(), ownershipConnectionCount: 0 };
 
+    // Current public DTO fields are nullable. Keep the validated raw contract
+    // untouched and derive a render-only view with stable, non-empty endpoints.
+    const entities: Entity[] = data.entities.flatMap((candidate) => {
+      if (!isRecord(candidate)) return [];
+      const id = typeof candidate.id === "string" ? candidate.id.trim() : "";
+      if (!id) return [];
+      const displayName =
+        typeof candidate.display_name === "string" && candidate.display_name.trim()
+          ? candidate.display_name
+          : typeof candidate.name === "string" && candidate.name.trim()
+            ? candidate.name
+            : typeof candidate.canonical_name === "string" && candidate.canonical_name.trim()
+              ? candidate.canonical_name
+              : id;
+      return [{ ...candidate, id, name: displayName, type: typeof candidate.type === "string" ? candidate.type : "" }];
+    });
+    const relationships: Relationship[] = data.relationships.flatMap((candidate) => {
+      if (!isRecord(candidate)) return [];
+      const from =
+        typeof candidate.from === "string" && candidate.from.trim()
+          ? candidate.from
+          : typeof candidate.from_entity_id === "string"
+            ? candidate.from_entity_id
+            : "";
+      const to =
+        typeof candidate.to === "string" && candidate.to.trim()
+          ? candidate.to
+          : typeof candidate.to_entity_id === "string"
+            ? candidate.to_entity_id
+            : "";
+      const type = typeof candidate.type === "string" ? candidate.type : "";
+      return from && to && type ? [{ ...candidate, from, to, type }] : [];
+    });
+
     const entityMap = new Map<string, Entity>();
-    data.entities.forEach((e) => entityMap.set(e.id, e));
+    entities.forEach((e) => entityMap.set(e.id, e));
 
     // Build name-to-ID lookup for resolving name-based relationship references
     // The backend may send entity names in from/to fields instead of IDs
     const nameToId = new Map<string, string>();
-    data.entities.forEach((e) => {
+    entities.forEach((e) => {
       if (e.name) {
         const nameLower = e.name.toLowerCase().trim();
         nameToId.set(nameLower, e.id);
       }
       // Also index by canonical_name if available
-      const canonical = (e as any).canonical_name;
+      const canonical = e.canonical_name;
       if (canonical) {
         nameToId.set(canonical.toLowerCase().trim(), e.id);
       }
@@ -182,7 +241,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       );
     };
 
-    const ownershipRels = data.relationships
+    const ownershipRels = relationships
       .filter((r) => {
         // Skip self-referencing and non-structural relationships
         if (r.from_entity_id && r.to_entity_id && r.from_entity_id === r.to_entity_id) return false;
@@ -208,27 +267,8 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       });
 
     // Merge ownership chains from ubo_analysis
-    const dataWithAnalysis = data as OrgChartData & {
-      ubo_analysis?: {
-        ubo_list?: { entity_id?: string; ubo_entity_id?: string; person_name?: string; canonical_name?: string }[];
-        chains?: {
-          chain_type?: string;
-          basis?: string;
-          ubo_name?: string;
-          path?: string[];
-          effective_ownership_percent?: number | null;
-          links?: {
-            from: string;
-            to: string;
-            relationship_type?: string;
-            ownership_percentage?: number;
-          }[];
-        }[];
-      };
-    };
-
     const ownershipRelsFromAnalysis =
-      dataWithAnalysis.ubo_analysis?.chains
+      data.ubo_analysis?.chains
         ?.filter((c) => {
           const chainType = (c.chain_type || c.basis || "").toLowerCase();
           return chainType.includes("ownership") || chainType.includes("direct") || chainType.includes("indirect");
@@ -257,14 +297,12 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             }));
         }) ?? [];
 
-    // Deduplicate ownership rels (main relationships + ubo_analysis chains may overlap)
-    const seenOwnershipKeys = new Set<string>();
-    const allOwnershipRels = [...ownershipRels, ...ownershipRelsFromAnalysis].filter((rel) => {
-      const key = `${rel.from}→${rel.to}`;
-      if (seenOwnershipKeys.has(key)) return false;
-      seenOwnershipKeys.add(key);
-      return true;
-    });
+    // Deduplicate only identical render edges. Relationship type is part of the
+    // identity: e.g. `owns` and `shareholder_of` must remain distinct facts.
+    const allOwnershipRels = mergeOrgChartRelationships<Relationship>(
+      ownershipRels,
+      ownershipRelsFromAnalysis,
+    );
 
     // Create placeholder entities for missing IDs — only if ref wasn't resolved to a known entity
     // Use the raw reference string as name (don't mangle it)
@@ -286,9 +324,9 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     });
 
     // Find UBOs — only use stable IDs from backend, no client-side name matching
-    const uboRels = data.relationships.filter((r) => r.type === "ubo_of");
+    const uboRels = relationships.filter((r) => r.type === "ubo_of");
     const uboIds = new Set(uboRels.map((r) => resolveEntityRef(r.from)));
-    (dataWithAnalysis.ubo_analysis?.ubo_list || []).forEach((ubo) => {
+    (data.ubo_analysis?.ubo_list || []).forEach((ubo) => {
       const id = (ubo.ubo_entity_id || ubo.entity_id || "").toString();
       if (id && entityMap.has(id)) uboIds.add(id);
     });
@@ -339,7 +377,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       "trustee_of", "settlor_of", "beneficiary_of", "beneficiary_of_foundation",
       "founder_of_foundation", "controls",
     ]);
-    (data.relationships || []).forEach((r) => {
+    relationships.forEach((r) => {
       const rt = (r.type || "").toLowerCase();
       if (!roleEdgeTypes.has(rt)) return;
       const fromId = (r.from_entity_id as string) || r.from;
@@ -353,8 +391,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     const assigned = new Set<string>();
 
     // Use backend-provided target entity only — no fallback guessing
-    const dataWithGraph = data as OrgChartData & { graph?: { target_entity_id?: string | null } };
-    const targetEntityId: string | null = dataWithGraph.graph?.target_entity_id || null;
+    const targetEntityId: string | null = data.graph?.target_entity_id || null;
 
     // Root entities: those with no incoming ownership edges
     const rootEntities = Array.from(allEntityIds).filter(
@@ -410,7 +447,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     }
 
     return { levels, ownershipLinks, entityMap, uboIds, ownershipConnectionCount: allOwnershipRels.length };
-  }, [data]);
+  }, [data, language]);
 
   // Detect connected components (separate structures) for multi-page rendering
   const graphs = useMemo(() => {
@@ -439,10 +476,15 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       "founder_of_foundation", "controls",
     ]);
     (data?.relationships || []).forEach((r) => {
-      const rt = (r.type || "").toLowerCase();
+      if (!isRecord(r)) return;
+      const rt = typeof r.type === "string" ? r.type.toLowerCase() : "";
       if (!roleTypesForGrouping.has(rt)) return;
-      const fromId = (r.from_entity_id as string) || r.from;
-      const toId = (r.to_entity_id as string) || r.to;
+      const fromId = typeof r.from_entity_id === "string"
+        ? r.from_entity_id
+        : typeof r.from === "string" ? r.from : "";
+      const toId = typeof r.to_entity_id === "string"
+        ? r.to_entity_id
+        : typeof r.to === "string" ? r.to : "";
       addEdge(fromId, toId);
     });
 
@@ -484,15 +526,10 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
 
   const [currentGraphIndex, setCurrentGraphIndex] = useState(0);
 
-  // Reset page when data changes
-  useEffect(() => {
-    setCurrentGraphIndex(0);
-  }, [graphs.length]);
-
   const safeIndex = Math.min(currentGraphIndex, graphs.length - 1);
   const currentGraph = graphs[safeIndex] || graphs[0];
-  const currentLevels = currentGraph?.levels ?? [];
-  const currentLinks = currentGraph?.ownershipLinks ?? [];
+  const currentLevels = useMemo(() => currentGraph?.levels ?? [], [currentGraph]);
+  const currentLinks = useMemo(() => currentGraph?.ownershipLinks ?? [], [currentGraph]);
 
   // Get a label for the current graph (use the most prominent entity name)
   const getGraphLabel = useCallback(
@@ -509,7 +546,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         });
       const targetId = companyIds[companyIds.length - 1] || graph.levels[0]?.entityIds[0];
       const entity = targetId ? entityMap.get(targetId) : undefined;
-      return entity ? ((entity as any).display_name || entity.name) : `${language === "de" ? "Struktur" : "Structure"} ${idx + 1}`;
+      return entity ? (entity.display_name || entity.name) : `${language === "de" ? "Struktur" : "Structure"} ${idx + 1}`;
     },
     [entityMap, language],
   );
@@ -524,7 +561,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     if (allNodeIds.length > 0 && expandedNodes.size === 0) {
       setExpandedNodes(new Set(allNodeIds));
     }
-  }, [allNodeIds]);
+  }, [allNodeIds, expandedNodes.size]);
 
   const toggleNode = (nodeId: string) => {
     setExpandedNodes((prev) => {
@@ -551,42 +588,42 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     if (!chartRef.current) return;
 
     try {
-      const previousExpanded = new Set(expandedNodes);
-      setExpandedNodes(new Set(allNodeIds));
-
-      // Reset zoom/pan to 1:1 for clean capture
-      const prevZoom = zoom;
-      const prevPan = { ...pan };
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      await new Promise((resolve) => setTimeout(resolve, 400));
-
-      const rect = chartRef.current.getBoundingClientRect();
-      const PAD = 30;
-      const dataUrl = await toPng(chartRef.current, {
-        backgroundColor: "#ffffff",
-        pixelRatio: 2,
-        width: Math.ceil(rect.width) + PAD * 2,
-        height: Math.ceil(rect.height) + PAD * 2,
-        style: {
-          transform: `translate(${PAD}px, ${PAD}px)`,
-          transformOrigin: "0 0",
+      const chartElement = chartRef.current;
+      const exportData = data;
+      const dataUrl = await withTemporaryOrgChartExportState({
+        currentExpandedNodes: expandedNodes,
+        allNodeIds,
+        currentZoom: zoom,
+        currentPan: pan,
+        setExpandedNodes,
+        setZoom,
+        setPan,
+        isCurrent: () => currentDataRef.current === exportData,
+        action: async () => {
+          const rect = chartElement.getBoundingClientRect();
+          const PAD = 30;
+          return toPng(chartElement, {
+            backgroundColor: "#ffffff",
+            pixelRatio: 2,
+            skipFonts: true,
+            width: Math.ceil(rect.width) + PAD * 2,
+            height: Math.ceil(rect.height) + PAD * 2,
+            style: {
+              transform: `translate(${PAD}px, ${PAD}px)`,
+              transformOrigin: "0 0",
+            },
+          });
         },
       });
 
-      // Restore previous state
-      setExpandedNodes(previousExpanded);
-      setZoom(prevZoom);
-      setPan(prevPan);
-
       const link = document.createElement("a");
-      link.download = "organigramm.png";
+      link.download = ORG_CHART_PNG_FILE_NAME;
       link.href = dataUrl;
       link.click();
 
       toast.success(t.orgChart.downloadSuccess || "Download erfolgreich!");
-    } catch (error) {
-      console.error("Error generating image:", error);
+    } catch {
+      console.error("Image export failed");
       toast.error(t.orgChart.downloadError || "Fehler beim Download");
     }
   });
@@ -595,69 +632,42 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     if (!chartRef.current) return;
 
     try {
-      const previousExpanded = new Set(expandedNodes);
-      setExpandedNodes(new Set(allNodeIds));
-
-      // Reset zoom/pan to 1:1 for clean capture
-      const prevZoom = zoom;
-      const prevPan = { ...pan };
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      await new Promise((resolve) => setTimeout(resolve, 400));
-
-      const rect2 = chartRef.current.getBoundingClientRect();
-      const PAD2 = 40;
-      const dataUrl = await toPng(chartRef.current, {
-        backgroundColor: "#ffffff",
-        pixelRatio: 3,
-        width: Math.ceil(rect2.width) + PAD2 * 2,
-        height: Math.ceil(rect2.height) + PAD2 * 2,
-        style: {
-          background: "#ffffff",
-          transform: `translate(${PAD2}px, ${PAD2}px)`,
-          transformOrigin: "0 0",
+      const chartElement = chartRef.current;
+      const exportData = data;
+      const dataUrl = await withTemporaryOrgChartExportState({
+        currentExpandedNodes: expandedNodes,
+        allNodeIds,
+        currentZoom: zoom,
+        currentPan: pan,
+        setExpandedNodes,
+        setZoom,
+        setPan,
+        isCurrent: () => currentDataRef.current === exportData,
+        action: async () => {
+          const rect = chartElement.getBoundingClientRect();
+          const PAD = 40;
+          return toPng(chartElement, {
+            backgroundColor: "#ffffff",
+            pixelRatio: 3,
+            skipFonts: true,
+            width: Math.ceil(rect.width) + PAD * 2,
+            height: Math.ceil(rect.height) + PAD * 2,
+            style: {
+              background: "#ffffff",
+              transform: `translate(${PAD}px, ${PAD}px)`,
+              transformOrigin: "0 0",
+            },
+          });
         },
       });
 
-      // Restore previous state
-      setExpandedNodes(previousExpanded);
-      setZoom(prevZoom);
-      setPan(prevPan);
-
-      const img = new Image();
-      img.src = dataUrl;
-      await new Promise((resolve) => { img.onload = resolve; });
-
-      // Calculate PDF dimensions
-      const margin = 20;
-      const maxWidth = 841.89 - margin * 2;
-      const maxHeight = 595.28 - margin * 2;
-      
-      let pdfWidth = img.width / 3;
-      let pdfHeight = img.height / 3;
-      
-      const scaleX = maxWidth / pdfWidth;
-      const scaleY = maxHeight / pdfHeight;
-      const scale = Math.min(scaleX, scaleY, 1);
-      
-      pdfWidth *= scale;
-      pdfHeight *= scale;
-
-      const pdf = new jsPDF({
-        orientation: pdfWidth > pdfHeight ? "landscape" : "portrait",
-        unit: "pt",
-        format: "a4",
-      });
-
-      const xOffset = (pdf.internal.pageSize.getWidth() - pdfWidth) / 2;
-      const yOffset = margin;
-
-      pdf.addImage(dataUrl, "PNG", xOffset, yOffset, pdfWidth, pdfHeight);
-      pdf.save("organigramm.pdf");
+      const dimensions = await decodePngDimensions(dataUrl);
+      const pdf = createOrgChartPdf(dataUrl, dimensions.width, dimensions.height);
+      saveOrgChartPdf(pdf);
 
       toast.success(language === "de" ? "PDF exportiert!" : "PDF exported!");
-    } catch (error) {
-      console.error("Error generating PDF:", error);
+    } catch {
+      console.error("PDF export failed");
       toast.error(language === "de" ? "Fehler beim PDF-Export" : "Error exporting PDF");
     }
   });
@@ -666,14 +676,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     if (!data || levels.length === 0) return;
 
     try {
-      const pptx = new pptxgen();
-      pptx.author = "Organigramm Generator";
-      pptx.title = "Organigramm";
-      pptx.subject = "Unternehmensstruktur";
-      pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 inches
-
-      const slide = pptx.addSlide();
-      slide.background = { color: "FFFFFF" };
+      const { presentation, slide } = createOrgChartPresentation();
 
       // Calculate positions for entities - more generous spacing
       const slideWidth = 13.33;
@@ -862,7 +865,18 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       });
 
       // Add connectors (vertical lines with arrows) for ownership relationships
-      ownershipLinks.forEach((link) => {
+      const pptLabelTexts = ownershipLinks.map((link) =>
+        formatOrgChartEdgeLabel(link.relationType, link.percentage, language)
+      );
+      const pptLabelWidths = pptLabelTexts.map((label) =>
+        label ? Math.max(0.7, label.length * 0.08 + 0.2) : 0
+      );
+      const pptLabelOffsets = assignParallelOrgChartLabelOffsets(
+        ownershipLinks,
+        pptLabelWidths,
+        0.16,
+      );
+      ownershipLinks.forEach((link, linkIndex) => {
         const fromPos = entityPosMap.get(link.fromId);
         const toPos = entityPosMap.get(link.toId);
 
@@ -917,17 +931,18 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             }
 
             // Add label (percentage or relationship type)
-            const roleLabel = formatRelationshipLabel(link.relationType, language);
-            const isPartnershipRole = ["general_partner_of", "limited_partner_of"].includes((link.relationType || "").toLowerCase());
-            const pptLabelText = isPartnershipRole
-              ? roleLabel
-              : (link.percentage !== undefined
-                ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
-                : roleLabel);
+            const pptLabelText = pptLabelTexts[linkIndex];
             if (pptLabelText) {
-              const labelW = Math.max(0.7, pptLabelText.length * 0.08 + 0.2);
-              const labelX = (fromCenterX + toCenterX) / 2 - labelW / 2;
-              const labelY = midY - 0.14;
+              const labelW = pptLabelWidths[linkIndex];
+              const unclampedLabelX = (fromCenterX + toCenterX) / 2
+                - labelW / 2
+                + (pptLabelOffsets[linkIndex] ?? 0);
+              const labelX = Math.max(
+                0.1,
+                Math.min(slideWidth - labelW - 0.1, unclampedLabelX),
+              );
+              const labelY = midY - 0.14
+                + Math.sign(pptLabelOffsets[linkIndex] ?? 0) * 0.03;
 
               slide.addShape("roundRect", {
                 x: labelX,
@@ -953,10 +968,10 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
         }
       });
 
-      await pptx.writeFile({ fileName: "organigramm.pptx" });
+      await saveOrgChartPresentation(presentation);
       toast.success(language === "de" ? "PowerPoint exportiert!" : "PowerPoint exported!");
-    } catch (error) {
-      console.error("Error generating PowerPoint:", error);
+    } catch {
+      console.error("Presentation export failed");
       toast.error(language === "de" ? "Fehler beim PowerPoint-Export" : "Error exporting PowerPoint");
     }
   });
@@ -1058,6 +1073,33 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
   const [entityPositions, setEntityPositions] = useState<Map<string, { x: number; y: number; width: number; height: number }>>(new Map());
   const entityRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
+  // A target change can produce a graph with exactly the same number of nodes
+  // and components. Reset against the data identity itself so no interaction,
+  // layout or export state leaks from the previously selected target.
+  useEffect(() => {
+    const nextExpandedNodes = new Set<string>();
+    data?.entities.forEach((entity) => {
+      if (isRecord(entity) && typeof entity.id === "string") {
+        nextExpandedNodes.add(entity.id);
+      }
+    });
+
+    setExpandedNodes(nextExpandedNodes);
+    setAllExpanded(true);
+    setChartStyle({ ...DEFAULT_ORG_CHART_STYLE });
+    setSafeModeActive(false);
+    setCurrentGraphIndex(0);
+    setZoom(1);
+    setAutoFitDone(false);
+    setPan({ x: 0, y: 0 });
+    setEntityPositions(new Map());
+
+    isPanning.current = false;
+    panStart.current = { x: 0, y: 0 };
+    panOrigin.current = { x: 0, y: 0 };
+    entityRefs.current.clear();
+  }, [data]);
+
   // Walk up offsetParent chain to accumulate position relative to a container
   const getOffsetRelativeTo = useCallback((el: HTMLElement, container: HTMLElement) => {
     let x = 0;
@@ -1124,7 +1166,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
 
   // Check if backend actually confirmed UBOs
   const hasConfirmedUbos = useMemo(() => {
-    const uboAnalysis = (data as any)?.ubo_analysis;
+    const uboAnalysis = data?.ubo_analysis;
     if (!uboAnalysis) return false;
     const uboList = uboAnalysis.ubo_list || [];
     const ownershipUbos = uboAnalysis.ownership_ubos || [];
@@ -1182,10 +1224,15 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
     const incomingByType = new Map<string, string[]>();
 
     (data?.relationships || []).forEach((r) => {
-      const rt = (r.type || "").toLowerCase();
+      if (!isRecord(r)) return;
+      const rt = typeof r.type === "string" ? r.type.toLowerCase() : "";
       if (!rt || rt === "registered_at" || rt === "mentioned_in") return;
-      const fromId = (r.from_entity_id as string) || r.from;
-      const toId = (r.to_entity_id as string) || r.to;
+      const fromId = typeof r.from_entity_id === "string"
+        ? r.from_entity_id
+        : typeof r.from === "string" ? r.from : "";
+      const toId = typeof r.to_entity_id === "string"
+        ? r.to_entity_id
+        : typeof r.to === "string" ? r.to : "";
 
       if ((toId === entity.id || toId === entity.name) && !isPureOwnershipEdge(rt)) {
         const person = entityMap.get(fromId);
@@ -1276,7 +1323,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
               {!isPerson && incomingByType.size > 0 && (
                 <div className="pt-1.5 mt-1.5 border-t border-border/50 space-y-1">
                   {Array.from(incomingByType.entries()).map(([roleType, names]) => {
-                    const label = formatRelationshipLabel(roleType, language) || roleType;
+                    const label = formatOrgChartRelationshipLabel(roleType, language) || roleType;
                     return (
                       <div key={roleType}>
                         <p className="font-medium text-foreground/70">{label}:</p>
@@ -1336,33 +1383,60 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
 
     const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
-    const getLabelPosition = (startX: number, startY: number, endX: number, endY: number) => {
+    const edgeLabels = currentLinks.map((link) => {
+      const baseLabel = formatOrgChartEdgeLabel(
+        link.relationType,
+        link.percentage,
+        language,
+      );
+      const edgeIsUncertain = uncertaintyActive || link.uncertain === true;
+      return edgeIsUncertain
+        ? (baseLabel
+          ? `${baseLabel} · ${language === "de" ? "unsicher" : "uncertain"}`
+          : (language === "de" ? "unsicher" : "uncertain"))
+        : baseLabel;
+    });
+    const edgeLabelWidths = edgeLabels.map((label) =>
+      label ? Math.max(LABEL_W, label.length * 7 + 16) : 0
+    );
+    const edgeLabelOffsets = assignParallelOrgChartLabelOffsets(
+      currentLinks,
+      edgeLabelWidths,
+      LABEL_PADDING,
+    );
+
+    const getLabelPosition = (
+      startX: number,
+      startY: number,
+      endX: number,
+      endY: number,
+      labelWidth: number,
+      preferredXOffset: number,
+    ) => {
       const midY = (startY + endY) / 2;
       // Compute actual bezier midpoint (t=0.5): for cubic M sx sy C sx midY, ex midY, ex ey
       const bezMidX = (startX + endX) / 2;
       const bezMidY = startY * 0.125 + midY * 0.375 + midY * 0.375 + endY * 0.125;
 
-      // Only try positions very close to the bezier midpoint
+      const preferredX = bezMidX + preferredXOffset;
       const candidates = [
-        { x: bezMidX, y: bezMidY },
-        { x: bezMidX - 28, y: bezMidY },
-        { x: bezMidX + 28, y: bezMidY },
-        { x: bezMidX, y: bezMidY - 16 },
-        { x: bezMidX, y: bezMidY + 16 },
+        { x: preferredX, y: bezMidY },
+        { x: preferredX, y: bezMidY - LABEL_H - LABEL_MARGIN },
+        { x: preferredX, y: bezMidY + LABEL_H + LABEL_MARGIN },
       ].map((c) => ({
-        x: clamp(c.x, LABEL_W / 2 + 4, Math.max(LABEL_W / 2 + 4, chartWidth - LABEL_W / 2 - 4)),
+        x: clamp(c.x, labelWidth / 2 + 4, Math.max(labelWidth / 2 + 4, chartWidth - labelWidth / 2 - 4)),
         y: clamp(c.y, LABEL_H / 2 + 4, Math.max(LABEL_H / 2 + 4, chartHeight - LABEL_H / 2 - 4)),
       }));
 
       let best = { x: candidates[0].x, y: candidates[0].y, rect: { left: 0, right: 0, top: 0, bottom: 0 }, penalty: Infinity };
       candidates.forEach((c) => {
         const rect = {
-          left: c.x - LABEL_W / 2,
-          right: c.x + LABEL_W / 2,
+          left: c.x - labelWidth / 2,
+          right: c.x + labelWidth / 2,
           top: c.y - LABEL_H / 2,
           bottom: c.y + LABEL_H / 2,
         };
-        let penalty = Math.hypot(c.x - bezMidX, c.y - bezMidY) * 2;
+        let penalty = Math.hypot(c.x - preferredX, c.y - bezMidY) * 2;
         nodeBoxes.forEach((box) => { if (overlapsRect(rect, box, 6)) penalty += 500; });
         placedLabels.forEach((box) => { if (overlapsRect(rect, box, 4)) penalty += 400; });
         if (penalty < best.penalty) best = { x: c.x, y: c.y, rect, penalty };
@@ -1381,7 +1455,16 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
       const startY = fromPos.y + fromPos.height / 2 + 2;
       const endX = toPos.x;
       const endY = toPos.y - toPos.height / 2 - 2;
-      const { x: labelX, y: labelY, midY } = getLabelPosition(startX, startY, endX, endY);
+      const labelText = edgeLabels[index];
+      const textWidth = edgeLabelWidths[index] || LABEL_W;
+      const { x: labelX, y: labelY, midY } = getLabelPosition(
+        startX,
+        startY,
+        endX,
+        endY,
+        textWidth,
+        edgeLabelOffsets[index] ?? 0,
+      );
 
       const edgeIsUncertain = uncertaintyActive || link.uncertain === true;
       const edgeStroke = edgeIsUncertain ? "hsl(var(--warning))" : chartStyle.primaryColor;
@@ -1399,20 +1482,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             strokeDasharray={edgeDash}
             markerEnd="url(#arrowhead)"
           />
-          {(() => {
-            const roleLabel = formatRelationshipLabel(link.relationType, language);
-            const isPartnershipRole = ["general_partner_of", "limited_partner_of"].includes((link.relationType || "").toLowerCase());
-            const baseLabel = isPartnershipRole
-              ? roleLabel
-              : (link.percentage !== undefined
-                ? (Number.isInteger(link.percentage) ? `${link.percentage}%` : `${link.percentage.toFixed(2)}%`)
-                : roleLabel);
-            const labelText = edgeIsUncertain
-              ? (baseLabel ? `${baseLabel} · ${language === "de" ? "unsicher" : "uncertain"}` : (language === "de" ? "unsicher" : "uncertain"))
-              : baseLabel;
-            if (!labelText) return null;
-            const textWidth = Math.max(LABEL_W, labelText.length * 7 + 16);
-            return (
+          {labelText && (
               <g>
                 <rect
                   x={labelX - textWidth / 2}
@@ -1435,8 +1505,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
                   {labelText}
                 </text>
               </g>
-            );
-          })()}
+          )}
         </g>
       );
     });

@@ -53,11 +53,15 @@ export const ResultQualityBanner = ({ quality, className }: ResultQualityBannerP
 
   // Headline
   const headline =
-    severity === "normal"
+    severity === "normal" && quality.confidence === "high"
       ? labels.highConfidence
       : severity === "warning"
         ? labels.partiallySupported
-        : labels.lowConfidence;
+        : severity === "danger"
+          ? labels.lowConfidence
+          : language === "de"
+            ? "Qualitätssignale"
+            : "Quality signals";
 
   // Sub-messages
   const messages: string[] = [];
@@ -90,9 +94,11 @@ export const ResultQualityBanner = ({ quality, className }: ResultQualityBannerP
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={cn("text-sm font-semibold", styles.icon)}>{headline}</span>
-            <span className={cn("text-[10px] px-2 py-0.5 rounded-full font-medium uppercase tracking-wide", styles.badge)}>
-              {quality.confidence}
-            </span>
+            {quality.confidence && (
+              <span className={cn("text-[10px] px-2 py-0.5 rounded-full font-medium uppercase tracking-wide", styles.badge)}>
+                {quality.confidence}
+              </span>
+            )}
             {quality.degraded_mode && (
               <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-destructive/10 text-destructive uppercase tracking-wide">
                 degraded

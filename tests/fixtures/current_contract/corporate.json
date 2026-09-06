@@ -1,0 +1,1835 @@
+{
+  "document_result_type": "corporate",
+  "registry_check": {
+    "overall_status": "verified",
+    "confidence_score": 1,
+    "registry_check_available": true,
+    "target_entity_id": "corporate-company-synthetic-target-1",
+    "source_document_id": "document-synthetic-corporate-1",
+    "requested_target_entity_id": "corporate-company-synthetic-target-1",
+    "requested_source_document_id": "document-synthetic-corporate-1",
+    "scope_binding_status": "server_bound",
+    "matched_record": {
+      "company_name": "Synthetic Target Company",
+      "registration_number": "SYNTHETIC-REG-0001",
+      "legal_form": "Synthetic Company Form",
+      "address": "Synthetic Company Avenue 2, Test City",
+      "seat": "Test City",
+      "status": "active",
+      "managing_directors": [
+        "Synthetic Managing Director"
+      ]
+    },
+    "field_comparisons": [
+      {
+        "field_name": "registration_number",
+        "extracted_value": "SYNTHETIC-REG-0001",
+        "registry_value": "SYNTHETIC-REG-0001",
+        "status": "confirmed"
+      },
+      {
+        "field_name": "company_name",
+        "extracted_value": "Synthetic Target Company",
+        "registry_value": "Synthetic Target Company",
+        "status": "confirmed"
+      }
+    ],
+    "suggested_enrichments": {
+      "legal_form": "Synthetic Company Form",
+      "managing_directors": [
+        "Synthetic Managing Director"
+      ]
+    },
+    "notes": [
+      "Synthetic offline registry fixture; no provider was contacted."
+    ],
+    "source_snapshot": {
+      "snapshot_id": "synthetic-registry-snapshot-1",
+      "source": {
+        "source_id": "synthetic-offline-registry-source-1",
+        "category": "mock_test",
+        "provider_name": "Synthetic Offline Registry",
+        "authority": "official",
+        "retrieval_method": "synthetic_fixture",
+        "source_record_reference": "synthetic-record-0001",
+        "environment": "mock"
+      },
+      "subject_entity_reference": "corporate-company-synthetic-target-1",
+      "retrieved_at": "2026-01-02T04:04:05+01:00",
+      "effective_at": "2026-01-01T00:00:00Z",
+      "observations": [
+        {
+          "observation_id": "synthetic-registry-observation-1",
+          "normalized_field": "company.registration_number",
+          "normalized_value": "SYNTHETIC-REG-0001",
+          "display_value": "SYNTHETIC-REG-0001",
+          "value_type": "string",
+          "source": {
+            "source_id": "synthetic-offline-registry-source-1",
+            "category": "mock_test",
+            "provider_name": "Synthetic Offline Registry",
+            "authority": "official",
+            "retrieval_method": "synthetic_fixture",
+            "source_record_reference": "synthetic-record-0001",
+            "environment": "mock"
+          },
+          "retrieved_at": "2026-01-02T03:04:05Z",
+          "effective_at": "2026-01-01T00:00:00Z",
+          "extraction_method": "synthetic_fixture",
+          "extraction_confidence": 1,
+          "entity_match_confidence": 1,
+          "evidence_locator": {
+            "page_number": null,
+            "field_path": "synthetic.company.registration_number",
+            "record_identifier": "synthetic-record-0001"
+          },
+          "expires_at": null,
+          "metadata": {
+            "jurisdiction": "XY",
+            "language": "en",
+            "extractor_version": "synthetic-offline-fixture-v1",
+            "correlation_id": "synthetic-correlation-0001"
+          }
+        }
+      ],
+      "availability": "available",
+      "missing_fields": [],
+      "failure_classification": null
+    },
+    "contradictions": [
+      {
+        "normalized_field": "company.registration_number",
+        "observation_references": [
+          "synthetic-registry-observation-1"
+        ],
+        "source_authorities": [
+          {
+            "source_id": "synthetic-offline-registry-source-1",
+            "authority": "official"
+          }
+        ],
+        "comparison_type": "agreement",
+        "materiality": "informational",
+        "temporal_relationship": "same_effective_time",
+        "resolution_status": "no_action_required",
+        "reason_code": "synthetic_values_agree",
+        "recommended_escalation": "no_action_required"
+      }
+    ],
+    "automatic_verification_attempted": false,
+    "unique_company_resolved": true,
+    "extracted_facts": {
+      "company_name": "Synthetic Target Company",
+      "registration_number": "SYNTHETIC-REG-0001",
+      "legal_form": "Synthetic Company Form",
+      "status": "active",
+      "address_or_seat": "Test City"
+    },
+    "registry_observations": {
+      "company_name": "Synthetic Target Company",
+      "registration_number": "SYNTHETIC-REG-0001",
+      "legal_form": "Synthetic Company Form",
+      "status": "active",
+      "address_or_seat": "Test City"
+    },
+    "resolved_verified_facts": {
+      "company_name": "Synthetic Target Company",
+      "registration_number": "SYNTHETIC-REG-0001",
+      "legal_form": "Synthetic Company Form",
+      "status": "active",
+      "address_or_seat": "Test City"
+    },
+    "resolution_policy_id": "firmenakte_unique_exact_identity_v1",
+    "resolution_reason": "valid_fnr_identity_consistent",
+    "manual_review_required": false,
+    "provider_request_count": 0
+  },
+  "corporate_result": {
+    "registry_check": {
+      "overall_status": "verified",
+      "confidence_score": 1,
+      "registry_check_available": true,
+      "target_entity_id": "corporate-company-synthetic-target-1",
+      "source_document_id": "document-synthetic-corporate-1",
+      "requested_target_entity_id": "corporate-company-synthetic-target-1",
+      "requested_source_document_id": "document-synthetic-corporate-1",
+      "scope_binding_status": "server_bound",
+      "matched_record": {
+        "company_name": "Synthetic Target Company",
+        "registration_number": "SYNTHETIC-REG-0001",
+        "legal_form": "Synthetic Company Form",
+        "address": "Synthetic Company Avenue 2, Test City",
+        "seat": "Test City",
+        "status": "active",
+        "managing_directors": [
+          "Synthetic Managing Director"
+        ]
+      },
+      "field_comparisons": [
+        {
+          "field_name": "registration_number",
+          "extracted_value": "SYNTHETIC-REG-0001",
+          "registry_value": "SYNTHETIC-REG-0001",
+          "status": "confirmed"
+        },
+        {
+          "field_name": "company_name",
+          "extracted_value": "Synthetic Target Company",
+          "registry_value": "Synthetic Target Company",
+          "status": "confirmed"
+        }
+      ],
+      "suggested_enrichments": {
+        "legal_form": "Synthetic Company Form",
+        "managing_directors": [
+          "Synthetic Managing Director"
+        ]
+      },
+      "notes": [
+        "Synthetic offline registry fixture; no provider was contacted."
+      ],
+      "source_snapshot": {
+        "snapshot_id": "synthetic-registry-snapshot-1",
+        "source": {
+          "source_id": "synthetic-offline-registry-source-1",
+          "category": "mock_test",
+          "provider_name": "Synthetic Offline Registry",
+          "authority": "official",
+          "retrieval_method": "synthetic_fixture",
+          "source_record_reference": "synthetic-record-0001",
+          "environment": "mock"
+        },
+        "subject_entity_reference": "corporate-company-synthetic-target-1",
+        "retrieved_at": "2026-01-02T03:04:05Z",
+        "effective_at": "2026-01-01T00:00:00Z",
+        "observations": [
+          {
+            "observation_id": "synthetic-registry-observation-1",
+            "normalized_field": "company.registration_number",
+            "normalized_value": "SYNTHETIC-REG-0001",
+            "display_value": "SYNTHETIC-REG-0001",
+            "value_type": "string",
+            "source": {
+              "source_id": "synthetic-offline-registry-source-1",
+              "category": "mock_test",
+              "provider_name": "Synthetic Offline Registry",
+              "authority": "official",
+              "retrieval_method": "synthetic_fixture",
+              "source_record_reference": "synthetic-record-0001",
+              "environment": "mock"
+            },
+            "retrieved_at": "2026-01-02T03:04:05Z",
+            "effective_at": "2026-01-01T00:00:00Z",
+            "extraction_method": "synthetic_fixture",
+            "extraction_confidence": 1,
+            "entity_match_confidence": 1,
+            "evidence_locator": {
+              "page_number": null,
+              "field_path": "synthetic.company.registration_number",
+              "record_identifier": "synthetic-record-0001"
+            },
+            "expires_at": null,
+            "metadata": {
+              "jurisdiction": "XY",
+              "language": "en",
+              "extractor_version": "synthetic-offline-fixture-v1",
+              "correlation_id": "synthetic-correlation-0001"
+            }
+          }
+        ],
+        "availability": "available",
+        "missing_fields": [],
+        "failure_classification": null
+      },
+      "contradictions": [
+        {
+          "normalized_field": "company.registration_number",
+          "observation_references": [
+            "synthetic-registry-observation-1"
+          ],
+          "source_authorities": [
+            {
+              "source_id": "synthetic-offline-registry-source-1",
+              "authority": "official"
+            }
+          ],
+          "comparison_type": "agreement",
+          "materiality": "informational",
+          "temporal_relationship": "same_effective_time",
+          "resolution_status": "no_action_required",
+          "reason_code": "synthetic_values_agree",
+          "recommended_escalation": "no_action_required"
+        }
+      ],
+      "automatic_verification_attempted": false,
+      "unique_company_resolved": true,
+      "extracted_facts": {
+        "company_name": "Synthetic Target Company",
+        "registration_number": "SYNTHETIC-REG-0001",
+        "legal_form": "Synthetic Company Form",
+        "status": "active",
+        "address_or_seat": "Test City"
+      },
+      "registry_observations": {
+        "company_name": "Synthetic Target Company",
+        "registration_number": "SYNTHETIC-REG-0001",
+        "legal_form": "Synthetic Company Form",
+        "status": "active",
+        "address_or_seat": "Test City"
+      },
+      "resolved_verified_facts": {
+        "company_name": "Synthetic Target Company",
+        "registration_number": "SYNTHETIC-REG-0001",
+        "legal_form": "Synthetic Company Form",
+        "status": "active",
+        "address_or_seat": "Test City"
+      },
+      "resolution_policy_id": "firmenakte_unique_exact_identity_v1",
+      "resolution_reason": "valid_fnr_identity_consistent",
+      "manual_review_required": false,
+      "provider_request_count": 0
+    },
+    "entities": [
+      {
+        "id": "corporate-person-synthetic-owner-1",
+        "type": "person",
+        "name": "Synthetic Corporate Owner",
+        "display_name": "Synthetic Corporate Owner",
+        "canonical_name": "synthetic corporate owner",
+        "jurisdiction": "XY",
+        "registration_number": null,
+        "address": "Synthetic Owner Street 1, Test City",
+        "registered_seat": null,
+        "registered_address": null,
+        "status": null,
+        "status_details": null,
+        "source_document_id": "document-synthetic-corporate-1",
+        "source_file": "synthetic-corporate-register.txt",
+        "page": 1,
+        "evidence_text": "Synthetic Corporate Owner holds all synthetic capital.",
+        "extraction_method": "synthetic_offline_fixture",
+        "evidence_references": [
+          {
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Corporate Owner holds all synthetic capital.",
+            "extraction_method": "synthetic_offline_fixture",
+            "provenance_type": "source"
+          }
+        ],
+        "confidence": "high",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "entity_factual_confidence": "high",
+          "person_endpoint_resolution_confidence": "high"
+        },
+        "provenance": "synthetic_source",
+        "ambiguity_flags": [],
+        "legacy_id": "legacy-corporate-person-synthetic-owner-1",
+        "scope": "document"
+      },
+      {
+        "id": "corporate-company-synthetic-target-1",
+        "type": "company",
+        "name": "Synthetic Target Company",
+        "display_name": "Synthetic Target Company",
+        "canonical_name": "synthetic target company",
+        "jurisdiction": "XY",
+        "registration_number": "SYNTHETIC-REG-0001",
+        "address": "Synthetic Company Avenue 2, Test City",
+        "registered_seat": "Test City",
+        "registered_address": "Synthetic Company Avenue 2, Test City",
+        "status": "active",
+        "status_details": {
+          "events": [
+            {
+              "status_type": "company_lifecycle",
+              "status": "active",
+              "event_date": "2026-01-01",
+              "source_document_id": "document-synthetic-corporate-1",
+              "source_file": "synthetic-corporate-register.txt",
+              "page": 1,
+              "evidence_text": "Synthetic Target Company has synthetic active status.",
+              "extraction_method": "synthetic_offline_fixture",
+              "evidence_references": [
+                {
+                  "source_document_id": "document-synthetic-corporate-1",
+                  "source_file": "synthetic-corporate-register.txt",
+                  "page": 1,
+                  "evidence_text": "Synthetic Target Company has synthetic active status.",
+                  "extraction_method": "synthetic_offline_fixture",
+                  "provenance_type": "source"
+                }
+              ],
+              "confidence": "high"
+            }
+          ],
+          "observed_statuses": [
+            "active"
+          ],
+          "status_conflict": false,
+          "status_resolution": "single_consistent_status"
+        },
+        "source_document_id": "document-synthetic-corporate-1",
+        "source_file": "synthetic-corporate-register.txt",
+        "page": 1,
+        "evidence_text": "Synthetic Target Company is registered under SYNTHETIC-REG-0001.",
+        "extraction_method": "synthetic_offline_fixture",
+        "evidence_references": [
+          {
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Target Company is registered under SYNTHETIC-REG-0001.",
+            "extraction_method": "synthetic_offline_fixture",
+            "provenance_type": "source"
+          }
+        ],
+        "confidence": "high",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "entity_factual_confidence": "high",
+          "target_entity_factual_confidence": "high"
+        },
+        "provenance": "synthetic_source",
+        "ambiguity_flags": [],
+        "legacy_id": "legacy-corporate-company-synthetic-target-1",
+        "scope": "document"
+      }
+    ],
+    "relationships": [
+      {
+        "id": "corporate-relationship-synthetic-owns-1",
+        "from": "Synthetic Corporate Owner",
+        "to": "Synthetic Target Company",
+        "from_entity_id": "corporate-person-synthetic-owner-1",
+        "to_entity_id": "corporate-company-synthetic-target-1",
+        "type": "owns",
+        "ownership_percent": 100,
+        "ownership_basis": "direct",
+        "amount": 10000,
+        "paid_amount": 10000,
+        "currency": "XCU",
+        "amount_kind": "subscribed_capital",
+        "source_document_id": "document-synthetic-corporate-1",
+        "source_file": "synthetic-corporate-register.txt",
+        "page": 1,
+        "evidence_text": "Synthetic Corporate Owner owns 100 percent of Synthetic Target Company.",
+        "extraction_method": "synthetic_offline_fixture",
+        "evidence_references": [
+          {
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Corporate Owner owns 100 percent of Synthetic Target Company.",
+            "extraction_method": "synthetic_offline_fixture",
+            "provenance_type": "explicit_ownership"
+          }
+        ],
+        "confidence": "high",
+        "resolution_status": "resolved",
+        "resolution_confidence": "high",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "relationship_factual_confidence": "high",
+          "structural_relationship_factual_confidence": "high",
+          "relationship_endpoint_resolution_confidence": "high",
+          "endpoint_resolution_confidence": "high"
+        },
+        "is_structural": true,
+        "category": "ownership",
+        "provenance": "synthetic_source",
+        "ambiguity_flags": [],
+        "legacy_id": "legacy-corporate-relationship-synthetic-owns-1",
+        "scope": "document"
+      },
+      {
+        "id": "corporate-relationship-synthetic-shareholder-role-1",
+        "from": "Synthetic Corporate Owner",
+        "to": "Synthetic Target Company",
+        "from_entity_id": "corporate-person-synthetic-owner-1",
+        "to_entity_id": "corporate-company-synthetic-target-1",
+        "type": "shareholder_of",
+        "ownership_percent": null,
+        "ownership_basis": null,
+        "amount": null,
+        "paid_amount": null,
+        "currency": null,
+        "amount_kind": null,
+        "source_document_id": "document-synthetic-corporate-1",
+        "source_file": "synthetic-corporate-register.txt",
+        "page": 1,
+        "evidence_text": "Synthetic Corporate Owner is a shareholder of Synthetic Target Company.",
+        "extraction_method": "synthetic_offline_fixture",
+        "evidence_references": [
+          {
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Corporate Owner is a shareholder of Synthetic Target Company.",
+            "extraction_method": "synthetic_offline_fixture",
+            "provenance_type": "explicit_shareholder_role"
+          }
+        ],
+        "confidence": "high",
+        "resolution_status": "resolved",
+        "resolution_confidence": "high",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "relationship_factual_confidence": "high",
+          "structural_relationship_factual_confidence": "high",
+          "relationship_endpoint_resolution_confidence": "high",
+          "endpoint_resolution_confidence": "high"
+        },
+        "is_structural": true,
+        "category": "role",
+        "provenance": "synthetic_source",
+        "ambiguity_flags": [],
+        "legacy_id": "legacy-corporate-relationship-synthetic-shareholder-role-1",
+        "scope": "document"
+      }
+    ],
+    "graph": {
+      "target_entity_id": "corporate-company-synthetic-target-1",
+      "target_resolution_status": "resolved",
+      "graph_type": "corporate",
+      "entity_resolution_confidence": "high",
+      "relationship_resolution_confidence": "high",
+      "target_candidates": [
+        {
+          "entity_id": "corporate-company-synthetic-target-1",
+          "target_entity_id": "corporate-company-synthetic-target-1",
+          "target_scope_id": "corporate-company-synthetic-target-1",
+          "source_document_ids": [
+            "document-synthetic-corporate-1"
+          ],
+          "name": "Synthetic Target Company",
+          "registration_number": "SYNTHETIC-REG-0001",
+          "confidence": "high"
+        }
+      ],
+      "global_graph_status": "single_target_connected",
+      "connected_subgraph_only": true,
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high",
+        "relationship_factual_confidence": "high",
+        "structural_relationship_factual_confidence": "high",
+        "ubo_factual_confidence": "high",
+        "target_resolution_confidence": "high",
+        "target_entity_factual_confidence": "high",
+        "relationship_endpoint_resolution_confidence": "high",
+        "endpoint_resolution_confidence": "high",
+        "person_endpoint_resolution_confidence": "high"
+      }
+    },
+    "ubo_analysis": {
+      "target_entity": "Synthetic Target Company",
+      "target_entity_id": "corporate-company-synthetic-target-1",
+      "methodology_version": "synthetic-direct-ownership-v1",
+      "ubo_list": [
+        {
+          "person_name": "Synthetic Corporate Owner",
+          "canonical_name": "synthetic corporate owner",
+          "total_effective_ownership_percent": 100,
+          "control_basis": [
+            "direct_ownership"
+          ],
+          "chains": [
+            "Synthetic Corporate Owner -> Synthetic Target Company"
+          ],
+          "is_fallback_ubo": false,
+          "confidence": "high",
+          "ubo_entity_id": "corporate-person-synthetic-owner-1",
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "ubo_factual_confidence": "high",
+            "person_endpoint_resolution_confidence": "high"
+          }
+        }
+      ],
+      "ownership_ubos": [
+        {
+          "person_name": "Synthetic Corporate Owner",
+          "canonical_name": "synthetic corporate owner",
+          "total_effective_ownership_percent": 100,
+          "control_basis": [
+            "direct_ownership"
+          ],
+          "chains": [
+            "Synthetic Corporate Owner -> Synthetic Target Company"
+          ],
+          "is_fallback_ubo": false,
+          "confidence": "high",
+          "ubo_entity_id": "corporate-person-synthetic-owner-1",
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "ubo_factual_confidence": "high",
+            "person_endpoint_resolution_confidence": "high"
+          }
+        }
+      ],
+      "foundation_ubos": [],
+      "control_ubos": [],
+      "fallback_ubos": [],
+      "chains": [
+        {
+          "ubo_name": "Synthetic Corporate Owner",
+          "path": [
+            "Synthetic Corporate Owner",
+            "Synthetic Target Company"
+          ],
+          "effective_ownership_percent": 100,
+          "basis": "direct"
+        }
+      ],
+      "notes": [
+        "Synthetic direct ownership conclusion."
+      ],
+      "unresolved_ambiguities": [],
+      "ambiguous_entities": [],
+      "ambiguous_edges": [],
+      "unresolved_percentages": [],
+      "unresolved_directions": [],
+      "unsupported_regions": [],
+      "weak_evidence_flags": [],
+      "ambiguity_details": []
+    },
+    "quality": {
+      "confidence": "high",
+      "degraded_mode": false,
+      "evidence_strength": "strong",
+      "evidence_coverage": "complete",
+      "ambiguity_flags": [],
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high",
+        "relationship_factual_confidence": "high",
+        "structural_relationship_factual_confidence": "high",
+        "ubo_factual_confidence": "high",
+        "target_resolution_confidence": "high",
+        "target_entity_factual_confidence": "high",
+        "relationship_endpoint_resolution_confidence": "high",
+        "endpoint_resolution_confidence": "high",
+        "person_endpoint_resolution_confidence": "high"
+      },
+      "failure_categories": [],
+      "scope": "dossier"
+    },
+    "confidence": "high",
+    "degraded_mode": false,
+    "evidence_strength": "strong",
+    "evidence_coverage": "complete",
+    "ambiguity_flags": [],
+    "targets": [
+      {
+        "target_entity_id": "corporate-company-synthetic-target-1",
+        "target_scope_id": "corporate-company-synthetic-target-1",
+        "source_document_ids": [
+          "document-synthetic-corporate-1"
+        ],
+        "aliases": [
+          {
+            "name": "Synthetic Target Co",
+            "source_document_id": "document-synthetic-corporate-1"
+          }
+        ],
+        "entities": [
+          {
+            "id": "corporate-person-synthetic-owner-1",
+            "type": "person",
+            "name": "Synthetic Corporate Owner",
+            "display_name": "Synthetic Corporate Owner",
+            "canonical_name": "synthetic corporate owner",
+            "jurisdiction": "XY",
+            "registration_number": null,
+            "address": "Synthetic Owner Street 1, Test City",
+            "registered_seat": null,
+            "registered_address": null,
+            "status": null,
+            "status_details": null,
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Corporate Owner holds all synthetic capital.",
+            "extraction_method": "synthetic_offline_fixture",
+            "evidence_references": [
+              {
+                "source_document_id": "document-synthetic-corporate-1",
+                "source_file": "synthetic-corporate-register.txt",
+                "page": 1,
+                "evidence_text": "Synthetic Corporate Owner holds all synthetic capital.",
+                "extraction_method": "synthetic_offline_fixture",
+                "provenance_type": "source"
+              }
+            ],
+            "confidence": "high",
+            "confidence_dimensions": {
+              "overall_confidence": "high",
+              "factual_confidence": "high",
+              "entity_factual_confidence": "high",
+              "person_endpoint_resolution_confidence": "high"
+            },
+            "provenance": "synthetic_source",
+            "ambiguity_flags": [],
+            "legacy_id": "legacy-corporate-person-synthetic-owner-1",
+            "scope": "document"
+          },
+          {
+            "id": "corporate-company-synthetic-target-1",
+            "type": "company",
+            "name": "Synthetic Target Company",
+            "display_name": "Synthetic Target Company",
+            "canonical_name": "synthetic target company",
+            "jurisdiction": "XY",
+            "registration_number": "SYNTHETIC-REG-0001",
+            "address": "Synthetic Company Avenue 2, Test City",
+            "registered_seat": "Test City",
+            "registered_address": "Synthetic Company Avenue 2, Test City",
+            "status": "active",
+            "status_details": {
+              "events": [
+                {
+                  "status_type": "company_lifecycle",
+                  "status": "active",
+                  "event_date": "2026-01-01",
+                  "source_document_id": "document-synthetic-corporate-1",
+                  "source_file": "synthetic-corporate-register.txt",
+                  "page": 1,
+                  "evidence_text": "Synthetic Target Company has synthetic active status.",
+                  "extraction_method": "synthetic_offline_fixture",
+                  "evidence_references": [
+                    {
+                      "source_document_id": "document-synthetic-corporate-1",
+                      "source_file": "synthetic-corporate-register.txt",
+                      "page": 1,
+                      "evidence_text": "Synthetic Target Company has synthetic active status.",
+                      "extraction_method": "synthetic_offline_fixture",
+                      "provenance_type": "source"
+                    }
+                  ],
+                  "confidence": "high"
+                }
+              ],
+              "observed_statuses": [
+                "active"
+              ],
+              "status_conflict": false,
+              "status_resolution": "single_consistent_status"
+            },
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Target Company is registered under SYNTHETIC-REG-0001.",
+            "extraction_method": "synthetic_offline_fixture",
+            "evidence_references": [
+              {
+                "source_document_id": "document-synthetic-corporate-1",
+                "source_file": "synthetic-corporate-register.txt",
+                "page": 1,
+                "evidence_text": "Synthetic Target Company is registered under SYNTHETIC-REG-0001.",
+                "extraction_method": "synthetic_offline_fixture",
+                "provenance_type": "source"
+              }
+            ],
+            "confidence": "high",
+            "confidence_dimensions": {
+              "overall_confidence": "high",
+              "factual_confidence": "high",
+              "entity_factual_confidence": "high",
+              "target_entity_factual_confidence": "high"
+            },
+            "provenance": "synthetic_source",
+            "ambiguity_flags": [],
+            "legacy_id": "legacy-corporate-company-synthetic-target-1",
+            "scope": "document"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "corporate-relationship-synthetic-owns-1",
+            "from": "Synthetic Corporate Owner",
+            "to": "Synthetic Target Company",
+            "from_entity_id": "corporate-person-synthetic-owner-1",
+            "to_entity_id": "corporate-company-synthetic-target-1",
+            "type": "owns",
+            "ownership_percent": 100,
+            "ownership_basis": "direct",
+            "amount": 10000,
+            "paid_amount": 10000,
+            "currency": "XCU",
+            "amount_kind": "subscribed_capital",
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Corporate Owner owns 100 percent of Synthetic Target Company.",
+            "extraction_method": "synthetic_offline_fixture",
+            "evidence_references": [
+              {
+                "source_document_id": "document-synthetic-corporate-1",
+                "source_file": "synthetic-corporate-register.txt",
+                "page": 1,
+                "evidence_text": "Synthetic Corporate Owner owns 100 percent of Synthetic Target Company.",
+                "extraction_method": "synthetic_offline_fixture",
+                "provenance_type": "explicit_ownership"
+              }
+            ],
+            "confidence": "high",
+            "resolution_status": "resolved",
+            "resolution_confidence": "high",
+            "confidence_dimensions": {
+              "overall_confidence": "high",
+              "factual_confidence": "high",
+              "relationship_factual_confidence": "high",
+              "structural_relationship_factual_confidence": "high",
+              "relationship_endpoint_resolution_confidence": "high",
+              "endpoint_resolution_confidence": "high"
+            },
+            "is_structural": true,
+            "category": "ownership",
+            "provenance": "synthetic_source",
+            "ambiguity_flags": [],
+            "legacy_id": "legacy-corporate-relationship-synthetic-owns-1",
+            "scope": "document"
+          },
+          {
+            "id": "corporate-relationship-synthetic-shareholder-role-1",
+            "from": "Synthetic Corporate Owner",
+            "to": "Synthetic Target Company",
+            "from_entity_id": "corporate-person-synthetic-owner-1",
+            "to_entity_id": "corporate-company-synthetic-target-1",
+            "type": "shareholder_of",
+            "ownership_percent": null,
+            "ownership_basis": null,
+            "amount": null,
+            "paid_amount": null,
+            "currency": null,
+            "amount_kind": null,
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Corporate Owner is a shareholder of Synthetic Target Company.",
+            "extraction_method": "synthetic_offline_fixture",
+            "evidence_references": [
+              {
+                "source_document_id": "document-synthetic-corporate-1",
+                "source_file": "synthetic-corporate-register.txt",
+                "page": 1,
+                "evidence_text": "Synthetic Corporate Owner is a shareholder of Synthetic Target Company.",
+                "extraction_method": "synthetic_offline_fixture",
+                "provenance_type": "explicit_shareholder_role"
+              }
+            ],
+            "confidence": "high",
+            "resolution_status": "resolved",
+            "resolution_confidence": "high",
+            "confidence_dimensions": {
+              "overall_confidence": "high",
+              "factual_confidence": "high",
+              "relationship_factual_confidence": "high",
+              "structural_relationship_factual_confidence": "high",
+              "relationship_endpoint_resolution_confidence": "high",
+              "endpoint_resolution_confidence": "high"
+            },
+            "is_structural": true,
+            "category": "role",
+            "provenance": "synthetic_source",
+            "ambiguity_flags": [],
+            "legacy_id": "legacy-corporate-relationship-synthetic-shareholder-role-1",
+            "scope": "document"
+          }
+        ],
+        "graph": {
+          "target_entity_id": "corporate-company-synthetic-target-1",
+          "target_resolution_status": "resolved",
+          "graph_type": "corporate",
+          "entity_resolution_confidence": "high",
+          "relationship_resolution_confidence": "high",
+          "target_candidates": [
+            {
+              "entity_id": "corporate-company-synthetic-target-1",
+              "target_entity_id": "corporate-company-synthetic-target-1",
+              "target_scope_id": "corporate-company-synthetic-target-1",
+              "source_document_ids": [
+                "document-synthetic-corporate-1"
+              ],
+              "name": "Synthetic Target Company",
+              "registration_number": "SYNTHETIC-REG-0001",
+              "confidence": "high"
+            }
+          ],
+          "global_graph_status": "single_target_connected",
+          "connected_subgraph_only": true,
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "entity_factual_confidence": "high",
+            "relationship_factual_confidence": "high",
+            "structural_relationship_factual_confidence": "high",
+            "ubo_factual_confidence": "high",
+            "target_resolution_confidence": "high",
+            "target_entity_factual_confidence": "high",
+            "relationship_endpoint_resolution_confidence": "high",
+            "endpoint_resolution_confidence": "high",
+            "person_endpoint_resolution_confidence": "high"
+          }
+        },
+        "ubo_analysis": {
+          "target_entity": "Synthetic Target Company",
+          "target_entity_id": "corporate-company-synthetic-target-1",
+          "methodology_version": "synthetic-direct-ownership-v1",
+          "ubo_list": [
+            {
+              "person_name": "Synthetic Corporate Owner",
+              "canonical_name": "synthetic corporate owner",
+              "total_effective_ownership_percent": 100,
+              "control_basis": [
+                "direct_ownership"
+              ],
+              "chains": [
+                "Synthetic Corporate Owner -> Synthetic Target Company"
+              ],
+              "is_fallback_ubo": false,
+              "confidence": "high",
+              "ubo_entity_id": "corporate-person-synthetic-owner-1",
+              "confidence_dimensions": {
+                "overall_confidence": "high",
+                "factual_confidence": "high",
+                "ubo_factual_confidence": "high",
+                "person_endpoint_resolution_confidence": "high"
+              }
+            }
+          ],
+          "ownership_ubos": [
+            {
+              "person_name": "Synthetic Corporate Owner",
+              "canonical_name": "synthetic corporate owner",
+              "total_effective_ownership_percent": 100,
+              "control_basis": [
+                "direct_ownership"
+              ],
+              "chains": [
+                "Synthetic Corporate Owner -> Synthetic Target Company"
+              ],
+              "is_fallback_ubo": false,
+              "confidence": "high",
+              "ubo_entity_id": "corporate-person-synthetic-owner-1",
+              "confidence_dimensions": {
+                "overall_confidence": "high",
+                "factual_confidence": "high",
+                "ubo_factual_confidence": "high",
+                "person_endpoint_resolution_confidence": "high"
+              }
+            }
+          ],
+          "foundation_ubos": [],
+          "control_ubos": [],
+          "fallback_ubos": [],
+          "chains": [
+            {
+              "ubo_name": "Synthetic Corporate Owner",
+              "path": [
+                "Synthetic Corporate Owner",
+                "Synthetic Target Company"
+              ],
+              "effective_ownership_percent": 100,
+              "basis": "direct"
+            }
+          ],
+          "notes": [
+            "Synthetic direct ownership conclusion."
+          ],
+          "unresolved_ambiguities": [],
+          "ambiguous_entities": [],
+          "ambiguous_edges": [],
+          "unresolved_percentages": [],
+          "unresolved_directions": [],
+          "unsupported_regions": [],
+          "weak_evidence_flags": [],
+          "ambiguity_details": []
+        },
+        "quality": {
+          "confidence": "high",
+          "degraded_mode": false,
+          "degraded_reasons": [],
+          "evidence_strength": "strong",
+          "evidence_coverage": "complete",
+          "ambiguity_flags": [],
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "entity_factual_confidence": "high",
+            "relationship_factual_confidence": "high",
+            "structural_relationship_factual_confidence": "high",
+            "ubo_factual_confidence": "high",
+            "target_resolution_confidence": "high",
+            "target_entity_factual_confidence": "high",
+            "relationship_endpoint_resolution_confidence": "high",
+            "endpoint_resolution_confidence": "high",
+            "person_endpoint_resolution_confidence": "high"
+          },
+          "failure_categories": [],
+          "scope": "target"
+        },
+        "registry_subject": {
+          "company_name": "Synthetic Target Company",
+          "registration_number": "SYNTHETIC-REG-0001",
+          "legal_form": "Synthetic Company Form",
+          "address": "Synthetic Company Avenue 2, Test City",
+          "seat": "Test City",
+          "status": "active",
+          "managing_directors": [
+            "Synthetic Managing Director"
+          ]
+        }
+      }
+    ],
+    "documents": [
+      {
+        "source_document_id": "document-synthetic-corporate-1",
+        "source_file": "synthetic-corporate-register.txt",
+        "document_class": "corporate_register",
+        "pipeline": "corporate",
+        "target_entity_ids": [
+          "corporate-company-synthetic-target-1"
+        ],
+        "target_scope_ids": [
+          "corporate-company-synthetic-target-1"
+        ],
+        "quality": {
+          "confidence": "high",
+          "degraded_mode": false,
+          "degraded_reasons": [],
+          "evidence_strength": "strong",
+          "evidence_coverage": "complete",
+          "ambiguity_flags": [],
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "entity_factual_confidence": "high",
+            "relationship_factual_confidence": "high",
+            "structural_relationship_factual_confidence": "high",
+            "ubo_factual_confidence": "high",
+            "target_resolution_confidence": "high",
+            "target_entity_factual_confidence": "high",
+            "relationship_endpoint_resolution_confidence": "high",
+            "endpoint_resolution_confidence": "high",
+            "person_endpoint_resolution_confidence": "high"
+          },
+          "failure_categories": [],
+          "scope": "document"
+        },
+        "processing_errors": []
+      }
+    ],
+    "dossier": {
+      "scope": "all_documents",
+      "source_document_ids": [
+        "document-synthetic-corporate-1"
+      ],
+      "target_entity_ids": [
+        "corporate-company-synthetic-target-1"
+      ],
+      "target_scope_ids": [
+        "corporate-company-synthetic-target-1"
+      ],
+      "unresolved_source_document_ids": [],
+      "target_count": 1,
+      "entity_count": 2,
+      "relationship_count": 2
+    }
+  },
+  "entities": [
+    {
+      "id": "corporate-person-synthetic-owner-1",
+      "type": "person",
+      "name": "Synthetic Corporate Owner",
+      "display_name": "Synthetic Corporate Owner",
+      "canonical_name": "synthetic corporate owner",
+      "jurisdiction": "XY",
+      "registration_number": null,
+      "address": "Synthetic Owner Street 1, Test City",
+      "registered_seat": null,
+      "registered_address": null,
+      "status": null,
+      "status_details": null,
+      "source_document_id": "document-synthetic-corporate-1",
+      "source_file": "synthetic-corporate-register.txt",
+      "page": 1,
+      "evidence_text": "Synthetic Corporate Owner holds all synthetic capital.",
+      "extraction_method": "synthetic_offline_fixture",
+      "evidence_references": [
+        {
+          "source_document_id": "document-synthetic-corporate-1",
+          "source_file": "synthetic-corporate-register.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Corporate Owner holds all synthetic capital.",
+          "extraction_method": "synthetic_offline_fixture",
+          "provenance_type": "source"
+        }
+      ],
+      "confidence": "high",
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high",
+        "person_endpoint_resolution_confidence": "high"
+      },
+      "provenance": "synthetic_source",
+      "ambiguity_flags": [],
+      "legacy_id": "legacy-corporate-person-synthetic-owner-1",
+      "scope": "document"
+    },
+    {
+      "id": "corporate-company-synthetic-target-1",
+      "type": "company",
+      "name": "Synthetic Target Company",
+      "display_name": "Synthetic Target Company",
+      "canonical_name": "synthetic target company",
+      "jurisdiction": "XY",
+      "registration_number": "SYNTHETIC-REG-0001",
+      "address": "Synthetic Company Avenue 2, Test City",
+      "registered_seat": "Test City",
+      "registered_address": "Synthetic Company Avenue 2, Test City",
+      "status": "active",
+      "status_details": {
+        "events": [
+          {
+            "status_type": "company_lifecycle",
+            "status": "active",
+            "event_date": "2026-01-01",
+            "source_document_id": "document-synthetic-corporate-1",
+            "source_file": "synthetic-corporate-register.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Target Company has synthetic active status.",
+            "extraction_method": "synthetic_offline_fixture",
+            "evidence_references": [
+              {
+                "source_document_id": "document-synthetic-corporate-1",
+                "source_file": "synthetic-corporate-register.txt",
+                "page": 1,
+                "evidence_text": "Synthetic Target Company has synthetic active status.",
+                "extraction_method": "synthetic_offline_fixture",
+                "provenance_type": "source"
+              }
+            ],
+            "confidence": "high"
+          }
+        ],
+        "observed_statuses": [
+          "active"
+        ],
+        "status_conflict": false,
+        "status_resolution": "single_consistent_status"
+      },
+      "source_document_id": "document-synthetic-corporate-1",
+      "source_file": "synthetic-corporate-register.txt",
+      "page": 1,
+      "evidence_text": "Synthetic Target Company is registered under SYNTHETIC-REG-0001.",
+      "extraction_method": "synthetic_offline_fixture",
+      "evidence_references": [
+        {
+          "source_document_id": "document-synthetic-corporate-1",
+          "source_file": "synthetic-corporate-register.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Target Company is registered under SYNTHETIC-REG-0001.",
+          "extraction_method": "synthetic_offline_fixture",
+          "provenance_type": "source"
+        }
+      ],
+      "confidence": "high",
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high",
+        "target_entity_factual_confidence": "high"
+      },
+      "provenance": "synthetic_source",
+      "ambiguity_flags": [],
+      "legacy_id": "legacy-corporate-company-synthetic-target-1",
+      "scope": "document"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "corporate-relationship-synthetic-owns-1",
+      "from": "Synthetic Corporate Owner",
+      "to": "Synthetic Target Company",
+      "from_entity_id": "corporate-person-synthetic-owner-1",
+      "to_entity_id": "corporate-company-synthetic-target-1",
+      "type": "owns",
+      "ownership_percent": 100,
+      "ownership_basis": "direct",
+      "amount": 10000,
+      "paid_amount": 10000,
+      "currency": "XCU",
+      "amount_kind": "subscribed_capital",
+      "source_document_id": "document-synthetic-corporate-1",
+      "source_file": "synthetic-corporate-register.txt",
+      "page": 1,
+      "evidence_text": "Synthetic Corporate Owner owns 100 percent of Synthetic Target Company.",
+      "extraction_method": "synthetic_offline_fixture",
+      "evidence_references": [
+        {
+          "source_document_id": "document-synthetic-corporate-1",
+          "source_file": "synthetic-corporate-register.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Corporate Owner owns 100 percent of Synthetic Target Company.",
+          "extraction_method": "synthetic_offline_fixture",
+          "provenance_type": "explicit_ownership"
+        }
+      ],
+      "confidence": "high",
+      "resolution_status": "resolved",
+      "resolution_confidence": "high",
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "relationship_factual_confidence": "high",
+        "structural_relationship_factual_confidence": "high",
+        "relationship_endpoint_resolution_confidence": "high",
+        "endpoint_resolution_confidence": "high"
+      },
+      "is_structural": true,
+      "category": "ownership",
+      "provenance": "synthetic_source",
+      "ambiguity_flags": [],
+      "legacy_id": "legacy-corporate-relationship-synthetic-owns-1",
+      "scope": "document"
+    },
+    {
+      "id": "corporate-relationship-synthetic-shareholder-role-1",
+      "from": "Synthetic Corporate Owner",
+      "to": "Synthetic Target Company",
+      "from_entity_id": "corporate-person-synthetic-owner-1",
+      "to_entity_id": "corporate-company-synthetic-target-1",
+      "type": "shareholder_of",
+      "ownership_percent": null,
+      "ownership_basis": null,
+      "amount": null,
+      "paid_amount": null,
+      "currency": null,
+      "amount_kind": null,
+      "source_document_id": "document-synthetic-corporate-1",
+      "source_file": "synthetic-corporate-register.txt",
+      "page": 1,
+      "evidence_text": "Synthetic Corporate Owner is a shareholder of Synthetic Target Company.",
+      "extraction_method": "synthetic_offline_fixture",
+      "evidence_references": [
+        {
+          "source_document_id": "document-synthetic-corporate-1",
+          "source_file": "synthetic-corporate-register.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Corporate Owner is a shareholder of Synthetic Target Company.",
+          "extraction_method": "synthetic_offline_fixture",
+          "provenance_type": "explicit_shareholder_role"
+        }
+      ],
+      "confidence": "high",
+      "resolution_status": "resolved",
+      "resolution_confidence": "high",
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "relationship_factual_confidence": "high",
+        "structural_relationship_factual_confidence": "high",
+        "relationship_endpoint_resolution_confidence": "high",
+        "endpoint_resolution_confidence": "high"
+      },
+      "is_structural": true,
+      "category": "role",
+      "provenance": "synthetic_source",
+      "ambiguity_flags": [],
+      "legacy_id": "legacy-corporate-relationship-synthetic-shareholder-role-1",
+      "scope": "document"
+    }
+  ],
+  "ubo_analysis": {
+    "target_entity": "Synthetic Target Company",
+    "target_entity_id": "corporate-company-synthetic-target-1",
+    "methodology_version": "synthetic-direct-ownership-v1",
+    "ubo_list": [
+      {
+        "person_name": "Synthetic Corporate Owner",
+        "canonical_name": "synthetic corporate owner",
+        "total_effective_ownership_percent": 100,
+        "control_basis": [
+          "direct_ownership"
+        ],
+        "chains": [
+          "Synthetic Corporate Owner -> Synthetic Target Company"
+        ],
+        "is_fallback_ubo": false,
+        "confidence": "high",
+        "ubo_entity_id": "corporate-person-synthetic-owner-1",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "ubo_factual_confidence": "high",
+          "person_endpoint_resolution_confidence": "high"
+        }
+      }
+    ],
+    "ownership_ubos": [
+      {
+        "person_name": "Synthetic Corporate Owner",
+        "canonical_name": "synthetic corporate owner",
+        "total_effective_ownership_percent": 100,
+        "control_basis": [
+          "direct_ownership"
+        ],
+        "chains": [
+          "Synthetic Corporate Owner -> Synthetic Target Company"
+        ],
+        "is_fallback_ubo": false,
+        "confidence": "high",
+        "ubo_entity_id": "corporate-person-synthetic-owner-1",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "ubo_factual_confidence": "high",
+          "person_endpoint_resolution_confidence": "high"
+        }
+      }
+    ],
+    "foundation_ubos": [],
+    "control_ubos": [],
+    "fallback_ubos": [],
+    "chains": [
+      {
+        "ubo_name": "Synthetic Corporate Owner",
+        "path": [
+          "Synthetic Corporate Owner",
+          "Synthetic Target Company"
+        ],
+        "effective_ownership_percent": 100,
+        "basis": "direct"
+      }
+    ],
+    "notes": [
+      "Synthetic direct ownership conclusion."
+    ],
+    "unresolved_ambiguities": [],
+    "ambiguous_entities": [],
+    "ambiguous_edges": [],
+    "unresolved_percentages": [],
+    "unresolved_directions": [],
+    "unsupported_regions": [],
+    "weak_evidence_flags": [],
+    "ambiguity_details": []
+  },
+  "graph": {
+    "target_entity_id": "corporate-company-synthetic-target-1",
+    "target_resolution_status": "resolved",
+    "graph_type": "corporate",
+    "entity_resolution_confidence": "high",
+    "relationship_resolution_confidence": "high",
+    "target_candidates": [
+      {
+        "entity_id": "corporate-company-synthetic-target-1",
+        "target_entity_id": "corporate-company-synthetic-target-1",
+        "target_scope_id": "corporate-company-synthetic-target-1",
+        "source_document_ids": [
+          "document-synthetic-corporate-1"
+        ],
+        "name": "Synthetic Target Company",
+        "registration_number": "SYNTHETIC-REG-0001",
+        "confidence": "high"
+      }
+    ],
+    "global_graph_status": "single_target_connected",
+    "connected_subgraph_only": true,
+    "confidence_dimensions": {
+      "overall_confidence": "high",
+      "factual_confidence": "high",
+      "entity_factual_confidence": "high",
+      "relationship_factual_confidence": "high",
+      "structural_relationship_factual_confidence": "high",
+      "ubo_factual_confidence": "high",
+      "target_resolution_confidence": "high",
+      "target_entity_factual_confidence": "high",
+      "relationship_endpoint_resolution_confidence": "high",
+      "endpoint_resolution_confidence": "high",
+      "person_endpoint_resolution_confidence": "high"
+    }
+  },
+  "quality": {
+    "confidence": "high",
+    "degraded_mode": false,
+    "degraded_reasons": [],
+    "evidence_strength": "strong",
+    "evidence_coverage": "complete",
+    "ambiguity_flags": [],
+    "confidence_dimensions": {
+      "overall_confidence": "high",
+      "factual_confidence": "high",
+      "entity_factual_confidence": "high",
+      "relationship_factual_confidence": "high",
+      "structural_relationship_factual_confidence": "high",
+      "ubo_factual_confidence": "high",
+      "target_resolution_confidence": "high",
+      "target_entity_factual_confidence": "high",
+      "relationship_endpoint_resolution_confidence": "high",
+      "endpoint_resolution_confidence": "high",
+      "person_endpoint_resolution_confidence": "high"
+    },
+    "failure_categories": [],
+    "scope": "dossier"
+  },
+  "confidence": "high",
+  "degraded_mode": false,
+  "evidence_strength": "strong",
+  "evidence_coverage": "complete",
+  "ambiguity_flags": [],
+  "targets": [
+    {
+      "target_entity_id": "corporate-company-synthetic-target-1",
+      "target_scope_id": "corporate-company-synthetic-target-1",
+      "source_document_ids": [
+        "document-synthetic-corporate-1"
+      ],
+      "aliases": [
+        {
+          "name": "Synthetic Target Co",
+          "source_document_id": "document-synthetic-corporate-1"
+        }
+      ],
+      "entities": [
+        {
+          "id": "corporate-person-synthetic-owner-1",
+          "type": "person",
+          "name": "Synthetic Corporate Owner",
+          "display_name": "Synthetic Corporate Owner",
+          "canonical_name": "synthetic corporate owner",
+          "jurisdiction": "XY",
+          "registration_number": null,
+          "address": "Synthetic Owner Street 1, Test City",
+          "registered_seat": null,
+          "registered_address": null,
+          "status": null,
+          "status_details": null,
+          "source_document_id": "document-synthetic-corporate-1",
+          "source_file": "synthetic-corporate-register.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Corporate Owner holds all synthetic capital.",
+          "extraction_method": "synthetic_offline_fixture",
+          "evidence_references": [
+            {
+              "source_document_id": "document-synthetic-corporate-1",
+              "source_file": "synthetic-corporate-register.txt",
+              "page": 1,
+              "evidence_text": "Synthetic Corporate Owner holds all synthetic capital.",
+              "extraction_method": "synthetic_offline_fixture",
+              "provenance_type": "source"
+            }
+          ],
+          "confidence": "high",
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "entity_factual_confidence": "high",
+            "person_endpoint_resolution_confidence": "high"
+          },
+          "provenance": "synthetic_source",
+          "ambiguity_flags": [],
+          "legacy_id": "legacy-corporate-person-synthetic-owner-1",
+          "scope": "document"
+        },
+        {
+          "id": "corporate-company-synthetic-target-1",
+          "type": "company",
+          "name": "Synthetic Target Company",
+          "display_name": "Synthetic Target Company",
+          "canonical_name": "synthetic target company",
+          "jurisdiction": "XY",
+          "registration_number": "SYNTHETIC-REG-0001",
+          "address": "Synthetic Company Avenue 2, Test City",
+          "registered_seat": "Test City",
+          "registered_address": "Synthetic Company Avenue 2, Test City",
+          "status": "active",
+          "status_details": {
+            "events": [
+              {
+                "status_type": "company_lifecycle",
+                "status": "active",
+                "event_date": "2026-01-01",
+                "source_document_id": "document-synthetic-corporate-1",
+                "source_file": "synthetic-corporate-register.txt",
+                "page": 1,
+                "evidence_text": "Synthetic Target Company has synthetic active status.",
+                "extraction_method": "synthetic_offline_fixture",
+                "evidence_references": [
+                  {
+                    "source_document_id": "document-synthetic-corporate-1",
+                    "source_file": "synthetic-corporate-register.txt",
+                    "page": 1,
+                    "evidence_text": "Synthetic Target Company has synthetic active status.",
+                    "extraction_method": "synthetic_offline_fixture",
+                    "provenance_type": "source"
+                  }
+                ],
+                "confidence": "high"
+              }
+            ],
+            "observed_statuses": [
+              "active"
+            ],
+            "status_conflict": false,
+            "status_resolution": "single_consistent_status"
+          },
+          "source_document_id": "document-synthetic-corporate-1",
+          "source_file": "synthetic-corporate-register.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Target Company is registered under SYNTHETIC-REG-0001.",
+          "extraction_method": "synthetic_offline_fixture",
+          "evidence_references": [
+            {
+              "source_document_id": "document-synthetic-corporate-1",
+              "source_file": "synthetic-corporate-register.txt",
+              "page": 1,
+              "evidence_text": "Synthetic Target Company is registered under SYNTHETIC-REG-0001.",
+              "extraction_method": "synthetic_offline_fixture",
+              "provenance_type": "source"
+            }
+          ],
+          "confidence": "high",
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "entity_factual_confidence": "high",
+            "target_entity_factual_confidence": "high"
+          },
+          "provenance": "synthetic_source",
+          "ambiguity_flags": [],
+          "legacy_id": "legacy-corporate-company-synthetic-target-1",
+          "scope": "document"
+        }
+      ],
+      "relationships": [
+        {
+          "id": "corporate-relationship-synthetic-owns-1",
+          "from": "Synthetic Corporate Owner",
+          "to": "Synthetic Target Company",
+          "from_entity_id": "corporate-person-synthetic-owner-1",
+          "to_entity_id": "corporate-company-synthetic-target-1",
+          "type": "owns",
+          "ownership_percent": 100,
+          "ownership_basis": "direct",
+          "amount": 10000,
+          "paid_amount": 10000,
+          "currency": "XCU",
+          "amount_kind": "subscribed_capital",
+          "source_document_id": "document-synthetic-corporate-1",
+          "source_file": "synthetic-corporate-register.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Corporate Owner owns 100 percent of Synthetic Target Company.",
+          "extraction_method": "synthetic_offline_fixture",
+          "evidence_references": [
+            {
+              "source_document_id": "document-synthetic-corporate-1",
+              "source_file": "synthetic-corporate-register.txt",
+              "page": 1,
+              "evidence_text": "Synthetic Corporate Owner owns 100 percent of Synthetic Target Company.",
+              "extraction_method": "synthetic_offline_fixture",
+              "provenance_type": "explicit_ownership"
+            }
+          ],
+          "confidence": "high",
+          "resolution_status": "resolved",
+          "resolution_confidence": "high",
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "relationship_factual_confidence": "high",
+            "structural_relationship_factual_confidence": "high",
+            "relationship_endpoint_resolution_confidence": "high",
+            "endpoint_resolution_confidence": "high"
+          },
+          "is_structural": true,
+          "category": "ownership",
+          "provenance": "synthetic_source",
+          "ambiguity_flags": [],
+          "legacy_id": "legacy-corporate-relationship-synthetic-owns-1",
+          "scope": "document"
+        },
+        {
+          "id": "corporate-relationship-synthetic-shareholder-role-1",
+          "from": "Synthetic Corporate Owner",
+          "to": "Synthetic Target Company",
+          "from_entity_id": "corporate-person-synthetic-owner-1",
+          "to_entity_id": "corporate-company-synthetic-target-1",
+          "type": "shareholder_of",
+          "ownership_percent": null,
+          "ownership_basis": null,
+          "amount": null,
+          "paid_amount": null,
+          "currency": null,
+          "amount_kind": null,
+          "source_document_id": "document-synthetic-corporate-1",
+          "source_file": "synthetic-corporate-register.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Corporate Owner is a shareholder of Synthetic Target Company.",
+          "extraction_method": "synthetic_offline_fixture",
+          "evidence_references": [
+            {
+              "source_document_id": "document-synthetic-corporate-1",
+              "source_file": "synthetic-corporate-register.txt",
+              "page": 1,
+              "evidence_text": "Synthetic Corporate Owner is a shareholder of Synthetic Target Company.",
+              "extraction_method": "synthetic_offline_fixture",
+              "provenance_type": "explicit_shareholder_role"
+            }
+          ],
+          "confidence": "high",
+          "resolution_status": "resolved",
+          "resolution_confidence": "high",
+          "confidence_dimensions": {
+            "overall_confidence": "high",
+            "factual_confidence": "high",
+            "relationship_factual_confidence": "high",
+            "structural_relationship_factual_confidence": "high",
+            "relationship_endpoint_resolution_confidence": "high",
+            "endpoint_resolution_confidence": "high"
+          },
+          "is_structural": true,
+          "category": "role",
+          "provenance": "synthetic_source",
+          "ambiguity_flags": [],
+          "legacy_id": "legacy-corporate-relationship-synthetic-shareholder-role-1",
+          "scope": "document"
+        }
+      ],
+      "graph": {
+        "target_entity_id": "corporate-company-synthetic-target-1",
+        "target_resolution_status": "resolved",
+        "graph_type": "corporate",
+        "entity_resolution_confidence": "high",
+        "relationship_resolution_confidence": "high",
+        "target_candidates": [
+          {
+            "entity_id": "corporate-company-synthetic-target-1",
+            "target_entity_id": "corporate-company-synthetic-target-1",
+            "target_scope_id": "corporate-company-synthetic-target-1",
+            "source_document_ids": [
+              "document-synthetic-corporate-1"
+            ],
+            "name": "Synthetic Target Company",
+            "registration_number": "SYNTHETIC-REG-0001",
+            "confidence": "high"
+          }
+        ],
+        "global_graph_status": "single_target_connected",
+        "connected_subgraph_only": true,
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "entity_factual_confidence": "high",
+          "relationship_factual_confidence": "high",
+          "structural_relationship_factual_confidence": "high",
+          "ubo_factual_confidence": "high",
+          "target_resolution_confidence": "high",
+          "target_entity_factual_confidence": "high",
+          "relationship_endpoint_resolution_confidence": "high",
+          "endpoint_resolution_confidence": "high",
+          "person_endpoint_resolution_confidence": "high"
+        }
+      },
+      "ubo_analysis": {
+        "target_entity": "Synthetic Target Company",
+        "target_entity_id": "corporate-company-synthetic-target-1",
+        "methodology_version": "synthetic-direct-ownership-v1",
+        "ubo_list": [
+          {
+            "person_name": "Synthetic Corporate Owner",
+            "canonical_name": "synthetic corporate owner",
+            "total_effective_ownership_percent": 100,
+            "control_basis": [
+              "direct_ownership"
+            ],
+            "chains": [
+              "Synthetic Corporate Owner -> Synthetic Target Company"
+            ],
+            "is_fallback_ubo": false,
+            "confidence": "high",
+            "ubo_entity_id": "corporate-person-synthetic-owner-1",
+            "confidence_dimensions": {
+              "overall_confidence": "high",
+              "factual_confidence": "high",
+              "ubo_factual_confidence": "high",
+              "person_endpoint_resolution_confidence": "high"
+            }
+          }
+        ],
+        "ownership_ubos": [
+          {
+            "person_name": "Synthetic Corporate Owner",
+            "canonical_name": "synthetic corporate owner",
+            "total_effective_ownership_percent": 100,
+            "control_basis": [
+              "direct_ownership"
+            ],
+            "chains": [
+              "Synthetic Corporate Owner -> Synthetic Target Company"
+            ],
+            "is_fallback_ubo": false,
+            "confidence": "high",
+            "ubo_entity_id": "corporate-person-synthetic-owner-1",
+            "confidence_dimensions": {
+              "overall_confidence": "high",
+              "factual_confidence": "high",
+              "ubo_factual_confidence": "high",
+              "person_endpoint_resolution_confidence": "high"
+            }
+          }
+        ],
+        "foundation_ubos": [],
+        "control_ubos": [],
+        "fallback_ubos": [],
+        "chains": [
+          {
+            "ubo_name": "Synthetic Corporate Owner",
+            "path": [
+              "Synthetic Corporate Owner",
+              "Synthetic Target Company"
+            ],
+            "effective_ownership_percent": 100,
+            "basis": "direct"
+          }
+        ],
+        "notes": [
+          "Synthetic direct ownership conclusion."
+        ],
+        "unresolved_ambiguities": [],
+        "ambiguous_entities": [],
+        "ambiguous_edges": [],
+        "unresolved_percentages": [],
+        "unresolved_directions": [],
+        "unsupported_regions": [],
+        "weak_evidence_flags": [],
+        "ambiguity_details": []
+      },
+      "quality": {
+        "confidence": "high",
+        "degraded_mode": false,
+        "degraded_reasons": [],
+        "evidence_strength": "strong",
+        "evidence_coverage": "complete",
+        "ambiguity_flags": [],
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "entity_factual_confidence": "high",
+          "relationship_factual_confidence": "high",
+          "structural_relationship_factual_confidence": "high",
+          "ubo_factual_confidence": "high",
+          "target_resolution_confidence": "high",
+          "target_entity_factual_confidence": "high",
+          "relationship_endpoint_resolution_confidence": "high",
+          "endpoint_resolution_confidence": "high",
+          "person_endpoint_resolution_confidence": "high"
+        },
+        "failure_categories": [],
+        "scope": "target"
+      },
+      "registry_subject": {
+        "company_name": "Synthetic Target Company",
+        "registration_number": "SYNTHETIC-REG-0001",
+        "legal_form": "Synthetic Company Form",
+        "address": "Synthetic Company Avenue 2, Test City",
+        "seat": "Test City",
+        "status": "active",
+        "managing_directors": [
+          "Synthetic Managing Director"
+        ]
+      }
+    }
+  ],
+  "documents": [
+    {
+      "source_document_id": "document-synthetic-corporate-1",
+      "source_file": "synthetic-corporate-register.txt",
+      "document_class": "corporate_register",
+      "pipeline": "corporate",
+      "target_entity_ids": [
+        "corporate-company-synthetic-target-1"
+      ],
+      "target_scope_ids": [
+        "corporate-company-synthetic-target-1"
+      ],
+      "quality": {
+        "confidence": "high",
+        "degraded_mode": false,
+        "degraded_reasons": [],
+        "evidence_strength": "strong",
+        "evidence_coverage": "complete",
+        "ambiguity_flags": [],
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "entity_factual_confidence": "high",
+          "relationship_factual_confidence": "high",
+          "structural_relationship_factual_confidence": "high",
+          "ubo_factual_confidence": "high",
+          "target_resolution_confidence": "high",
+          "target_entity_factual_confidence": "high",
+          "relationship_endpoint_resolution_confidence": "high",
+          "endpoint_resolution_confidence": "high",
+          "person_endpoint_resolution_confidence": "high"
+        },
+        "failure_categories": [],
+        "scope": "document"
+      },
+      "processing_errors": []
+    }
+  ],
+  "dossier": {
+    "scope": "all_documents",
+    "source_document_ids": [
+      "document-synthetic-corporate-1"
+    ],
+    "target_entity_ids": [
+      "corporate-company-synthetic-target-1"
+    ],
+    "target_scope_ids": [
+      "corporate-company-synthetic-target-1"
+    ],
+    "unresolved_source_document_ids": [],
+    "target_count": 1,
+    "entity_count": 2,
+    "relationship_count": 2
+  },
+  "routing": {
+    "pipelines_executed": [
+      "corporate"
+    ],
+    "pages_by_class": {
+      "corporate": 1,
+      "identity": 0,
+      "other": 0
+    }
+  },
+  "partial": false,
+  "processing_errors": [],
+  "degraded": {
+    "upstream_failure": false,
+    "content_failure": false,
+    "minimization_starvation": false,
+    "preprocessing_failure": false,
+    "failure_categories": []
+  },
+  "result_version": "synthetic-current-contract-v1",
+  "extractor_version": "synthetic-offline-fixture-v1",
+  "response_schema_version": "current",
+  "pipeline_version": "synthetic-offline-pipeline-v1",
+  "postprocess_version": "synthetic-offline-postprocess-v1",
+  "git_sha": "2bdd3bc725cfa4367fed5668d3c0a4bcdb7428c7"
+}

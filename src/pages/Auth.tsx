@@ -13,15 +13,20 @@ import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Shield, ArrowLeft } from "lucide-react";
 import { logConsent } from "@/lib/consent";
+import { toSafeInternalRedirect } from "@/lib/safeRedirect";
 
 const emailSchema = z.string().trim().email().max(255);
 const passwordSchema = z.string().min(8, "Min. 8 Zeichen / Min. 8 chars").max(128);
 const nameSchema = z.string().trim().min(1).max(100);
 
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
 const Auth = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/";
+  const redirect = toSafeInternalRedirect(searchParams.get("redirect"));
   const { user, loading } = useAuth();
   const { language } = useLanguage();
   const de = language === "de";
@@ -52,8 +57,8 @@ const Auth = () => {
       if (error) throw error;
       toast.success(de ? "Angemeldet" : "Signed in");
       navigate(redirect, { replace: true });
-    } catch (err: any) {
-      toast.error(err?.message || (de ? "Anmeldung fehlgeschlagen" : "Sign-in failed"));
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, de ? "Anmeldung fehlgeschlagen" : "Sign-in failed"));
     } finally {
       setSubmitting(false);
     }
@@ -91,8 +96,8 @@ const Auth = () => {
       }
       toast.success(de ? "Account erstellt" : "Account created");
       navigate(redirect, { replace: true });
-    } catch (err: any) {
-      toast.error(err?.message || (de ? "Registrierung fehlgeschlagen" : "Sign-up failed"));
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, de ? "Registrierung fehlgeschlagen" : "Sign-up failed"));
     } finally {
       setSubmitting(false);
     }

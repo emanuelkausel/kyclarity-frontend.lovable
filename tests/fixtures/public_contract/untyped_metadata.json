@@ -1,0 +1,47 @@
+{
+  "routing": {
+    "pipelines_executed": [
+      "identity",
+      "other"
+    ],
+    "pages_by_class": {
+      "corporate": 0,
+      "identity": 1,
+      "other": 1
+    }
+  },
+  "partial": true,
+  "processing_errors": [
+    {
+      "code": "processing_error",
+      "message": "Document processing failed.",
+      "stage": "pipeline",
+      "type": "processing_failure",
+      "upstream_service": "pipeline",
+      "request_id": "synthetic-metadata-request",
+      "failure_category": "unknown_failure",
+      "retryable": false,
+      "upstream_status_code": null,
+      "model": "gpt-5.2",
+      "retry_attempt": 0,
+      "execution_mode": "no_upstream_call",
+      "timeout_profile": "compatibility_default",
+      "source_document_id": null
+    }
+  ],
+  "degraded": {
+    "upstream_failure": false,
+    "content_failure": true,
+    "minimization_starvation": false,
+    "preprocessing_failure": false,
+    "failure_categories": [
+      "content_failure"
+    ]
+  },
+  "result_version": "synthetic-current-contract-v1",
+  "extractor_version": "synthetic-offline-fixture-v1",
+  "response_schema_version": "current",
+  "pipeline_version": "synthetic-offline-pipeline-v1",
+  "postprocess_version": "synthetic-offline-postprocess-v1",
+  "git_sha": "2bdd3bc725cfa4367fed5668d3c0a4bcdb7428c7"
+}

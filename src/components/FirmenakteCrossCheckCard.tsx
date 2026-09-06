@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -25,6 +25,8 @@ import {
   type DisplayRow,
 } from "@/lib/firmenakte";
 import { checkFirmenakte, isRegistryEdgeError } from "@/lib/firmenakteApi";
+import { createFirmenakteRequestGuard } from "@/lib/firmenakteRequestGuard";
+import { createRegistryInputFingerprint } from "@/lib/firmenakteRequestIdentity";
 import type {
   ComparisonType,
   FailureClassification,
@@ -36,7 +38,7 @@ import type {
 interface Props {
   /** Prefilled target company resolved from the extraction result. */
   target: RegistryCheckInput;
-  /** Changes to this key clear any previous registry result. */
+  /** Canonical extraction-contract/scope/request identity from the selector. */
   resetKey: string;
 }
 
@@ -76,6 +78,7 @@ const copy = {
       legal_form: "Rechtsform",
       status: "Status",
       address: "Eingetragene Adresse",
+      managing_directors: "Geschäftsführung",
     } as Record<DisplayField, string>,
     statusValues: { active: "Aktiv", inactive: "Inaktiv" } as Record<string, string>,
     legacy: {
@@ -154,6 +157,7 @@ const copy = {
       legal_form: "Legal form",
       status: "Status",
       address: "Registered address",
+      managing_directors: "Managing directors",
     } as Record<DisplayField, string>,
     statusValues: {} as Record<string, string>,
     legacy: {
@@ -234,36 +238,91 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
   const lang: Lang = language === "de" ? "de" : "en";
   const t = copy[lang];
 
-  const [companyName, setCompanyName] = useState(target.company_name ?? "");
+  // The selector key carries extraction/registry contract and scope. Include a
+  // second, locally computed identity so direct prop changes can never retain
+  // state even if a caller accidentally supplies an obsolete selector key.
+  const requestKey = JSON.stringify([
+    resetKey,
+    createRegistryInputFingerprint(target),
+  ]);
+  const targetCompanyName = target.company_name ?? "";
+  const targetExtractedNumber = target.extracted_registration_number ?? "";
+  const [storedCompanyName, setStoredCompanyName] = useState({
+    requestKey,
+    value: targetCompanyName,
+  });
   // The extracted value is evidence: read-only and never mutated by the lookup field.
-  const extractedNumber = target.extracted_registration_number ?? "";
-  const [lookupNumber, setLookupNumber] = useState(extractedNumber);
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<RegistryCheckResponse | null>(null);
-  const [errorText, setErrorText] = useState<string | null>(null);
-  const inFlight = useRef(false);
+  const extractedNumber = targetExtractedNumber;
+  const [storedLookupNumber, setStoredLookupNumber] = useState({
+    requestKey,
+    value: extractedNumber,
+  });
+  const [loadingRequestKey, setLoadingRequestKey] = useState<string | null>(null);
+  const [storedResult, setStoredResult] = useState<{
+    requestKey: string;
+    response: RegistryCheckResponse;
+  } | null>(null);
+  const [storedError, setStoredError] = useState<{
+    requestKey: string;
+    text: string;
+  } | null>(null);
+  const requestGuard = useRef(createFirmenakteRequestGuard());
+  const committedRequestKey = useRef(requestKey);
+  // Keying display state closes the pre-effect render window on a prop change:
+  // an old response is hidden synchronously, before the reset effect aborts it.
+  const result = storedResult?.requestKey === requestKey ? storedResult.response : null;
+  const errorText = storedError?.requestKey === requestKey ? storedError.text : null;
+  const companyName = storedCompanyName.requestKey === requestKey
+    ? storedCompanyName.value
+    : targetCompanyName;
+  const lookupNumber = storedLookupNumber.requestKey === requestKey
+    ? storedLookupNumber.value
+    : extractedNumber;
+  const loading = loadingRequestKey === requestKey;
 
   // Clear any previous result when the extraction result / target changes.
-  useEffect(() => {
-    setResult(null);
-    setErrorText(null);
-    setCompanyName(target.company_name ?? "");
-    setLookupNumber(target.extracted_registration_number ?? "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resetKey]);
+  useLayoutEffect(() => {
+    const guard = requestGuard.current;
+    // Layout effects run during commit before paint. Promise callbacks cannot
+    // publish under a newly committed subject before this key and generation
+    // barrier move together.
+    committedRequestKey.current = requestKey;
+    guard.invalidate();
+    setLoadingRequestKey(null);
+    setStoredResult(null);
+    setStoredError(null);
+    setStoredCompanyName({ requestKey, value: targetCompanyName });
+    setStoredLookupNumber({
+      requestKey,
+      value: targetExtractedNumber,
+    });
+    return () => guard.invalidate();
+  }, [requestKey, targetCompanyName, targetExtractedNumber]);
 
   const numberLooksValid =
     lookupNumber.trim() === "" || isValidRegistrationNumber(lookupNumber);
 
   // A changed lookup identifier invalidates any previous result.
   const handleLookupChange = (value: string) => {
-    setLookupNumber(value);
-    setResult(null);
-    setErrorText(null);
+    requestGuard.current.invalidate();
+    setLoadingRequestKey(null);
+    setStoredLookupNumber({ requestKey, value });
+    setStoredResult(null);
+    setStoredError(null);
+  };
+
+  // Editing the company changes the request identity just like editing the
+  // lookup number. Never leave an old match visible under new input.
+  const handleCompanyChange = (value: string) => {
+    requestGuard.current.invalidate();
+    setLoadingRequestKey(null);
+    setStoredCompanyName({ requestKey, value });
+    setStoredResult(null);
+    setStoredError(null);
   };
 
   const handleRun = async () => {
-    if (inFlight.current || loading) return;
+    if (loading) return;
     const validation = validateRegistryInput({
       ...target,
       company_name: companyName,
@@ -272,30 +331,47 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
     });
     if (!validation.valid) {
       const reason = "reason" in validation ? validation.reason : "invalid_field";
-      setErrorText(
-        reason === "invalid_registration_number"
+      setStoredError({
+        requestKey,
+        text: reason === "invalid_registration_number"
           ? t.numberInvalid
           : reason === "missing_company"
             ? t.missingCompany
             : t.invalidField,
-      );
+      });
       return;
     }
 
 
-    inFlight.current = true;
-    setLoading(true);
-    setErrorText(null);
-    setResult(null);
+    const ticket = requestGuard.current.begin();
+    if (!ticket) return;
+    const startedRequestKey = requestKey;
+    setLoadingRequestKey(startedRequestKey);
+    setStoredError(null);
+    setStoredResult(null);
     try {
-      const response = await checkFirmenakte(validation.value);
-      setResult(response);
+      const response = await checkFirmenakte(validation.value, ticket.signal);
+      if (
+        requestGuard.current.isCurrent(ticket) &&
+        committedRequestKey.current === startedRequestKey
+      ) {
+        setStoredResult({ requestKey: startedRequestKey, response });
+      }
     } catch (err) {
+      if (
+        !requestGuard.current.isCurrent(ticket) ||
+        committedRequestKey.current !== startedRequestKey
+      ) return;
       const code = isRegistryEdgeError(err) ? err.code : "upstream_error";
-      setErrorText(t.edgeError[code] ?? t.edgeError.upstream_error);
+      setStoredError({
+        requestKey: startedRequestKey,
+        text: t.edgeError[code] ?? t.edgeError.upstream_error,
+      });
     } finally {
-      inFlight.current = false;
-      setLoading(false);
+      if (
+        committedRequestKey.current === startedRequestKey &&
+        requestGuard.current.settle(ticket)
+      ) setLoadingRequestKey(null);
     }
   };
 
@@ -309,8 +385,7 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
             extracted_registration_number: extractedNumber,
           })
         : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [result],
+    [companyName, extractedNumber, result, target],
   );
   const crawledAt = formatTimestamp(result?.source_snapshot?.retrieved_at, lang);
   const hasMismatch = rows.some((r) => rowTone(r) === "warning");
@@ -335,7 +410,7 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
                 id="fa-company"
                 value={companyName}
                 maxLength={300}
-                onChange={(e) => setCompanyName(e.target.value)}
+                onChange={(e) => handleCompanyChange(e.target.value)}
                 autoComplete="off"
               />
             </div>
@@ -359,7 +434,7 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
               <Input
                 id="fa-lookup-number"
                 value={lookupNumber}
-                maxLength={32}
+                maxLength={64}
                 onChange={(e) => handleLookupChange(e.target.value)}
                 autoComplete="off"
                 className={cn(

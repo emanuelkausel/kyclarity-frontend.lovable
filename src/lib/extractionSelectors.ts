@@ -4,10 +4,25 @@
 
 import type {
   CanonicalExtraction,
+  CanonicalGraphView,
   CanonicalTarget,
   RawQuality,
+  RegistryCheck,
 } from "./extractionAdapter";
-import type { ExtractResponse } from "./types";
+import {
+  REGISTRY_CONTRACT_CURRENT,
+  parseRegistryCheckPayload,
+  registryResponseMatchesScope,
+} from "../../supabase/functions/_shared/registry_contract.ts";
+import { createFirmenakteRequestFingerprint } from "./firmenakteRequestIdentity";
+import { resolveRegistryContractVersion } from "../../supabase/functions/registry-check/request.ts";
+
+/** The public build-time value must mirror the Edge-side contract setting. */
+export function getManualRegistryContractVersion() {
+  return resolveRegistryContractVersion(
+    import.meta.env.VITE_KYCLARITY_REGISTRY_CONTRACT_VERSION,
+  );
+}
 
 export function getTarget(
   model: CanonicalExtraction | null,
@@ -29,23 +44,28 @@ export function requiresTargetSelection(model: CanonicalExtraction | null): bool
   return hasMultipleTargets(model) && !model?.activeTargetScopeId;
 }
 
+/** The adapter's single backend-equivalent component decision for all panel gates. */
+export function getVisibleResultComponents(model: CanonicalExtraction | null) {
+  return model?.components ?? { corporate: false, identity: false, other: false };
+}
+
 export interface TargetOption {
   targetScopeId: string;
   /** Display only — never used as a key. */
   label: string;
   jurisdiction: string | null;
   registrationNumber: string | null;
-  sourceDocumentId: string | null;
+  sourceDocumentIds: string[];
 }
 
 export function getTargetOptions(model: CanonicalExtraction | null): TargetOption[] {
   if (!model) return [];
-  return model.targets.map((t, index) => ({
+  return model.targets.map((t) => ({
     targetScopeId: t.targetScopeId,
-    label: t.displayName ?? t.registrySubject?.company_name ?? `Target ${index + 1}`,
-    jurisdiction: t.jurisdiction ?? t.registrySubject?.jurisdiction ?? null,
+    label: t.displayName ?? t.registrySubject?.company_name ?? t.targetScopeId,
+    jurisdiction: t.jurisdiction,
     registrationNumber: t.registrationNumber ?? t.registrySubject?.registration_number ?? null,
-    sourceDocumentId: t.sourceDocumentId,
+    sourceDocumentIds: t.sourceDocumentIds,
   }));
 }
 
@@ -59,7 +79,8 @@ export function selectTarget(
   return {
     ...model,
     activeTargetScopeId: target.targetScopeId,
-    activeSourceDocumentId: target.sourceDocumentId ?? model.activeSourceDocumentId,
+    activeSourceDocumentId:
+      target.sourceDocumentIds.length === 1 ? target.sourceDocumentIds[0] : null,
   };
 }
 
@@ -68,7 +89,7 @@ export interface DashboardMetrics {
   entityCount: number;
   relationshipCount: number;
   uboCount: number;
-  confidence: "high" | "medium" | "low" | null;
+  confidence: string | null;
 }
 
 /** Dashboard numbers always come from the active target, never from the root. */
@@ -87,7 +108,7 @@ export function getDashboardMetrics(model: CanonicalExtraction | null): Dashboar
     targetScopeId: target.targetScopeId,
     entityCount: target.entities.length,
     relationshipCount: target.relationships.length,
-    uboCount: target.uboAnalysis?.ubo_list.length ?? 0,
+    uboCount: target.uboAnalysis?.ubo_list?.length ?? 0,
     confidence: (target.quality ?? model?.rootQuality)?.confidence ?? null,
   };
 }
@@ -97,69 +118,148 @@ export function getEffectiveQuality(model: CanonicalExtraction | null): RawQuali
   return target?.quality ?? model?.rootQuality ?? null;
 }
 
-/** Registry check of the active target, falling back to the dossier-level one. */
-export function getActiveRegistryCheck(model: CanonicalExtraction | null): unknown | null {
+/** Exact document scope shared by embedded and manually triggered checks. */
+function getActiveRegistryDocumentId(
+  model: CanonicalExtraction,
+  target: CanonicalTarget,
+): string | null {
+  if (model.activeSourceDocumentId &&
+    target.sourceDocumentIds.includes(model.activeSourceDocumentId)) {
+    return model.activeSourceDocumentId;
+  }
+  return target.sourceDocumentIds.length === 1 ? target.sourceDocumentIds[0] : null;
+}
+
+/** Registry check of the active target; never bind one global check to an ambiguous dossier. */
+export function getActiveRegistryCheck(model: CanonicalExtraction | null): RegistryCheck | null {
+  if (!model?.components.corporate) return null;
   const target = getActiveTarget(model);
-  return target?.registryCheck ?? model?.raw.registry_check ?? null;
+  if (!target) return null;
+  const candidate = target.registryCheck ?? (model.targets.length === 1 ? model.registryCheck : null);
+  if (!candidate) return null;
+  const parsed = parseRegistryCheckPayload(candidate);
+  if (!parsed || parsed.contract_version !== REGISTRY_CONTRACT_CURRENT) {
+    // An embedded Legacy response cannot prove binding to the active scoped
+    // target and is therefore never eligible for an active target view.
+    return null;
+  }
+  const expected = {
+    requested_target_entity_id: target.targetScopeId,
+    requested_source_document_id: getActiveRegistryDocumentId(model, target),
+  };
+  return registryResponseMatchesScope(parsed.response, expected)
+    ? parsed.response
+    : null;
 }
 
 /**
- * Legacy-shaped view of the active target for the existing corporate components
- * (OrgChart, UboAnalysisPanel, uncertainty guard). Contains only validated,
- * target-scoped facts — no root/nested double counting.
+ * Validated graph view of the active target for OrgChart, UBO and uncertainty
+ * consumers. Current results must never be reinterpreted through the legacy
+ * response contract.
  */
-export function getActiveCorporateView(model: CanonicalExtraction | null): ExtractResponse | null {
+export function getActiveCorporateView(model: CanonicalExtraction | null): CanonicalGraphView | null {
+  if (!model?.components.corporate) return null;
   const target = getActiveTarget(model);
   if (!target) return null;
-  const q = target.quality ?? model?.rootQuality ?? null;
+  const q = target.quality ?? model.rootQuality ?? null;
   return {
+    contract: target.contract,
+    viewKey: target.targetScopeId,
     entities: target.entities,
     relationships: target.relationships,
-    ubo_analysis:
-      target.uboAnalysis ?? {
-        ubo_list: [],
-        chains: [],
-        notes: [],
-        unresolved_ambiguities: [],
-      },
-    document_result_type: model?.documentResultType,
+    ubo_analysis: target.uboAnalysis ?? undefined,
     graph: target.graph ?? undefined,
-    partial: q?.partial,
-    processing_errors: target.processingErrors,
-    weak_evidence_flags: q?.weak_evidence_flags,
-    unresolved_percentages: q?.unresolved_percentages,
-    confidence: q?.confidence,
-    degraded_mode: target.degraded || q?.degraded_mode,
-    evidence_strength: q?.evidence_strength,
+    quality: q,
+    partial: model.partial,
+    processing_errors: model.processingErrors,
+    degraded_mode: model.degradedState || q?.degraded_mode === true,
+    evidence_strength: q?.evidence_strength ?? model.evidenceStrength,
     evidence_coverage: q?.evidence_coverage,
     ambiguity_flags: q?.ambiguity_flags,
-    registry_check: target.registryCheck ?? undefined,
-  } as ExtractResponse;
+    registry_check: getActiveRegistryCheck(model) ?? undefined,
+  };
 }
 
 /** Firmenakte lookup subject of the active target — explicit, never name-keyed. */
 export function getFirmenakteSubject(model: CanonicalExtraction | null) {
+  if (!model?.components.corporate) return null;
   const target = getActiveTarget(model);
   if (!target) return null;
-  const subject = target.registrySubject;
+  const registryContractVersion = getManualRegistryContractVersion();
+  if (!registryContractVersion) return null;
+
+  // Current dossier checks use only the backend-built registry_subject. The
+  // target entity is not a substitute and no first-company/name lookup exists.
+  if (target.contract === "current") {
+    // Current extraction requires target/document binding, which a Legacy
+    // registry response cannot prove.
+    if (registryContractVersion !== REGISTRY_CONTRACT_CURRENT) return null;
+    const subject = target.registrySubject;
+    if (!subject) return null;
+    // ExtractedCompanyData.model_dump(mode="json") always materializes this
+    // list. Its absence means the Current registry_subject did not cross the
+    // exact backend boundary and must not be repaired with a frontend default.
+    if (!Array.isArray(subject.managing_directors)) return null;
+    const companyName = subject.company_name ?? null;
+    const registrationNumber = subject.registration_number ?? null;
+    if (!companyName && !registrationNumber) return null;
+    const selectedDocument = getActiveRegistryDocumentId(model, target);
+    const input = {
+      registry_contract_version: registryContractVersion,
+      company_name: companyName,
+      extracted_registration_number: registrationNumber,
+      lookup_registration_number: registrationNumber,
+      legal_form: subject.legal_form ?? null,
+      address: subject.address ?? null,
+      seat: subject.seat ?? null,
+      status: subject.status ?? null,
+      managing_directors: subject.managing_directors,
+      requested_target_entity_id: target.targetScopeId,
+      requested_source_document_id: selectedDocument,
+    };
+    return {
+      key: createFirmenakteRequestFingerprint({
+        extractionContract: "current",
+        targetScopeId: target.targetScopeId,
+        sourceDocumentId: selectedDocument,
+        input,
+      }),
+      input,
+    };
+  }
+
+  // Explicit Legacy extraction branch: only its resolved target entity may be
+  // used. The synthetic UI target key is deliberately not sent as backend scope.
   const entity =
     target.targetEntityId != null
       ? target.entities.find((e) => e.id === target.targetEntityId) ?? null
       : null;
-  const companyName = subject?.company_name ?? entity?.display_name ?? entity?.name ?? target.displayName;
-  if (!companyName) return null;
-  const registrationNumber =
-    subject?.registration_number ?? entity?.registration_number ?? target.registrationNumber ?? null;
+  if (!entity) return null;
+  const companyName = entity.display_name ?? entity.name ?? null;
+  const registrationNumber = entity.registration_number ?? null;
+  if (!companyName && !registrationNumber) return null;
+  const input = {
+    // The pinned backend defaults to Current-v2 even when the extraction
+    // itself is Legacy. A deliberately configured Legacy backend remains an
+    // exact, unscoped compatibility path.
+    registry_contract_version: registryContractVersion,
+    company_name: companyName,
+    extracted_registration_number: registrationNumber,
+    lookup_registration_number: registrationNumber,
+    legal_form: null,
+    address: entity.address ?? null,
+    seat: null,
+    status: null,
+    requested_target_entity_id: null,
+    requested_source_document_id: null,
+  };
   return {
-    key: target.targetScopeId,
-    input: {
-      company_name: companyName,
-      extracted_registration_number: registrationNumber,
-      lookup_registration_number: registrationNumber,
-      legal_form: subject?.legal_form ?? null,
-      address: subject?.address ?? entity?.address ?? null,
-      seat: subject?.seat ?? null,
-      status: subject?.status ?? null,
-    },
+    key: createFirmenakteRequestFingerprint({
+      extractionContract: "legacy",
+      targetScopeId: target.targetScopeId,
+      sourceDocumentId: null,
+      input,
+    }),
+    input,
   };
 }

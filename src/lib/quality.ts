@@ -1,10 +1,10 @@
 // Quality assessment helpers for extraction results
 
 export interface QualityInfo {
-  confidence: "high" | "medium" | "low";
+  confidence: string | null;
   degraded_mode: boolean;
-  evidence_strength: "strong" | "moderate" | "weak";
-  evidence_coverage: "complete" | "partial" | "minimal";
+  evidence_strength: string | null;
+  evidence_coverage: string | null;
   ambiguity_flags: string[];
 }
 
@@ -13,7 +13,12 @@ export type Severity = "normal" | "warning" | "danger";
 /** Map backend quality fields into a single UI severity level */
 export function deriveSeverity(q: QualityInfo | null | undefined): Severity {
   if (!q) return "normal";
-  if (q.confidence === "low" || q.degraded_mode || q.evidence_coverage === "minimal") {
+  if (
+    q.confidence === "low" ||
+    q.degraded_mode ||
+    q.evidence_coverage === "minimal" ||
+    q.evidence_strength === "weak"
+  ) {
     return "danger";
   }
   if (
@@ -30,15 +35,29 @@ export function deriveSeverity(q: QualityInfo | null | undefined): Severity {
 /** Extract QualityInfo from a raw API result object (top-level or sub-result) */
 export function extractQuality(obj: Record<string, unknown> | null | undefined): QualityInfo | null {
   if (!obj) return null;
-  if (typeof obj.confidence !== "string") return null;
+  const confidence = typeof obj.confidence === "string" ? obj.confidence : null;
+  const evidenceStrength =
+    typeof obj.evidence_strength === "string" ? obj.evidence_strength : null;
+  const evidenceCoverage =
+    typeof obj.evidence_coverage === "string" ? obj.evidence_coverage : null;
+  const ambiguityFlags = Array.isArray(obj.ambiguity_flags)
+    ? obj.ambiguity_flags.filter((flag): flag is string => typeof flag === "string")
+    : [];
+  if (
+    confidence == null &&
+    evidenceStrength == null &&
+    evidenceCoverage == null &&
+    obj.degraded_mode !== true &&
+    ambiguityFlags.length === 0
+  ) {
+    return null;
+  }
   return {
-    confidence: (obj.confidence as QualityInfo["confidence"]) ?? "medium",
+    confidence,
     degraded_mode: obj.degraded_mode === true,
-    evidence_strength: (obj.evidence_strength as QualityInfo["evidence_strength"]) ?? "moderate",
-    evidence_coverage: (obj.evidence_coverage as QualityInfo["evidence_coverage"]) ?? "partial",
-    ambiguity_flags: Array.isArray(obj.ambiguity_flags)
-      ? obj.ambiguity_flags.filter((f: unknown) => typeof f === "string")
-      : [],
+    evidence_strength: evidenceStrength,
+    evidence_coverage: evidenceCoverage,
+    ambiguity_flags: ambiguityFlags,
   };
 }
 

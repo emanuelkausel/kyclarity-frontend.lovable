@@ -25,15 +25,14 @@ const DEFAULTS: OrgChartStyle = {
   personBg: "#f4f6f8",
   foundationBg: "#eef2ff",
   borderColor: "#e2e8f0",
-  fontFamily: "'Inter', system-ui, sans-serif",
+  fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   fontSize: 13,
   arrowWidth: 2,
   borderRadius: 8,
 };
 
 const FONTS = [
-  { name: "Inter", value: "'Inter', system-ui, sans-serif" },
-  { name: "System UI", value: "system-ui, sans-serif" },
+  { name: "System UI", value: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" },
   { name: "Georgia", value: "Georgia, 'Times New Roman', serif" },
   { name: "Mono", value: "'Menlo', 'Courier New', monospace" },
   { name: "Arial", value: "Arial, Helvetica, sans-serif" },

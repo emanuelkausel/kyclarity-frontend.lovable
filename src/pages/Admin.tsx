@@ -8,6 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Download, Shield } from "lucide-react";
 import { toast } from "sonner";
+import {
+  type OpsReadiness,
+  readOpsReadiness,
+} from "../../supabase/functions/extract-ops-readiness/handler";
 
 interface ProfileRow {
   id: string;
@@ -22,6 +26,8 @@ const Admin = () => {
   const { user, loading, isAdmin } = useAuth();
   const [rows, setRows] = useState<ProfileRow[]>([]);
   const [fetching, setFetching] = useState(true);
+  const [opsReadiness, setOpsReadiness] = useState<OpsReadiness | null>(null);
+  const [opsUnavailable, setOpsUnavailable] = useState(false);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -38,7 +44,7 @@ const Admin = () => {
       }
       const { data: roles } = await supabase.from("user_roles").select("user_id, role");
       const roleMap = new Map<string, string[]>();
-      (roles || []).forEach((r: any) => {
+      (roles || []).forEach((r) => {
         const arr = roleMap.get(r.user_id) || [];
         arr.push(r.role);
         roleMap.set(r.user_id, arr);
@@ -51,6 +57,21 @@ const Admin = () => {
       );
       setFetching(false);
     })();
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let current = true;
+    void supabase.functions.invoke("extract-ops-readiness", { method: "GET" })
+      .then(({ data, error }) => {
+        if (!current) return;
+        const parsed = error ? null : readOpsReadiness(data);
+        setOpsReadiness(parsed);
+        setOpsUnavailable(parsed === null);
+      });
+    return () => {
+      current = false;
+    };
   }, [isAdmin]);
 
   if (loading) return null;
@@ -100,6 +121,31 @@ const Admin = () => {
       </header>
 
       <main className="container mx-auto px-6 py-8 max-w-6xl">
+        <Card className="p-4 mb-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="font-semibold">Extraction operations</h2>
+              <p className="text-xs text-muted-foreground">
+                Safe v2 maintenance readiness; no job or credential details.
+              </p>
+            </div>
+            <Badge variant={opsReadiness?.operational_ready ? "default" : "secondary"}>
+              {opsReadiness?.operational_ready ? "Ready" : "Action required"}
+            </Badge>
+          </div>
+          {opsReadiness ? (
+            <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <span>Cron: {opsReadiness.cron_active ? "active" : "missing/inactive"}</span>
+              <span>Vault: {opsReadiness.vault_configured ? "configured" : "not configured"}</span>
+              <span>Cleanup backlog: {opsReadiness.cleanup_backlog_count} ({opsReadiness.cleanup_backlog_bucket})</span>
+              <span>Last cleanup: {opsReadiness.cleanup_last_success_age_seconds === null ? "never" : `${opsReadiness.cleanup_last_success_age_seconds}s ago`}</span>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {opsUnavailable ? "Readiness unavailable." : "Loading readiness…"}
+            </p>
+          )}
+        </Card>
         <Card className="p-0 overflow-hidden">
           <Table>
             <TableHeader>

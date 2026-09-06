@@ -2,25 +2,25 @@
 // response normalization and display mapping. No network, no persistence.
 
 import type {
-  Availability,
   ComparisonType,
   CompanyFactLayer,
   Contradiction,
-  Escalation,
   FailureClassification,
   FirmenakteFieldComparison,
   LegacyComparisonStatus,
-  OverallStatus,
   RegistryCheckInput,
   RegistryCheckResponse,
-  RegistryCompanyData,
-  ResolutionStatus,
-  SourceSnapshot,
+  RegistryContractVersion,
+  RegistryRequestScope,
 } from "./firmenakteTypes";
-
-const MAX_FIELD_LENGTH = 300;
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
+import {
+  parseRegistryCheckPayload,
+  parseRegistryEdgeSuccess,
+} from "../../supabase/functions/_shared/registry_contract.ts";
+import {
+  buildVersionedUpstreamBody,
+  sanitizeLookupNumber,
+} from "../../supabase/functions/registry-check/request.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -28,10 +28,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Registration number: 1–9 digits followed by one letter (formatting tolerated). */
 export function normalizeRegistrationNumber(raw: string): string | null {
-  const cleaned = raw.trim().replace(/^fn\s*/i, "").replace(/\s+/g, "");
-  const match = /^(\d{1,9})([a-zA-Z])$/.exec(cleaned);
-  if (!match) return null;
-  return `${String(Number(match[1]))}${match[2].toLowerCase()}`;
+  const result = sanitizeLookupNumber(raw);
+  return result === false ? null : result;
 }
 
 export function isValidRegistrationNumber(raw: string): boolean {
@@ -42,274 +40,72 @@ export type InputValidation =
   | { valid: true; value: RegistryCheckInput }
   | { valid: false; reason: "missing_company" | "invalid_registration_number" | "invalid_field" };
 
-function sanitizeField(value: string | null | undefined): string | null | undefined {
-  if (value == null) return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (trimmed.length > MAX_FIELD_LENGTH) return undefined;
-  if (CONTROL_CHARS.test(trimmed)) return undefined;
-  return trimmed;
-}
-
 /**
  * Validate the browser-side form before calling the edge function.
  * The extracted registration number is passed through untouched (sanitized only);
  * only the editable lookup identifier is validated and normalized.
  */
 export function validateRegistryInput(input: RegistryCheckInput): InputValidation {
-  const out: RegistryCheckInput = {};
-  const keys = ["company_name", "legal_form", "address", "seat", "status"] as const;
-  for (const key of keys) {
-    const sanitized = sanitizeField(input[key]);
-    if (sanitized === undefined) return { valid: false, reason: "invalid_field" };
-    out[key] = sanitized;
+  const built = buildVersionedUpstreamBody(
+    input as unknown as Record<string, unknown>,
+    input.registry_contract_version,
+  );
+  if (built.ok === false) {
+    return {
+      valid: false,
+      reason: built.reason === "contract_mismatch"
+        ? "invalid_field"
+        : built.reason,
+    };
   }
-
-  // Original extracted evidence — never normalized or rewritten.
-  const extracted = sanitizeField(input.extracted_registration_number);
-  if (extracted === undefined) return { valid: false, reason: "invalid_field" };
-  out.extracted_registration_number = extracted;
-
-  const rawLookup = sanitizeField(input.lookup_registration_number);
-  if (rawLookup === undefined) return { valid: false, reason: "invalid_field" };
-  if (rawLookup) {
-    const normalized = normalizeRegistrationNumber(rawLookup);
-    if (!normalized) return { valid: false, reason: "invalid_registration_number" };
-    out.lookup_registration_number = normalized;
-  } else {
-    out.lookup_registration_number = null;
-  }
-
-  if (!out.company_name && !out.lookup_registration_number) {
-    return { valid: false, reason: "missing_company" };
-  }
-  return { valid: true, value: out };
-}
-
-
-// ---------------------------------------------------------------------------
-// Defensive response normalization (allowlist only documented fields)
-// ---------------------------------------------------------------------------
-
-const OVERALL_STATUSES: OverallStatus[] = [
-  "verified",
-  "partially_verified",
-  "mismatch_found",
-  "insufficient_data",
-];
-const LEGACY_STATUSES: LegacyComparisonStatus[] = [
-  "confirmed",
-  "mismatch",
-  "missing_in_extraction",
-  "missing_in_registry",
-];
-const AVAILABILITIES: Availability[] = ["available", "partial", "unavailable"];
-const FAILURES: FailureClassification[] = [
-  "not_configured",
-  "not_found",
-  "timeout",
-  "access_denied",
-  "unauthorized",
-  "rate_limited",
-  "provider_unavailable",
-  "provider_error",
-  "invalid_response",
-  "unexpected_provider_response",
-  "unsupported_schema",
-  "incomplete_identity",
-  "unknown",
-];
-const COMPARISON_TYPES: ComparisonType[] = [
-  "agreement",
-  "missing_from_one_source",
-  "value_mismatch",
-  "temporal_difference",
-  "identity_ambiguity",
-  "stale_observation",
-  "source_unavailable",
-  "incomparable_values",
-];
-
-function oneOf<T extends string>(value: unknown, allowed: T[], fallback: T): T {
-  return typeof value === "string" && (allowed as string[]).includes(value) ? (value as T) : fallback;
-}
-
-function optionalOneOf<T extends string>(value: unknown, allowed: T[]): T | null {
-  return typeof value === "string" && (allowed as string[]).includes(value) ? (value as T) : null;
-}
-
-function str(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim().slice(0, 2000) : null;
-}
-
-function strArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.map(str).filter((v): v is string => v !== null) : [];
-}
-
-function valueOrList(value: unknown): string | string[] | null {
-  if (Array.isArray(value)) {
-    const list = strArray(value);
-    return list.length ? list : null;
-  }
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  return str(value);
-}
-
-function normalizeMatchedRecord(value: unknown): RegistryCompanyData | null {
-  if (!isRecord(value)) return null;
   return {
-    company_name: str(value.company_name) ?? "",
-    registration_number: str(value.registration_number),
-    legal_form: str(value.legal_form),
-    address: str(value.address),
-    seat: str(value.seat),
-    status: str(value.status),
-    managing_directors: strArray(value.managing_directors),
-  };
-}
-
-function normalizeSnapshot(value: unknown): SourceSnapshot | null {
-  if (!isRecord(value)) return null;
-  const source = isRecord(value.source) ? value.source : {};
-  return {
-    snapshot_id: str(source.snapshot_id) ?? str(value.snapshot_id) ?? "",
-    source: {
-      source_id: str(source.source_id) ?? "",
-      category: str(source.category) ?? "",
-      provider_name: str(source.provider_name),
-      authority: oneOf(
-        source.authority,
-        ["official", "commercial", "secondary", "derived", "unknown"],
-        "unknown",
-      ),
-      retrieval_method: str(source.retrieval_method) ?? "",
-      source_record_reference: str(source.source_record_reference),
-      environment: oneOf(source.environment, ["production", "test", "mock"], "production"),
+    valid: true,
+    value: {
+      registry_contract_version: built.contractVersion,
+      company_name: built.body.company.company_name,
+      extracted_registration_number: built.body.company.registration_number,
+      lookup_registration_number: built.body.lookup_registration_number,
+      legal_form: built.body.company.legal_form,
+      address: built.body.company.address,
+      seat: built.body.company.seat,
+      status: built.body.company.status,
+      ...(built.body.company.managing_directors !== undefined
+        ? { managing_directors: built.body.company.managing_directors }
+        : {}),
+      requested_target_entity_id: built.scope.requested_target_entity_id,
+      requested_source_document_id: built.scope.requested_source_document_id,
     },
-    subject_entity_reference: str(value.subject_entity_reference) ?? "",
-    retrieved_at: str(value.retrieved_at) ?? "",
-    effective_at: str(value.effective_at),
-    observations: [],
-    availability: oneOf(value.availability, AVAILABILITIES, "unavailable"),
-    missing_fields: strArray(value.missing_fields),
-    failure_classification: optionalOneOf(value.failure_classification, FAILURES),
   };
 }
 
-function normalizeContradictions(value: unknown): Contradiction[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter(isRecord).map((c) => ({
-    normalized_field: str(c.normalized_field) ?? "",
-    observation_references: [],
-    source_authorities: [],
-    comparison_type: oneOf(c.comparison_type, COMPARISON_TYPES, "incomparable_values"),
-    materiality: oneOf(c.materiality, ["informational", "review", "material"], "informational"),
-    temporal_relationship: oneOf(
-      c.temporal_relationship,
-      ["same_effective_time", "different_effective_time", "unknown"],
-      "unknown",
-    ),
-    // Unknown / absent values stay `null`: a contradiction counts as unresolved
-    // only when the backend explicitly says so.
-    resolution_status: optionalOneOf<ResolutionStatus>(c.resolution_status, [
-      "unresolved",
-      "no_action_required",
-      "resolved_by_explicit_policy",
-      "resolved_by_user_decision",
-    ]),
-    reason_code: str(c.reason_code),
-    recommended_escalation: optionalOneOf<Escalation>(c.recommended_escalation, [
-      "no_action_required",
-      "manual_review_recommended",
-      "authoritative_verification_recommended",
-      "unresolved",
-    ]),
-  }));
-}
 
-function normalizeComparisons(value: unknown): FirmenakteFieldComparison[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter(isRecord).map((c) => ({
-    field_name: str(c.field_name) ?? "",
-    extracted_value: valueOrList(c.extracted_value),
-    registry_value: valueOrList(c.registry_value),
-    status: oneOf(c.status, LEGACY_STATUSES, "missing_in_registry"),
-  }));
-}
+// ---------------------------------------------------------------------------
+// Registry trust boundary
+// ---------------------------------------------------------------------------
 
-function normalizeFactLayer(value: unknown): CompanyFactLayer {
-  if (!isRecord(value)) return {};
-  return {
-    company_name: str(value.company_name),
-    registration_number: str(value.registration_number),
-    legal_form: str(value.legal_form),
-    status: str(value.status),
-    address_or_seat: str(value.address_or_seat),
-  };
-}
-
-/** Returns null when the payload is not a usable registry-check envelope. */
+/** Direct manual endpoint responses must already be Pydantic-materialized. */
 export function normalizeRegistryResponse(raw: unknown): RegistryCheckResponse | null {
-  if (!isRecord(raw)) return null;
-  if (typeof raw.registry_check_available !== "boolean") return null;
-  return normalizeEnvelope(raw, raw.registry_check_available);
+  return parseRegistryCheckPayload(raw)?.response ?? null;
 }
 
-/**
- * Embedded (automatic) result inside a completed job. `registry_check_available`
- * carries a backend default of `true`, so tolerate its absence here.
- */
+/** Edge responses are additionally bound to the active browser target/document. */
+export function normalizeRegistryEdgeResponse(
+  raw: unknown,
+  expectedScope: RegistryRequestScope,
+  expectedContractVersion?: RegistryContractVersion,
+): RegistryCheckResponse | null {
+  const parsed = parseRegistryEdgeSuccess(raw, expectedScope);
+  if (
+    !parsed ||
+    (expectedContractVersion !== undefined &&
+      parsed.contract_version !== expectedContractVersion)
+  ) return null;
+  return parsed.response;
+}
+
+/** Embedded Current and Legacy objects cross the identical closed boundary. */
 export function normalizeEmbeddedRegistryCheck(raw: unknown): RegistryCheckResponse | null {
-  if (!isRecord(raw)) return null;
-  if (typeof raw.overall_status !== "string" && typeof raw.confidence_score !== "number") {
-    return null;
-  }
-  const available =
-    typeof raw.registry_check_available === "boolean" ? raw.registry_check_available : true;
-  return normalizeEnvelope(raw, available);
-}
-
-function normalizeEnvelope(
-  raw: Record<string, unknown>,
-  available: boolean,
-): RegistryCheckResponse {
-  const enrichments: Record<string, string | string[]> = {};
-  if (isRecord(raw.suggested_enrichments)) {
-    for (const [key, value] of Object.entries(raw.suggested_enrichments)) {
-      const normalized = valueOrList(value);
-      if (normalized !== null) enrichments[key] = normalized;
-    }
-  }
-
-  const score = typeof raw.confidence_score === "number" && Number.isFinite(raw.confidence_score)
-    ? Math.min(1, Math.max(0, raw.confidence_score))
-    : 0;
-
-  const requestCount =
-    typeof raw.provider_request_count === "number" && Number.isFinite(raw.provider_request_count)
-      ? Math.min(2, Math.max(0, Math.trunc(raw.provider_request_count)))
-      : 0;
-
-  return {
-    overall_status: oneOf(raw.overall_status, OVERALL_STATUSES, "insufficient_data"),
-    confidence_score: score,
-    registry_check_available: available,
-    matched_record: normalizeMatchedRecord(raw.matched_record),
-    field_comparisons: normalizeComparisons(raw.field_comparisons),
-    suggested_enrichments: enrichments,
-    notes: strArray(raw.notes),
-    source_snapshot: normalizeSnapshot(raw.source_snapshot),
-    contradictions: normalizeContradictions(raw.contradictions),
-    automatic_verification_attempted: raw.automatic_verification_attempted === true,
-    unique_company_resolved: raw.unique_company_resolved === true,
-    extracted_facts: normalizeFactLayer(raw.extracted_facts),
-    registry_observations: normalizeFactLayer(raw.registry_observations),
-    resolved_verified_facts: normalizeFactLayer(raw.resolved_verified_facts),
-    resolution_policy_id: str(raw.resolution_policy_id),
-    resolution_reason: str(raw.resolution_reason),
-    manual_review_required: raw.manual_review_required === true,
-    provider_request_count: requestCount,
-  };
+  return parseRegistryCheckPayload(raw)?.response ?? null;
 }
 
 /**
@@ -338,21 +134,34 @@ export const DISPLAY_FIELDS = [
   "legal_form",
   "status",
   "address",
+  "managing_directors",
 ] as const;
 
 export type DisplayField = (typeof DISPLAY_FIELDS)[number];
 
 const FIELD_ALIASES: Record<string, DisplayField> = {
   registration_number: "registration_number",
+  "company.registration_number": "registration_number",
+  company_registration_number: "registration_number",
   firmenbuchnummer: "registration_number",
   fn: "registration_number",
   company_name: "company_name",
+  "company.name": "company_name",
   name: "company_name",
   legal_form: "legal_form",
+  "company.legal_form": "legal_form",
   status: "status",
+  company_status: "status",
+  "company.status": "status",
   address: "address",
+  address_or_seat: "address",
+  registered_address_or_seat: "address",
+  "company.registered_address": "address",
   registered_address: "address",
   seat: "address",
+  managing_director_name: "managing_directors",
+  managing_directors: "managing_directors",
+  "company.managing_director": "managing_directors",
 };
 
 export interface DisplayRow {
@@ -391,6 +200,9 @@ export function buildDisplayRows(
     legal_form: extracted.legal_form ?? null,
     status: extracted.status ?? null,
     address: extracted.address ?? extracted.seat ?? null,
+    managing_directors: extracted.managing_directors?.length
+      ? extracted.managing_directors.join(", ")
+      : null,
   };
   const fallbackObserved: Record<DisplayField, string | null> = {
     registration_number: record?.registration_number ?? null,
@@ -398,6 +210,9 @@ export function buildDisplayRows(
     legal_form: record?.legal_form ?? null,
     status: record?.status ?? null,
     address: record?.address ?? record?.seat ?? null,
+    managing_directors: record?.managing_directors.length
+      ? record.managing_directors.join(", ")
+      : null,
   };
 
   return DISPLAY_FIELDS.map((field) => {
@@ -527,11 +342,26 @@ function sameValue(a: string | null, b: string | null): boolean {
  */
 const REPRESENTATION_FIELDS: ReadonlySet<FactField> = new Set(["legal_form"]);
 
+const CONTRADICTION_FACT_FIELDS: Partial<Record<string, FactField>> = {
+  company_registration_number: "registration_number",
+  "company.registration_number": "registration_number",
+  company_name: "company_name",
+  "company.name": "company_name",
+  legal_form: "legal_form",
+  "company.legal_form": "legal_form",
+  company_status: "status",
+  "company.status": "status",
+  registered_address_or_seat: "address_or_seat",
+  "company.registered_address": "address_or_seat",
+};
+
 /** Build the three-layer fact table. Rows with no data at all are omitted. */
 export function buildFactRows(response: RegistryCheckResponse): FactRow[] {
   const identityResolved = response.unique_company_resolved && !response.manual_review_required;
   const unresolvedFields = new Set(
-    unresolvedContradictions(response).map((c) => c.normalized_field.toLowerCase()),
+    unresolvedContradictions(response)
+      .map((contradiction) => CONTRADICTION_FACT_FIELDS[contradiction.normalized_field])
+      .filter((field): field is FactField => field !== undefined),
   );
 
   return FACT_FIELDS.map((field) => {

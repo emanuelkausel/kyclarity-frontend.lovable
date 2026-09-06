@@ -1,10 +1,19 @@
-import { assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import {
   authorizeJobAccess,
   buildJobInsert,
+  isJobPayloadScrubbed,
   parseBearerToken,
+  parseJobPayloadRetention,
   verifyInternalSecret,
 } from "./authz.ts";
+
+function assertEquals(actual: unknown, expected: unknown): void {
+  const actualJson = JSON.stringify(actual);
+  const expectedJson = JSON.stringify(expected);
+  if (actualJson !== expectedJson) {
+    throw new Error(`expected ${expectedJson}, received ${actualJson}`);
+  }
+}
 
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
@@ -27,15 +36,57 @@ Deno.test("legacy ownerless jobs fail closed", () => {
   assertEquals(authorizeJobAccess({}, USER_A), "not_found");
 });
 
-Deno.test("missing or malformed Authorization header yields no token", () => {
+Deno.test("TTL-scrubbed operational rows fail closed as expired payloads", () => {
+  assertEquals(isJobPayloadScrubbed(null), false);
+  assertEquals(isJobPayloadScrubbed({}), false);
+  assertEquals(isJobPayloadScrubbed({ payload_scrubbed_at: null }), false);
+  assertEquals(
+    isJobPayloadScrubbed({ payload_scrubbed_at: "2026-09-04T12:00:00Z" }),
+    true,
+  );
+  assertEquals(isJobPayloadScrubbed({ payload_scrubbed_at: false }), true);
+});
+
+Deno.test("retention RPC result is a closed boolean boundary", () => {
+  assertEquals(parseJobPayloadRetention(true), true);
+  assertEquals(parseJobPayloadRetention(false), false);
+  assertEquals(parseJobPayloadRetention(null), null);
+  assertEquals(parseJobPayloadRetention("true"), null);
+  assertEquals(parseJobPayloadRetention(1), null);
+});
+
+Deno.test("Bearer parsing accepts one bounded RFC 6750-style credential", () => {
+  assertEquals(parseBearerToken("Bearer abc.def"), "abc.def");
+  assertEquals(parseBearerToken("bearer abc_DEF-123~+/=="), "abc_DEF-123~+/==");
+  assertEquals(parseBearerToken("Bearer token===="), "token====");
+  assertEquals(
+    parseBearerToken(`Bearer ${"a".repeat(4096)}`),
+    "a".repeat(4096),
+  );
+});
+
+Deno.test("missing, ambiguous, or malformed Authorization headers fail closed", () => {
   assertEquals(parseBearerToken(null), null);
   assertEquals(parseBearerToken(""), null);
   assertEquals(parseBearerToken("Bearer   "), null);
-  assertEquals(parseBearerToken("Bearer abc.def"), "abc.def");
+  assertEquals(parseBearerToken("abc.def"), null);
+  assertEquals(parseBearerToken("Basic abc.def"), null);
+  assertEquals(parseBearerToken(" Bearer abc.def"), null);
+  assertEquals(parseBearerToken("Bearer abc.def "), null);
+  assertEquals(parseBearerToken("Bearer\tabc.def"), null);
+  assertEquals(parseBearerToken("Bearer abc.def, Bearer other"), null);
+  assertEquals(parseBearerToken("Bearer abc.def\r\nX-Injected: value"), null);
+  assertEquals(parseBearerToken("Bearer abc%2Edef"), null);
+  assertEquals(parseBearerToken("Bearer täst"), null);
+  assertEquals(parseBearerToken(`Bearer ${"a".repeat(4097)}`), null);
 });
 
 Deno.test("owner id cannot be injected by the client", () => {
-  const clientPayload = { user_id: USER_B, owner_id: USER_B, status: "completed" };
+  const clientPayload = {
+    user_id: USER_B,
+    owner_id: USER_B,
+    status: "completed",
+  };
   const insert = buildJobInsert(USER_A, 2);
   assertEquals(insert.user_id, USER_A);
   assertEquals(insert.status, "queued");

@@ -1,283 +1,73 @@
-// Single entry point for every extraction result the frontend consumes.
-//
-//   unknown  →  validated raw contract (zod, unknown keys stripped)  →  canonical model
-//
-// Both API responses and JSON import MUST go through `adaptExtraction`.
-// No generic `.passthrough()` is used for extraction payloads: unknown fields
-// never reach state, UI or exports.
+// Single trust boundary for extraction data:
+// unknown -> explicit Current/Legacy contract union -> canonical UI model.
 
-import { z } from "zod";
+import type { z } from "zod";
+import {
+  CurrentEntitySchema,
+  CurrentExtractionSchema,
+  CurrentGraphSchema,
+  CurrentQualitySchema,
+  CurrentRelationshipSchema,
+  CurrentUboAnalysisSchema,
+  ExtractionContractUnionSchema,
+  LegacyEntitySchema,
+  LegacyCorporateExtractionSchema,
+  LegacyExtractionSchema,
+  LegacyGraphSchema,
+  LegacyIdentityExtractionSchema,
+  LegacyOtherExtractionSchema,
+  LegacyQualitySchema,
+  LegacyRelationshipSchema,
+  LegacyUboAnalysisSchema,
+  RawExtractionSchema,
+  isSubstantiveCurrentComponent,
+} from "./extractionContract";
+import type {
+  CurrentCorporateDossier,
+  CurrentCorporateDocument,
+  CurrentCorporateResult,
+  CurrentCorporateTarget,
+  CurrentExtraction,
+  CurrentIdentityResult,
+  CurrentOtherResult,
+  LegacyExtraction,
+  RawDegraded,
+  RawEntity,
+  RawExtraction,
+  RawGraph,
+  RawProcessingError,
+  RawQuality,
+  RawRelationship,
+  RawUboAnalysis,
+  RegistryCheck,
+} from "./extractionContract";
 
-/* ------------------------------------------------------------------ */
-/* Raw contract schemas (unknown keys are stripped by zod by default)  */
-/* ------------------------------------------------------------------ */
-
-const ConfidenceSchema = z.enum(["high", "medium", "low"]);
-
-export const RawEntitySchema = z.object({
-  id: z.string(),
-  type: z.string().optional().default(""),
-  name: z.string().optional().default(""),
-  display_name: z.string().optional(),
-  canonical_name: z.string().optional().default(""),
-  jurisdiction: z.string().nullable().optional().default(null),
-  registration_number: z.string().nullable().optional().default(null),
-  address: z.string().nullable().optional().default(null),
-  source_file: z.string().nullable().optional().default(null),
-  source_document_id: z.string().nullable().optional().default(null),
-  page: z.number().nullable().optional().default(null),
-  evidence_text: z.string().nullable().optional().default(null),
-  confidence: ConfidenceSchema.optional().default("medium"),
-  legacy_id: z.string().nullable().optional().default(null),
-});
-
-export const RawRelationshipSchema = z.object({
-  id: z.string(),
-  from: z.string().optional().default(""),
-  to: z.string().optional().default(""),
-  from_entity_id: z.string().nullable().optional().default(null),
-  to_entity_id: z.string().nullable().optional().default(null),
-  type: z.string().optional().default(""),
-  ownership_percent: z.number().nullable().optional().default(null),
-  ownership_basis: z.string().nullable().optional().default(null),
-  source_file: z.string().nullable().optional().default(null),
-  source_document_id: z.string().nullable().optional().default(null),
-  page: z.number().nullable().optional().default(null),
-  evidence_text: z.string().nullable().optional().default(null),
-  confidence: ConfidenceSchema.optional().default("medium"),
-  legacy_id: z.string().nullable().optional().default(null),
-  provenance: z.string().optional(),
-  evidence_strength: z.string().optional(),
-  weak_evidence: z.boolean().optional(),
-});
-
-const RawUboListItemSchema = z.object({
-  person_name: z.string(),
-  canonical_name: z.string().optional().default(""),
-  total_effective_ownership_percent: z.number().nullable().optional().default(null),
-  control_basis: z.array(z.string()).optional().default([]),
-  chains: z.array(z.string()).optional().default([]),
-  confidence: ConfidenceSchema.optional().default("medium"),
-});
-
-const RawUboChainSchema = z.object({
-  ubo_name: z.string(),
-  path: z.array(z.string()).optional().default([]),
-  effective_ownership_percent: z.number().nullable().optional().default(null),
-  basis: z.enum(["direct", "indirect", "control_only"]).optional().default("direct"),
-});
-
-export const RawUboAnalysisSchema = z.object({
-  ubo_list: z.array(RawUboListItemSchema).optional().default([]),
-  ownership_ubos: z.array(RawUboListItemSchema).optional().default([]),
-  foundation_ubos: z.array(RawUboListItemSchema).optional().default([]),
-  control_ubos: z.array(RawUboListItemSchema).optional().default([]),
-  fallback_ubos: z.array(RawUboListItemSchema).optional().default([]),
-  chains: z.array(RawUboChainSchema).optional().default([]),
-  notes: z.array(z.string()).optional().default([]),
-  unresolved_ambiguities: z.array(z.string()).optional().default([]),
-  target_entity: z.string().nullable().optional().default(null),
-  target_entity_id: z.string().nullable().optional().default(null),
-  methodology_version: z.string().nullable().optional().default(null),
-});
-
-const RawGraphSchema = z.object({
-  target_entity_id: z.string().nullable().optional(),
-  target_scope_id: z.string().nullable().optional(),
-  target_resolution_status: z.string().nullable().optional(),
-  relationship_resolution_confidence: z.string().nullable().optional(),
-  entities: z.array(RawEntitySchema).optional(),
-  relationships: z.array(RawRelationshipSchema).optional(),
-});
-
-const RawQualitySchema = z.object({
-  confidence: ConfidenceSchema.optional(),
-  degraded_mode: z.boolean().optional(),
-  evidence_strength: z.enum(["strong", "moderate", "weak"]).optional(),
-  evidence_coverage: z.enum(["complete", "partial", "minimal"]).optional(),
-  ambiguity_flags: z.array(z.string()).optional(),
-  partial: z.boolean().optional(),
-  weak_evidence_flags: z.union([z.array(z.unknown()), z.number()]).optional(),
-  unresolved_percentages: z.union([z.array(z.unknown()), z.number()]).optional(),
-});
-
-const RawProcessingErrorSchema = z.object({
-  code: z.string().optional(),
-  message: z.string().optional(),
-  stage: z.string().optional(),
-  source_document_id: z.string().nullable().optional(),
-});
-
-const RawEvidenceReferenceSchema = z.object({
-  source_document_id: z.string().nullable().optional(),
-  page: z.number().nullable().optional(),
-  field_path: z.string().nullable().optional(),
-  record_identifier: z.string().nullable().optional(),
-});
-
-const RawRegistrySubjectSchema = z.object({
-  company_name: z.string().nullable().optional(),
-  registration_number: z.string().nullable().optional(),
-  jurisdiction: z.string().nullable().optional(),
-  legal_form: z.string().nullable().optional(),
-  address: z.string().nullable().optional(),
-  seat: z.string().nullable().optional(),
-  status: z.string().nullable().optional(),
-});
-
-/** Registry check envelope is validated by the Firmenakte layer, kept opaque here. */
-const RawRegistryCheckSchema = z.unknown();
-
-const RawTargetSchema = z.object({
-  target_scope_id: z.string().min(1),
-  target_entity_id: z.string().nullable().optional().default(null),
-  source_document_id: z.string().nullable().optional().default(null),
-  name: z.string().nullable().optional().default(null),
-  display_name: z.string().nullable().optional().default(null),
-  jurisdiction: z.string().nullable().optional().default(null),
-  registration_number: z.string().nullable().optional().default(null),
-  entities: z.array(RawEntitySchema).optional(),
-  relationships: z.array(RawRelationshipSchema).optional(),
-  ubo_analysis: RawUboAnalysisSchema.optional(),
-  graph: RawGraphSchema.optional(),
-  registry_subject: RawRegistrySubjectSchema.optional(),
-  registry_check: RawRegistryCheckSchema.optional(),
-  quality: RawQualitySchema.optional(),
-  degraded: z.boolean().optional(),
-  processing_errors: z.array(RawProcessingErrorSchema).optional(),
-  evidence_reference: RawEvidenceReferenceSchema.optional(),
-});
-
-const RawDocumentSchema = z.object({
-  source_document_id: z.string().min(1),
-  file_name: z.string().nullable().optional().default(null),
-  document_result_type: z.enum(["corporate", "identity", "other", "mixed"]).optional(),
-  quality: RawQualitySchema.optional(),
-  degraded: z.boolean().optional(),
-  processing_errors: z.array(RawProcessingErrorSchema).optional(),
-});
-
-const RawDossierSchema = z.object({
-  dossier_id: z.string().nullable().optional().default(null),
-  multiple_targets: z.boolean().optional(),
-  target_scope_ids: z.array(z.string()).optional(),
-  summary: z.string().nullable().optional().default(null),
-});
-
-const RawCorporateResultSchema = z.object({
-  targets: z.array(RawTargetSchema).optional(),
-  documents: z.array(RawDocumentSchema).optional(),
-  dossier: RawDossierSchema.optional(),
-  multiple_targets: z.boolean().optional(),
-  target_scope_id: z.string().nullable().optional(),
-  target_entity_id: z.string().nullable().optional(),
-  source_document_id: z.string().nullable().optional(),
-  entities: z.array(RawEntitySchema).optional(),
-  relationships: z.array(RawRelationshipSchema).optional(),
-  ubo_analysis: RawUboAnalysisSchema.optional(),
-  graph: RawGraphSchema.optional(),
-  registry_subject: RawRegistrySubjectSchema.optional(),
-  registry_check: RawRegistryCheckSchema.optional(),
-  quality: RawQualitySchema.optional(),
-  degraded: z.boolean().optional(),
-  processing_errors: z.array(RawProcessingErrorSchema).optional(),
-  evidence_reference: RawEvidenceReferenceSchema.optional(),
-});
-
-const RawIdentityHolderSchema = z.object({
-  name: z.string().nullable().optional(),
-  birth_date: z.string().nullable().optional(),
-  jurisdiction: z.string().nullable().optional(),
-  gender: z.string().nullable().optional(),
-  // legacy aliases — only consumed by the legacy adapter path
-  date_of_birth: z.string().nullable().optional(),
-  nationality: z.string().nullable().optional(),
-});
-
-const RawIdentityDocumentSchema = z.object({
-  name: z.string().nullable().optional(),
-  document_number: z.string().nullable().optional(),
-  jurisdiction: z.string().nullable().optional(),
-  issuing_authority: z.string().nullable().optional(),
-  valid_from: z.string().nullable().optional(),
-  valid_until: z.string().nullable().optional(),
-  // legacy aliases — only consumed by the legacy adapter path
-  document_type: z.string().nullable().optional(),
-  issuing_country: z.string().nullable().optional(),
-  issue_date: z.string().nullable().optional(),
-  expiry_date: z.string().nullable().optional(),
-});
-
-const RawIdentityResultSchema = z.object({
-  holders: z.array(RawIdentityHolderSchema).optional(),
-  documents: z.array(RawIdentityDocumentSchema).optional(),
-  source_document_id: z.string().nullable().optional(),
-  minimized: z.boolean().optional(),
-  confidence: ConfidenceSchema.optional(),
-  degraded_mode: z.boolean().optional(),
-  evidence_strength: z.enum(["strong", "moderate", "weak"]).optional(),
-  evidence_coverage: z.enum(["complete", "partial", "minimal"]).optional(),
-  ambiguity_flags: z.array(z.string()).optional(),
-  quality: RawQualitySchema.optional(),
-  processing_errors: z.array(RawProcessingErrorSchema).optional(),
-});
-
-const RawOtherResultSchema = z.object({
-  summary: z.string().nullable().optional(),
-  document_kind: z.string().nullable().optional(),
-  categories: z.array(z.string()).optional(),
-  notes: z.array(z.string()).optional(),
-  source_document_id: z.string().nullable().optional(),
-  quality: RawQualitySchema.optional(),
-  degraded: z.boolean().optional(),
-  processing_errors: z.array(RawProcessingErrorSchema).optional(),
-});
-
-export const RawExtractionSchema = z.object({
-  document_result_type: z.enum(["corporate", "identity", "other", "mixed"]).optional(),
-  corporate_result: RawCorporateResultSchema.optional(),
-  identity_result: RawIdentityResultSchema.optional(),
-  other_result: RawOtherResultSchema.optional(),
-  // root (legacy + current corporate mirror) facts
-  entities: z.array(RawEntitySchema).optional(),
-  relationships: z.array(RawRelationshipSchema).optional(),
-  ubo_analysis: RawUboAnalysisSchema.optional(),
-  graph: RawGraphSchema.optional(),
-  targets: z.array(RawTargetSchema).optional(),
-  documents: z.array(RawDocumentSchema).optional(),
-  dossier: RawDossierSchema.optional(),
-  registry_subject: RawRegistrySubjectSchema.optional(),
-  registry_check: RawRegistryCheckSchema.optional(),
-  target_scope_id: z.string().nullable().optional(),
-  target_entity_id: z.string().nullable().optional(),
-  source_document_id: z.string().nullable().optional(),
-  evidence_reference: RawEvidenceReferenceSchema.optional(),
-  quality: RawQualitySchema.optional(),
-  degraded: z.boolean().optional(),
-  degraded_mode: z.boolean().optional(),
-  partial: z.boolean().optional(),
-  processing_errors: z.array(RawProcessingErrorSchema).optional(),
-  weak_evidence_flags: z.union([z.array(z.unknown()), z.number()]).optional(),
-  unresolved_percentages: z.union([z.array(z.unknown()), z.number()]).optional(),
-  confidence: ConfidenceSchema.optional(),
-  evidence_strength: z.enum(["strong", "moderate", "weak"]).optional(),
-  evidence_coverage: z.enum(["complete", "partial", "minimal"]).optional(),
-  ambiguity_flags: z.array(z.string()).optional(),
-});
-
-export type RawExtraction = z.infer<typeof RawExtractionSchema>;
-export type RawEntity = z.infer<typeof RawEntitySchema>;
-export type RawRelationship = z.infer<typeof RawRelationshipSchema>;
-export type RawUboAnalysis = z.infer<typeof RawUboAnalysisSchema>;
-export type RawQuality = z.infer<typeof RawQualitySchema>;
-export type RawProcessingError = z.infer<typeof RawProcessingErrorSchema>;
-export type RawGraph = z.infer<typeof RawGraphSchema>;
-
-/* ------------------------------------------------------------------ */
-/* Canonical frontend model                                            */
-/* ------------------------------------------------------------------ */
+export {
+  CurrentEntitySchema as RawEntitySchema,
+  CurrentExtractionSchema,
+  CurrentGraphSchema,
+  CurrentQualitySchema,
+  CurrentRelationshipSchema as RawRelationshipSchema,
+  CurrentUboAnalysisSchema as RawUboAnalysisSchema,
+  LegacyExtractionSchema,
+  RawExtractionSchema,
+};
+export type {
+  CurrentExtraction,
+  LegacyExtraction,
+  RawDegraded,
+  RawEntity,
+  RawExtraction,
+  RawGraph,
+  RawProcessingError,
+  RawQuality,
+  RawRelationship,
+  RawUboAnalysis,
+  RegistryCheck,
+} from "./extractionContract";
 
 export type DocumentResultType = "corporate" | "identity" | "other" | "mixed";
+export type ExtractionContractKind = "current" | "legacy";
 
 export interface CanonicalComponents {
   corporate: boolean;
@@ -285,12 +75,36 @@ export interface CanonicalComponents {
   other: boolean;
 }
 
+/** Graph data consumed by the UI. It is a view, never the export contract. */
+export interface CanonicalGraphView {
+  contract: ExtractionContractKind;
+  viewKey: string;
+  entities: RawEntity[];
+  relationships: RawRelationship[];
+  ubo_analysis?: RawUboAnalysis;
+  graph?: RawGraph;
+  quality?: RawQuality | null;
+  partial?: boolean;
+  processing_errors?: CanonicalProcessingError[];
+  degraded_mode?: boolean;
+  evidence_strength?: string | null;
+  evidence_coverage?: string | null;
+  ambiguity_flags?: string[] | null;
+  registry_check?: RegistryCheck | null;
+}
+
+export type CanonicalProcessingError = RawProcessingError | {
+  code?: string;
+  message?: string;
+};
+
 export interface CanonicalTarget {
-  /** Dossier-wide unique UI key. Never a name. */
+  contract: ExtractionContractKind;
+  /** Backend-provided dossier-wide key. Never synthesized and never name-keyed. */
   targetScopeId: string;
-  /** Only meaningful inside this target scope. */
   targetEntityId: string | null;
-  sourceDocumentId: string | null;
+  sourceDocumentIds: string[];
+  aliases: NonNullable<CurrentCorporateTarget["aliases"]>;
   displayName: string | null;
   jurisdiction: string | null;
   registrationNumber: string | null;
@@ -298,86 +112,114 @@ export interface CanonicalTarget {
   relationships: RawRelationship[];
   uboAnalysis: RawUboAnalysis | null;
   graph: RawGraph | null;
-  registrySubject: z.infer<typeof RawRegistrySubjectSchema> | null;
-  registryCheck: unknown | null;
+  registrySubject: CurrentCorporateTarget["registry_subject"] | null;
+  registryCheck: RegistryCheck | null;
   quality: RawQuality | null;
-  degraded: boolean;
-  processingErrors: RawProcessingError[];
-  evidenceReference: z.infer<typeof RawEvidenceReferenceSchema> | null;
-  /** Which root facts were actually delivered (no artificial empty arrays). */
-  provided: { entities: boolean; relationships: boolean; uboAnalysis: boolean };
+  raw: CurrentCorporateTarget | null;
 }
 
 export interface CanonicalDocument {
   sourceDocumentId: string;
-  fileName: string | null;
-  documentResultType: DocumentResultType | null;
+  sourceFile: string | null;
+  documentClass: string | null;
+  pipeline: string | null;
+  targetEntityIds: string[];
+  targetScopeIds: string[];
   quality: RawQuality | null;
-  degraded: boolean;
   processingErrors: RawProcessingError[];
+  raw: CurrentCorporateDocument;
+}
+
+export interface CanonicalDossier {
+  scope: "all_documents";
+  sourceDocumentIds: string[];
+  targetEntityIds: string[];
+  targetScopeIds: string[];
+  unresolvedSourceDocumentIds: string[];
+  targetCount: number;
+  entityCount: number;
+  relationshipCount: number;
+  raw: CurrentCorporateDossier;
 }
 
 export interface CanonicalIdentityHolder {
+  id: string | null;
   name: string | null;
+  canonicalName: string | null;
   birthDate: string | null;
   jurisdiction: string | null;
+  page: number | null;
+  /** Legacy-only presentation field. Current identity DTOs cannot populate it. */
   gender: string | null;
 }
 
 export interface CanonicalIdentityDocument {
+  id: string | null;
   name: string | null;
   documentNumber: string | null;
   jurisdiction: string | null;
   issuingAuthority: string | null;
+  page: number | null;
+  /** Legacy-only presentation fields. */
   validFrom: string | null;
   validUntil: string | null;
 }
 
 export interface CanonicalIdentity {
+  contract: ExtractionContractKind;
   holders: CanonicalIdentityHolder[];
   documents: CanonicalIdentityDocument[];
-  minimized: boolean;
-  quality: RawQuality | null;
-  processingErrors: RawProcessingError[];
-}
-
-export interface CanonicalOther {
-  summary: string | null;
-  documentKind: string | null;
-  categories: string[];
   notes: string[];
+  graph: RawGraph | null;
   quality: RawQuality | null;
-  degraded: boolean;
-  processingErrors: RawProcessingError[];
+  degradedMode: boolean;
+  raw: CurrentIdentityResult | Record<string, unknown>;
 }
 
-export interface CanonicalDossier {
-  dossierId: string | null;
-  multipleTargets: boolean;
-  targetScopeIds: string[];
-  summary: string | null;
-}
+export type CanonicalOther =
+  | {
+      contract: "current";
+      entities: RawEntity[];
+      relationships: RawRelationship[];
+      uboAnalysis: RawUboAnalysis | null;
+      graph: RawGraph | null;
+      quality: RawQuality | null;
+      degradedMode: boolean;
+      raw: CurrentOtherResult;
+    }
+  | {
+      contract: "legacy";
+      summary: string | null;
+      documentKind: string | null;
+      categories: string[];
+      notes: string[];
+      raw: Record<string, unknown>;
+    };
 
 export interface CanonicalExtraction {
-  documentResultType: DocumentResultType;
+  contract: ExtractionContractKind;
+  /** Null only for the backend's explicit untyped metadata-only public branch. */
+  documentResultType: DocumentResultType | null;
   components: CanonicalComponents;
+  corporate: CurrentCorporateResult | null;
   targets: CanonicalTarget[];
   documents: CanonicalDocument[];
   dossier: CanonicalDossier | null;
   activeTargetScopeId: string | null;
   activeSourceDocumentId: string | null;
   rootQuality: RawQuality | null;
-  /** Keyed by target_scope_id. */
   targetQuality: Record<string, RawQuality | null>;
-  /** Keyed by source_document_id. */
   documentQuality: Record<string, RawQuality | null>;
-  processingErrors: RawProcessingError[];
+  processingErrors: CanonicalProcessingError[];
+  partial: boolean;
+  evidenceStrength: string | null;
+  degraded: RawDegraded | null;
   degradedState: boolean;
+  registryCheck: RegistryCheck | null;
   identity: CanonicalIdentity | null;
   other: CanonicalOther | null;
-  /** True when the payload was read through the legacy single-target adapter. */
   legacy: boolean;
-  /** Validated + stripped raw contract, safe for JSON output/exports. */
+  /** Parsed output of the selected closed schema, never the unknown input. */
   raw: RawExtraction;
 }
 
@@ -385,140 +227,164 @@ export type AdapterResult =
   | { ok: true; model: CanonicalExtraction }
   | { ok: false; code: "incompatible_result"; reason: string };
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                             */
-/* ------------------------------------------------------------------ */
-
 const LEGACY_SINGLE_TARGET_SCOPE_ID = "legacy:single-target";
-const CURRENT_SINGLE_TARGET_SCOPE_ID = "corporate:single-target";
 
-function nonEmptyArray(value: unknown[] | undefined): boolean {
-  return Array.isArray(value) && value.length > 0;
-}
-
-function hasCorporateSubstance(raw: RawExtraction): boolean {
-  const c = raw.corporate_result;
-  if (c) {
-    return (
-      nonEmptyArray(c.targets) ||
-      nonEmptyArray(c.entities) ||
-      nonEmptyArray(c.relationships) ||
-      !!c.ubo_analysis ||
-      !!c.graph ||
-      !!c.registry_subject
-    );
+function toCanonicalTarget(
+  target: CurrentCorporateTarget,
+  registryCheck: RegistryCheck | null,
+): CanonicalTarget {
+  if (target.target_scope_id == null) {
+    throw new Error("incompatible_result");
   }
-  return nonEmptyArray(raw.targets) || nonEmptyArray(raw.entities) || nonEmptyArray(raw.relationships);
-}
-
-function hasIdentitySubstance(raw: RawExtraction): boolean {
-  const i = raw.identity_result;
-  if (!i) return false;
-  return true;
-}
-
-function hasOtherSubstance(raw: RawExtraction): boolean {
-  return !!raw.other_result;
-}
-
-function normalizeQuality(q: RawQuality | undefined): RawQuality | null {
-  return q ?? null;
-}
-
-function toCanonicalTarget(t: z.infer<typeof RawTargetSchema>): CanonicalTarget {
+  const entities = target.entities ?? [];
+  const aliases = target.aliases ?? [];
+  const targetEntity = entities.find((entity) => entity.id === target.target_entity_id);
   return {
-    targetScopeId: t.target_scope_id,
-    targetEntityId: t.target_entity_id ?? null,
-    sourceDocumentId: t.source_document_id ?? null,
-    displayName: t.display_name ?? t.name ?? null,
-    jurisdiction: t.jurisdiction ?? null,
-    registrationNumber: t.registration_number ?? null,
-    entities: t.entities ?? t.graph?.entities ?? [],
-    relationships: t.relationships ?? t.graph?.relationships ?? [],
-    uboAnalysis: t.ubo_analysis ?? null,
-    graph: t.graph ?? null,
-    registrySubject: t.registry_subject ?? null,
-    registryCheck: t.registry_check ?? null,
-    quality: normalizeQuality(t.quality),
-    degraded: t.degraded === true,
-    processingErrors: t.processing_errors ?? [],
-    evidenceReference: t.evidence_reference ?? null,
-    provided: {
-      entities: Array.isArray(t.entities) || Array.isArray(t.graph?.entities),
-      relationships: Array.isArray(t.relationships) || Array.isArray(t.graph?.relationships),
-      uboAnalysis: !!t.ubo_analysis,
-    },
+    contract: "current",
+    targetScopeId: target.target_scope_id,
+    targetEntityId: target.target_entity_id,
+    sourceDocumentIds: target.source_document_ids ?? [],
+    aliases,
+    displayName:
+      targetEntity?.display_name ??
+      targetEntity?.name ??
+      targetEntity?.canonical_name ??
+      aliases[0]?.name ??
+      null,
+    jurisdiction: targetEntity?.jurisdiction ?? null,
+    registrationNumber:
+      target.registry_subject?.registration_number ?? targetEntity?.registration_number ?? null,
+    entities,
+    relationships: target.relationships ?? [],
+    uboAnalysis: target.ubo_analysis ?? null,
+    graph: target.graph ?? null,
+    registrySubject: target.registry_subject ?? null,
+    registryCheck,
+    quality: target.quality ?? null,
+    raw: target,
   };
 }
 
-function canonicalIdentity(
-  raw: NonNullable<RawExtraction["identity_result"]>,
-  legacy: boolean,
-): CanonicalIdentity {
-  const holders = (raw.holders ?? []).map((h) => ({
-    name: h.name ?? null,
-    birthDate: h.birth_date ?? (legacy ? h.date_of_birth ?? null : null),
-    jurisdiction: h.jurisdiction ?? (legacy ? h.nationality ?? null : null),
-    gender: h.gender ?? null,
-  }));
-  const documents = (raw.documents ?? []).map((d) => ({
-    name: d.name ?? (legacy ? d.document_type ?? null : null),
-    documentNumber: d.document_number ?? null,
-    jurisdiction: d.jurisdiction ?? (legacy ? d.issuing_country ?? null : null),
-    issuingAuthority: d.issuing_authority ?? null,
-    validFrom: d.valid_from ?? (legacy ? d.issue_date ?? null : null),
-    validUntil: d.valid_until ?? (legacy ? d.expiry_date ?? null : null),
-  }));
-  const quality =
-    normalizeQuality(raw.quality) ??
-    (raw.confidence
-      ? {
-          confidence: raw.confidence,
-          degraded_mode: raw.degraded_mode,
-          evidence_strength: raw.evidence_strength,
-          evidence_coverage: raw.evidence_coverage,
-          ambiguity_flags: raw.ambiguity_flags,
-        }
-      : null);
+function toCanonicalDocument(document: CurrentCorporateDocument): CanonicalDocument {
   return {
-    holders,
-    documents,
-    minimized: raw.minimized === true,
-    quality,
-    processingErrors: raw.processing_errors ?? [],
+    sourceDocumentId: document.source_document_id,
+    sourceFile: document.source_file ?? null,
+    documentClass: document.document_class ?? null,
+    pipeline: document.pipeline ?? null,
+    targetEntityIds: document.target_entity_ids ?? [],
+    targetScopeIds: document.target_scope_ids ?? [],
+    quality: document.quality ?? null,
+    processingErrors: document.processing_errors ?? [],
+    raw: document,
   };
 }
 
-function canonicalOther(raw: NonNullable<RawExtraction["other_result"]>): CanonicalOther {
+function toCanonicalDossier(dossier: CurrentCorporateDossier | null | undefined): CanonicalDossier | null {
+  if (dossier == null) return null;
   return {
-    summary: raw.summary ?? null,
-    documentKind: raw.document_kind ?? null,
-    categories: raw.categories ?? [],
+    scope: dossier.scope ?? "all_documents",
+    sourceDocumentIds: dossier.source_document_ids ?? [],
+    targetEntityIds: dossier.target_entity_ids ?? [],
+    targetScopeIds: dossier.target_scope_ids ?? [],
+    unresolvedSourceDocumentIds: dossier.unresolved_source_document_ids ?? [],
+    targetCount: dossier.target_count ?? 0,
+    entityCount: dossier.entity_count ?? 0,
+    relationshipCount: dossier.relationship_count ?? 0,
+    raw: dossier,
+  };
+}
+
+function currentIdentity(raw: CurrentIdentityResult): CanonicalIdentity {
+  return {
+    contract: "current",
+    holders: (raw.holders ?? []).map((holder) => ({
+      id: holder.id ?? null,
+      name: holder.name ?? null,
+      canonicalName: holder.canonical_name ?? null,
+      birthDate: holder.birth_date ?? null,
+      jurisdiction: holder.jurisdiction ?? null,
+      page: holder.page ?? null,
+      gender: null,
+    })),
+    documents: (raw.documents ?? []).map((document) => ({
+      id: document.id ?? null,
+      name: document.name ?? null,
+      documentNumber: document.document_number ?? null,
+      jurisdiction: document.jurisdiction ?? null,
+      issuingAuthority: document.issuing_authority ?? null,
+      page: document.page ?? null,
+      validFrom: null,
+      validUntil: null,
+    })),
     notes: raw.notes ?? [],
-    quality: normalizeQuality(raw.quality),
-    degraded: raw.degraded === true,
-    processingErrors: raw.processing_errors ?? [],
+    graph: raw.graph ?? null,
+    quality: raw.quality ?? null,
+    degradedMode: raw.degraded_mode === true,
+    raw,
   };
 }
 
-/* ------------------------------------------------------------------ */
-/* Adapter                                                             */
-/* ------------------------------------------------------------------ */
+function legacyIdentity(raw: Record<string, unknown>): CanonicalIdentity {
+  const holders = Array.isArray(raw.holders) ? raw.holders : [];
+  const documents = Array.isArray(raw.documents) ? raw.documents : [];
+  return {
+    contract: "legacy",
+    holders: holders.map((holderValue) => {
+      const holder = holderValue as Record<string, unknown>;
+      return {
+        id: null,
+        name: typeof holder.name === "string" ? holder.name : null,
+        canonicalName: null,
+        birthDate: typeof holder.date_of_birth === "string" ? holder.date_of_birth : null,
+        jurisdiction: typeof holder.nationality === "string" ? holder.nationality : null,
+        page: null,
+        gender: typeof holder.gender === "string" ? holder.gender : null,
+      };
+    }),
+    documents: documents.map((documentValue) => {
+      const document = documentValue as Record<string, unknown>;
+      return {
+        id: null,
+        name: typeof document.document_type === "string" ? document.document_type : null,
+        documentNumber: typeof document.document_number === "string" ? document.document_number : null,
+        jurisdiction: typeof document.issuing_country === "string" ? document.issuing_country : null,
+        issuingAuthority: null,
+        page: null,
+        validFrom: typeof document.issue_date === "string" ? document.issue_date : null,
+        validUntil: typeof document.expiry_date === "string" ? document.expiry_date : null,
+      };
+    }),
+    notes: [],
+    graph: null,
+    quality: null,
+    degradedMode: raw.degraded_mode === true,
+    raw,
+  };
+}
 
-export function adaptExtraction(input: unknown): AdapterResult {
-  let candidate: unknown = input;
+function degradedIsActive(degraded: RawDegraded | null, quality: RawQuality | null): boolean {
+  if (quality?.degraded_mode === true) return true;
+  if (!degraded) return false;
+  return (
+    degraded.upstream_failure === true ||
+    degraded.content_failure === true ||
+    degraded.minimization_starvation === true ||
+    degraded.preprocessing_failure === true ||
+    (degraded.failure_categories?.length ?? 0) > 0
+  );
+}
 
+function parseCandidate(input: unknown): unknown {
+  let candidate = input;
   if (typeof candidate === "string") {
     try {
       candidate = JSON.parse(candidate);
     } catch {
-      return { ok: false, code: "incompatible_result", reason: "result_not_json" };
+      return Symbol.for("result_not_json");
     }
   }
-
-  // Wrapped `{ json: "<string>" }` envelope
   if (
-    candidate &&
+    candidate != null &&
     typeof candidate === "object" &&
     !Array.isArray(candidate) &&
     typeof (candidate as { json?: unknown }).json === "string"
@@ -526,221 +392,245 @@ export function adaptExtraction(input: unknown): AdapterResult {
     try {
       candidate = JSON.parse((candidate as { json: string }).json);
     } catch {
-      return { ok: false, code: "incompatible_result", reason: "wrapped_json_invalid" };
+      return Symbol.for("wrapped_json_invalid");
     }
   }
+  return candidate;
+}
 
-  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
-    return { ok: false, code: "incompatible_result", reason: "result_not_object" };
-  }
+function adaptCurrent(raw: CurrentExtraction): CanonicalExtraction {
+  const components = {
+    corporate: isSubstantiveCurrentComponent("corporate", raw.corporate_result),
+    identity: isSubstantiveCurrentComponent("identity", raw.identity_result),
+    other: isSubstantiveCurrentComponent("other", raw.other_result),
+  };
+  const corporate = components.corporate ? raw.corporate_result ?? null : null;
+  const identity = components.identity ? raw.identity_result ?? null : null;
+  const other = components.other ? raw.other_result ?? null : null;
+  const registryCheck = corporate?.registry_check ?? raw.registry_check ?? null;
+  const targets = (corporate?.targets ?? []).map((target) =>
+    toCanonicalTarget(target, (corporate?.targets?.length ?? 0) === 1 ? registryCheck : null),
+  );
+  const documents = (corporate?.documents ?? []).map(toCanonicalDocument);
+  const dossier = toCanonicalDossier(corporate?.dossier);
+  const targetQuality = Object.fromEntries(
+    targets.map((target) => [target.targetScopeId, target.quality] as const),
+  );
+  const documentQuality = Object.fromEntries(
+    documents.map((document) => [document.sourceDocumentId, document.quality] as const),
+  );
+  const activeTarget = targets.length === 1 ? targets[0] : null;
+  const rootQuality = raw.quality ?? corporate?.quality ?? other?.quality ?? identity?.quality ?? null;
+  const degraded = raw.degraded ?? null;
+  const componentDegraded =
+    raw.degraded_mode === true ||
+    raw.quality?.degraded_mode === true ||
+    corporate?.degraded_mode === true ||
+    corporate?.quality?.degraded_mode === true ||
+    identity?.degraded_mode === true ||
+    identity?.quality?.degraded_mode === true ||
+    other?.degraded_mode === true ||
+    other?.quality?.degraded_mode === true;
 
-  const parsed = RawExtractionSchema.safeParse(candidate);
-  if (!parsed.success) {
-    const paths = parsed.error.errors.map((e) => e.path.join(".")).slice(0, 5).join(", ");
-    return { ok: false, code: "incompatible_result", reason: `schema_violation:${paths}` };
-  }
-
-  const raw = parsed.data;
-  const legacy = raw.document_result_type === undefined;
-
-  const corporate = hasCorporateSubstance(raw);
-  const identity = hasIdentitySubstance(raw);
-  const other = hasOtherSubstance(raw);
-  const componentCount = [corporate, identity, other].filter(Boolean).length;
-
-  let legacyKind: DocumentResultType | null = null;
-
-  if (legacy) {
-    if (componentCount > 1) {
-      return { ok: false, code: "incompatible_result", reason: "legacy_multiple_components" };
-    }
-    if (identity) {
-      legacyKind = "identity";
-    } else if (other) {
-      legacyKind = "other";
-    } else {
-      // Legacy single-target corporate contract
-      if (!Array.isArray(raw.entities) || !Array.isArray(raw.relationships)) {
-        return { ok: false, code: "incompatible_result", reason: "legacy_missing_graph_arrays" };
-      }
-      legacyKind = "corporate";
-    }
-  } else {
-
-    const drt = raw.document_result_type as DocumentResultType;
-    if (drt === "mixed") {
-      if (componentCount < 2) {
-        return { ok: false, code: "incompatible_result", reason: "mixed_requires_two_components" };
-      }
-    } else {
-      const required = drt === "corporate" ? corporate : drt === "identity" ? identity : other;
-      if (!required) {
-        return { ok: false, code: "incompatible_result", reason: `${drt}_missing_component` };
-      }
-      const competing =
-        (drt !== "corporate" && corporate) ||
-        (drt !== "identity" && identity) ||
-        (drt !== "other" && other);
-      if (competing) {
-        return { ok: false, code: "incompatible_result", reason: `${drt}_has_competing_component` };
-      }
-    }
-  }
-
-  /* ---------------- targets ---------------- */
-
-  const targets: CanonicalTarget[] = [];
-
-  if (legacy && legacyKind === "corporate") {
-    targets.push({
-      targetScopeId: LEGACY_SINGLE_TARGET_SCOPE_ID,
-      targetEntityId: raw.ubo_analysis?.target_entity_id ?? raw.graph?.target_entity_id ?? null,
-      sourceDocumentId: null,
-      displayName: raw.ubo_analysis?.target_entity ?? null,
-      jurisdiction: null,
-      registrationNumber: null,
-      entities: raw.entities ?? [],
-      relationships: raw.relationships ?? [],
-      uboAnalysis: raw.ubo_analysis ?? null,
-      graph: raw.graph ?? null,
-      registrySubject: null,
-      registryCheck: raw.registry_check ?? null,
-      quality: normalizeQuality(raw.quality),
-      degraded: raw.degraded === true || raw.degraded_mode === true,
-      processingErrors: raw.processing_errors ?? [],
-      evidenceReference: raw.evidence_reference ?? null,
-      provided: {
-        entities: Array.isArray(raw.entities),
-        relationships: Array.isArray(raw.relationships),
-        uboAnalysis: !!raw.ubo_analysis,
-      },
-    });
-  } else if (!legacy && corporate) {
-    const c = raw.corporate_result;
-    const nestedTargets = c?.targets ?? raw.targets;
-
-    if (nonEmptyArray(nestedTargets)) {
-      const seen = new Set<string>();
-      for (const t of nestedTargets!) {
-        if (seen.has(t.target_scope_id)) {
-          return { ok: false, code: "incompatible_result", reason: "duplicate_target_scope_id" };
-        }
-        seen.add(t.target_scope_id);
-        targets.push(toCanonicalTarget(t));
-      }
-    } else {
-      // Current single-target corporate result. Root fields mirror the nested
-      // corporate_result — read each fact exactly once, nested wins.
-      const scopeId =
-        c?.target_scope_id ?? raw.target_scope_id ?? CURRENT_SINGLE_TARGET_SCOPE_ID;
-      const entities = c?.entities ?? c?.graph?.entities ?? raw.entities ?? raw.graph?.entities;
-      const relationships =
-        c?.relationships ?? c?.graph?.relationships ?? raw.relationships ?? raw.graph?.relationships;
-      const uboAnalysis = c?.ubo_analysis ?? raw.ubo_analysis ?? null;
-      const graph = c?.graph ?? raw.graph ?? null;
-      targets.push({
-        targetScopeId: scopeId,
-        targetEntityId:
-          c?.target_entity_id ?? raw.target_entity_id ?? uboAnalysis?.target_entity_id ?? null,
-        sourceDocumentId: c?.source_document_id ?? raw.source_document_id ?? null,
-        displayName: uboAnalysis?.target_entity ?? c?.registry_subject?.company_name ?? null,
-        jurisdiction: c?.registry_subject?.jurisdiction ?? null,
-        registrationNumber: c?.registry_subject?.registration_number ?? null,
-        entities: entities ?? [],
-        relationships: relationships ?? [],
-        uboAnalysis,
-        graph,
-        registrySubject: c?.registry_subject ?? raw.registry_subject ?? null,
-        registryCheck: c?.registry_check ?? raw.registry_check ?? null,
-        quality: normalizeQuality(c?.quality ?? raw.quality),
-        degraded: (c?.degraded ?? raw.degraded) === true || raw.degraded_mode === true,
-        processingErrors: c?.processing_errors ?? raw.processing_errors ?? [],
-        evidenceReference: c?.evidence_reference ?? raw.evidence_reference ?? null,
-        provided: {
-          entities: Array.isArray(entities),
-          relationships: Array.isArray(relationships),
-          uboAnalysis: !!uboAnalysis,
-        },
-      });
-    }
-  }
-
-  /* ---------------- documents / dossier ---------------- */
-
-  const rawDocuments = raw.corporate_result?.documents ?? raw.documents ?? [];
-  const documents: CanonicalDocument[] = rawDocuments.map((d) => ({
-    sourceDocumentId: d.source_document_id,
-    fileName: d.file_name ?? null,
-    documentResultType: d.document_result_type ?? null,
-    quality: normalizeQuality(d.quality),
-    degraded: d.degraded === true,
-    processingErrors: d.processing_errors ?? [],
-  }));
-
-  const rawDossier = raw.corporate_result?.dossier ?? raw.dossier ?? null;
-  const dossier: CanonicalDossier | null = rawDossier
-    ? {
-        dossierId: rawDossier.dossier_id ?? null,
-        multipleTargets:
-          rawDossier.multiple_targets === true ||
-          raw.corporate_result?.multiple_targets === true ||
-          targets.length > 1,
-        targetScopeIds: rawDossier.target_scope_ids ?? targets.map((t) => t.targetScopeId),
-        summary: rawDossier.summary ?? null,
-      }
-    : targets.length > 1
-      ? {
-          dossierId: null,
-          multipleTargets: true,
-          targetScopeIds: targets.map((t) => t.targetScopeId),
-          summary: null,
-        }
-      : null;
-
-  const targetQuality: Record<string, RawQuality | null> = {};
-  targets.forEach((t) => {
-    targetQuality[t.targetScopeId] = t.quality;
-  });
-  const documentQuality: Record<string, RawQuality | null> = {};
-  documents.forEach((d) => {
-    documentQuality[d.sourceDocumentId] = d.quality;
-  });
-
-  const rootQuality: RawQuality | null =
-    normalizeQuality(raw.quality) ??
-    (raw.confidence
-      ? {
-          confidence: raw.confidence,
-          degraded_mode: raw.degraded_mode,
-          evidence_strength: raw.evidence_strength,
-          evidence_coverage: raw.evidence_coverage,
-          ambiguity_flags: raw.ambiguity_flags,
-          partial: raw.partial,
-          weak_evidence_flags: raw.weak_evidence_flags,
-          unresolved_percentages: raw.unresolved_percentages,
-        }
-      : null);
-
-  const model: CanonicalExtraction = {
-    documentResultType:
-      (raw.document_result_type as DocumentResultType | undefined) ?? legacyKind ?? "corporate",
-    components: { corporate, identity, other },
+  return {
+    contract: "current",
+    documentResultType: raw.document_result_type ?? null,
+    components,
+    corporate,
     targets,
     documents,
     dossier,
-    // Only auto-activate when the target is unambiguous.
-    activeTargetScopeId: targets.length === 1 ? targets[0].targetScopeId : null,
-    activeSourceDocumentId: documents.length === 1 ? documents[0].sourceDocumentId : null,
+    activeTargetScopeId: activeTarget?.targetScopeId ?? null,
+    activeSourceDocumentId:
+      activeTarget?.sourceDocumentIds.length === 1 ? activeTarget.sourceDocumentIds[0] : null,
     rootQuality,
     targetQuality,
     documentQuality,
     processingErrors: raw.processing_errors ?? [],
-    degradedState: raw.degraded === true || raw.degraded_mode === true,
-    identity: raw.identity_result ? canonicalIdentity(raw.identity_result, legacy) : null,
-    other: raw.other_result ? canonicalOther(raw.other_result) : null,
-    legacy,
+    partial: raw.partial === true,
+    evidenceStrength: raw.evidence_strength ?? rootQuality?.evidence_strength ?? null,
+    degraded,
+    degradedState: componentDegraded || degradedIsActive(degraded, rootQuality),
+    registryCheck,
+    identity: identity ? currentIdentity(identity) : null,
+    other: other
+      ? {
+          contract: "current",
+          entities: other.entities ?? [],
+          relationships: other.relationships ?? [],
+          uboAnalysis: other.ubo_analysis ?? null,
+          graph: other.graph ?? null,
+          quality: other.quality ?? null,
+          degradedMode: other.degraded_mode === true,
+          raw: other,
+        }
+      : null,
+    legacy: false,
     raw,
   };
-
-  return { ok: true, model };
 }
+
+function adaptLegacy(raw: LegacyExtraction): CanonicalExtraction {
+  if ("entities" in raw && Array.isArray(raw.entities)) {
+    const corporateRaw = LegacyCorporateExtractionSchema.parse(raw);
+    const quality = corporateRaw.quality ?? null;
+    const uboAnalysis = corporateRaw.ubo_analysis ?? null;
+    const target = {
+      contract: "legacy" as const,
+      targetScopeId: LEGACY_SINGLE_TARGET_SCOPE_ID,
+      targetEntityId:
+        uboAnalysis?.target_entity_id ?? corporateRaw.graph?.target_entity_id ?? null,
+      sourceDocumentIds: [],
+      aliases: [],
+      displayName: uboAnalysis?.target_entity ?? null,
+      jurisdiction: null,
+      registrationNumber: null,
+      entities: corporateRaw.entities,
+      relationships: corporateRaw.relationships ?? [],
+      uboAnalysis,
+      graph: corporateRaw.graph ?? null,
+      registrySubject: null,
+      registryCheck: corporateRaw.registry_check ?? null,
+      quality,
+      raw: null,
+    } satisfies CanonicalTarget;
+    return {
+      contract: "legacy",
+      documentResultType: "corporate",
+      components: { corporate: true, identity: false, other: false },
+      corporate: null,
+      targets: [target],
+      documents: [],
+      dossier: null,
+      activeTargetScopeId: LEGACY_SINGLE_TARGET_SCOPE_ID,
+      activeSourceDocumentId: null,
+      rootQuality: quality,
+      targetQuality: { [LEGACY_SINGLE_TARGET_SCOPE_ID]: quality },
+      documentQuality: {},
+      processingErrors: corporateRaw.processing_errors ?? [],
+      partial: corporateRaw.partial === true || quality?.partial === true,
+      evidenceStrength: corporateRaw.evidence_strength ?? quality?.evidence_strength ?? null,
+      degraded: null,
+      degradedState: corporateRaw.degraded_mode === true || quality?.degraded_mode === true,
+      registryCheck: corporateRaw.registry_check ?? null,
+      identity: null,
+      other: null,
+      legacy: true,
+      raw,
+    };
+  }
+
+  if ("identity_result" in raw) {
+    const identityEnvelope = LegacyIdentityExtractionSchema.parse(raw);
+    const identityRaw = identityEnvelope.identity_result as Record<string, unknown>;
+    return {
+      contract: "legacy",
+      documentResultType: "identity",
+      components: { corporate: false, identity: true, other: false },
+      corporate: null,
+      targets: [],
+      documents: [],
+      dossier: null,
+      activeTargetScopeId: null,
+      activeSourceDocumentId: null,
+      rootQuality: null,
+      targetQuality: {},
+      documentQuality: {},
+      processingErrors: [],
+      partial: false,
+      evidenceStrength:
+        typeof identityRaw.evidence_strength === "string" ? identityRaw.evidence_strength : null,
+      degraded: null,
+      degradedState: identityRaw.degraded_mode === true,
+      registryCheck: null,
+      identity: legacyIdentity(identityRaw),
+      other: null,
+      legacy: true,
+      raw,
+    };
+  }
+
+  const otherEnvelope = LegacyOtherExtractionSchema.parse(raw);
+  const otherRaw = otherEnvelope.other_result as Record<string, unknown>;
+  return {
+    contract: "legacy",
+    documentResultType: "other",
+    components: { corporate: false, identity: false, other: true },
+    corporate: null,
+    targets: [],
+    documents: [],
+    dossier: null,
+    activeTargetScopeId: null,
+    activeSourceDocumentId: null,
+    rootQuality: null,
+    targetQuality: {},
+    documentQuality: {},
+    processingErrors: [],
+    partial: false,
+    evidenceStrength: null,
+    degraded: null,
+    degradedState: false,
+    registryCheck: null,
+    identity: null,
+    other: {
+      contract: "legacy",
+      summary: typeof otherRaw.summary === "string" ? otherRaw.summary : null,
+      documentKind: typeof otherRaw.document_kind === "string" ? otherRaw.document_kind : null,
+      categories: Array.isArray(otherRaw.categories) ? (otherRaw.categories as string[]) : [],
+      notes: Array.isArray(otherRaw.notes) ? (otherRaw.notes as string[]) : [],
+      raw: otherRaw,
+    },
+    legacy: true,
+    raw,
+  };
+}
+
+export function adaptExtraction(input: unknown): AdapterResult {
+  const candidate = parseCandidate(input);
+  if (typeof candidate === "symbol") {
+    return { ok: false, code: "incompatible_result", reason: Symbol.keyFor(candidate) ?? "invalid_json" };
+  }
+  if (candidate == null || typeof candidate !== "object" || Array.isArray(candidate)) {
+    return { ok: false, code: "incompatible_result", reason: "result_not_object" };
+  }
+
+  const parsed = ExtractionContractUnionSchema.safeParse(candidate);
+  if (!parsed.success) {
+    const paths = parsed.error.issues
+      .flatMap((issue) => issue.path.length > 0 ? [issue.path.join(".")] : [])
+      .slice(0, 5)
+      .join(",");
+    return {
+      ok: false,
+      code: "incompatible_result",
+      reason: paths ? `schema_violation:${paths}` : "schema_violation",
+    };
+  }
+
+  return {
+    ok: true,
+    model: parsed.data.contract === "current"
+      ? adaptCurrent(parsed.data.raw)
+      : adaptLegacy(parsed.data.raw),
+  };
+}
+
+/** Revalidates the stored branch before display/copy/download. */
+export function validatedExtractionExport(model: CanonicalExtraction): RawExtraction {
+  const schema = model.contract === "current" ? CurrentExtractionSchema : LegacyExtractionSchema;
+  const result = schema.safeParse(model.raw);
+  if (!result.success) throw new Error("incompatible_result");
+  return result.data;
+}
+
+// Compatibility-only schema types consumed by legacy UI modules.
+export type CurrentRawEntity = z.infer<typeof CurrentEntitySchema>;
+export type LegacyRawEntity = z.infer<typeof LegacyEntitySchema>;
+export type CurrentRawRelationship = z.infer<typeof CurrentRelationshipSchema>;
+export type LegacyRawRelationship = z.infer<typeof LegacyRelationshipSchema>;
+export type CurrentRawUboAnalysis = z.infer<typeof CurrentUboAnalysisSchema>;
+export type LegacyRawUboAnalysis = z.infer<typeof LegacyUboAnalysisSchema>;
+export type CurrentRawQuality = z.infer<typeof CurrentQualitySchema>;
+export type LegacyRawQuality = z.infer<typeof LegacyQualitySchema>;
+export type CurrentRawGraph = z.infer<typeof CurrentGraphSchema>;
+export type LegacyRawGraph = z.infer<typeof LegacyGraphSchema>;

@@ -1,0 +1,414 @@
+{
+  "document_result_type": "other",
+  "other_result": {
+    "entities": [
+      {
+        "id": "other-person-synthetic-1",
+        "type": "person",
+        "name": "Synthetic Other Person",
+        "display_name": "Synthetic Other Person",
+        "canonical_name": "synthetic other person",
+        "jurisdiction": "XY",
+        "source_document_id": "document-synthetic-other-1",
+        "source_file": "synthetic-other-note.txt",
+        "page": 1,
+        "evidence_text": "Synthetic Other Person appears in the synthetic note.",
+        "extraction_method": "synthetic_offline_fixture",
+        "evidence_references": [
+          {
+            "source_document_id": "document-synthetic-other-1",
+            "source_file": "synthetic-other-note.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Other Person appears in the synthetic note.",
+            "extraction_method": "synthetic_offline_fixture",
+            "provenance_type": "source"
+          }
+        ],
+        "confidence": "high",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "entity_factual_confidence": "high"
+        },
+        "provenance": "synthetic_source",
+        "ambiguity_flags": [],
+        "legacy_id": "legacy-other-person-synthetic-1",
+        "scope": "document"
+      },
+      {
+        "id": "other-topic-synthetic-1",
+        "type": "organization",
+        "name": "Synthetic Other Topic",
+        "display_name": "Synthetic Other Topic",
+        "canonical_name": "synthetic other topic",
+        "jurisdiction": "XY",
+        "source_document_id": "document-synthetic-other-1",
+        "source_file": "synthetic-other-note.txt",
+        "page": 1,
+        "evidence_text": "Synthetic Other Topic is the subject of the synthetic note.",
+        "extraction_method": "synthetic_offline_fixture",
+        "evidence_references": [
+          {
+            "source_document_id": "document-synthetic-other-1",
+            "source_file": "synthetic-other-note.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Other Topic is the subject of the synthetic note.",
+            "extraction_method": "synthetic_offline_fixture",
+            "provenance_type": "source"
+          }
+        ],
+        "confidence": "high",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "entity_factual_confidence": "high"
+        },
+        "provenance": "synthetic_source",
+        "ambiguity_flags": [],
+        "legacy_id": "legacy-other-topic-synthetic-1",
+        "scope": "document"
+      }
+    ],
+    "relationships": [
+      {
+        "id": "other-relationship-synthetic-1",
+        "from": "Synthetic Other Person",
+        "to": "Synthetic Other Topic",
+        "from_entity_id": "other-person-synthetic-1",
+        "to_entity_id": "other-topic-synthetic-1",
+        "type": "associated_with",
+        "ownership_percent": null,
+        "ownership_basis": null,
+        "amount": null,
+        "paid_amount": null,
+        "currency": null,
+        "amount_kind": null,
+        "source_document_id": "document-synthetic-other-1",
+        "source_file": "synthetic-other-note.txt",
+        "page": 1,
+        "evidence_text": "Synthetic Other Person is associated with Synthetic Other Topic.",
+        "extraction_method": "synthetic_offline_fixture",
+        "evidence_references": [
+          {
+            "source_document_id": "document-synthetic-other-1",
+            "source_file": "synthetic-other-note.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Other Person is associated with Synthetic Other Topic.",
+            "extraction_method": "synthetic_offline_fixture",
+            "provenance_type": "source"
+          }
+        ],
+        "confidence": "high",
+        "resolution_status": "resolved",
+        "resolution_confidence": "high",
+        "confidence_dimensions": {
+          "overall_confidence": "high",
+          "factual_confidence": "high",
+          "relationship_factual_confidence": "high",
+          "relationship_endpoint_resolution_confidence": "high",
+          "endpoint_resolution_confidence": "high"
+        },
+        "is_structural": true,
+        "category": "association",
+        "provenance": "synthetic_source",
+        "ambiguity_flags": [],
+        "legacy_id": "legacy-other-relationship-synthetic-1",
+        "scope": "document"
+      }
+    ],
+    "ubo_analysis": {
+      "target_entity": "Synthetic Other Topic",
+      "target_entity_id": "other-topic-synthetic-1",
+      "methodology_version": "not_applicable",
+      "ubo_list": [],
+      "ownership_ubos": [],
+      "foundation_ubos": [],
+      "control_ubos": [],
+      "fallback_ubos": [],
+      "chains": [],
+      "notes": [
+        "No UBO conclusion is made for this non-corporate synthetic graph."
+      ],
+      "unresolved_ambiguities": ["synthetic_other_graph_ambiguity"],
+      "ambiguous_entities": ["other-person-synthetic-1"],
+      "ambiguous_edges": ["other-relationship-synthetic-1"],
+      "unresolved_percentages": ["other-relationship-synthetic-1"],
+      "unresolved_directions": ["other-relationship-synthetic-1"],
+      "unsupported_regions": ["XY-SYNTHETIC-UNSUPPORTED"],
+      "weak_evidence_flags": ["synthetic_other_weak_evidence"],
+      "ambiguity_details": [
+        {
+          "code": "synthetic_other_graph_ambiguity",
+          "message": "Synthetic ambiguity retained for offline contract coverage."
+        }
+      ]
+    },
+    "graph": {
+      "target_entity_id": "other-topic-synthetic-1",
+      "target_resolution_status": "resolved",
+      "graph_type": "other",
+      "entity_resolution_confidence": "high",
+      "relationship_resolution_confidence": "high",
+      "target_candidates": [
+        {
+          "entity_id": "other-topic-synthetic-1",
+          "target_entity_id": "other-topic-synthetic-1",
+          "target_scope_id": "other-topic-synthetic-1",
+          "source_document_ids": [
+            "document-synthetic-other-1"
+          ],
+          "name": "Synthetic Other Topic",
+          "registration_number": null,
+          "confidence": "high"
+        }
+      ],
+      "global_graph_status": "connected",
+      "connected_subgraph_only": true,
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high",
+        "relationship_factual_confidence": "high",
+        "relationship_endpoint_resolution_confidence": "high"
+      }
+    },
+    "quality": {
+      "confidence": "high",
+      "degraded_mode": false,
+      "degraded_reasons": [],
+      "evidence_strength": "strong",
+      "evidence_coverage": "complete",
+      "ambiguity_flags": [],
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high",
+        "relationship_factual_confidence": "high"
+      },
+      "failure_categories": [],
+      "scope": "document"
+    },
+    "confidence": "high",
+    "degraded_mode": false,
+    "evidence_strength": "strong",
+    "evidence_coverage": "complete",
+    "ambiguity_flags": []
+  },
+  "entities": [
+    {
+      "id": "other-person-synthetic-1",
+      "type": "person",
+      "name": "Synthetic Other Person",
+      "display_name": "Synthetic Other Person",
+      "canonical_name": "synthetic other person",
+      "jurisdiction": "XY",
+      "source_document_id": "document-synthetic-other-1",
+      "source_file": "synthetic-other-note.txt",
+      "page": 1,
+      "evidence_text": "Synthetic Other Person appears in the synthetic note.",
+      "extraction_method": "synthetic_offline_fixture",
+      "evidence_references": [
+        {
+          "source_document_id": "document-synthetic-other-1",
+          "source_file": "synthetic-other-note.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Other Person appears in the synthetic note.",
+          "extraction_method": "synthetic_offline_fixture",
+          "provenance_type": "source"
+        }
+      ],
+      "confidence": "high",
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high"
+      },
+      "provenance": "synthetic_source",
+      "ambiguity_flags": [],
+      "legacy_id": "legacy-other-person-synthetic-1",
+      "scope": "document"
+    },
+    {
+      "id": "other-topic-synthetic-1",
+      "type": "organization",
+      "name": "Synthetic Other Topic",
+      "display_name": "Synthetic Other Topic",
+      "canonical_name": "synthetic other topic",
+      "jurisdiction": "XY",
+      "source_document_id": "document-synthetic-other-1",
+      "source_file": "synthetic-other-note.txt",
+      "page": 1,
+      "evidence_text": "Synthetic Other Topic is the subject of the synthetic note.",
+      "extraction_method": "synthetic_offline_fixture",
+      "evidence_references": [
+        {
+          "source_document_id": "document-synthetic-other-1",
+          "source_file": "synthetic-other-note.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Other Topic is the subject of the synthetic note.",
+          "extraction_method": "synthetic_offline_fixture",
+          "provenance_type": "source"
+        }
+      ],
+      "confidence": "high",
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "entity_factual_confidence": "high"
+      },
+      "provenance": "synthetic_source",
+      "ambiguity_flags": [],
+      "legacy_id": "legacy-other-topic-synthetic-1",
+      "scope": "document"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "other-relationship-synthetic-1",
+      "from": "Synthetic Other Person",
+      "to": "Synthetic Other Topic",
+      "from_entity_id": "other-person-synthetic-1",
+      "to_entity_id": "other-topic-synthetic-1",
+      "type": "associated_with",
+      "ownership_percent": null,
+      "ownership_basis": null,
+      "amount": null,
+      "paid_amount": null,
+      "currency": null,
+      "amount_kind": null,
+      "source_document_id": "document-synthetic-other-1",
+      "source_file": "synthetic-other-note.txt",
+      "page": 1,
+      "evidence_text": "Synthetic Other Person is associated with Synthetic Other Topic.",
+      "extraction_method": "synthetic_offline_fixture",
+      "evidence_references": [
+        {
+          "source_document_id": "document-synthetic-other-1",
+          "source_file": "synthetic-other-note.txt",
+          "page": 1,
+          "evidence_text": "Synthetic Other Person is associated with Synthetic Other Topic.",
+          "extraction_method": "synthetic_offline_fixture",
+          "provenance_type": "source"
+        }
+      ],
+      "confidence": "high",
+      "resolution_status": "resolved",
+      "resolution_confidence": "high",
+      "confidence_dimensions": {
+        "overall_confidence": "high",
+        "factual_confidence": "high",
+        "relationship_factual_confidence": "high",
+        "relationship_endpoint_resolution_confidence": "high",
+        "endpoint_resolution_confidence": "high"
+      },
+      "is_structural": true,
+      "category": "association",
+      "provenance": "synthetic_source",
+      "ambiguity_flags": [],
+      "legacy_id": "legacy-other-relationship-synthetic-1",
+      "scope": "document"
+    }
+  ],
+  "ubo_analysis": {
+    "target_entity": "Synthetic Other Topic",
+    "target_entity_id": "other-topic-synthetic-1",
+    "methodology_version": "not_applicable",
+    "ubo_list": [],
+    "ownership_ubos": [],
+    "foundation_ubos": [],
+    "control_ubos": [],
+    "fallback_ubos": [],
+    "chains": [],
+    "notes": [
+      "No UBO conclusion is made for this non-corporate synthetic graph."
+    ],
+    "unresolved_ambiguities": ["synthetic_other_graph_ambiguity"],
+    "ambiguous_entities": ["other-person-synthetic-1"],
+    "ambiguous_edges": ["other-relationship-synthetic-1"],
+    "unresolved_percentages": ["other-relationship-synthetic-1"],
+    "unresolved_directions": ["other-relationship-synthetic-1"],
+    "unsupported_regions": ["XY-SYNTHETIC-UNSUPPORTED"],
+    "weak_evidence_flags": ["synthetic_other_weak_evidence"],
+    "ambiguity_details": [
+      {
+        "code": "synthetic_other_graph_ambiguity",
+        "message": "Synthetic ambiguity retained for offline contract coverage."
+      }
+    ]
+  },
+  "graph": {
+    "target_entity_id": "other-topic-synthetic-1",
+    "target_resolution_status": "resolved",
+    "graph_type": "other",
+    "entity_resolution_confidence": "high",
+    "relationship_resolution_confidence": "high",
+    "target_candidates": [
+      {
+        "entity_id": "other-topic-synthetic-1",
+        "target_entity_id": "other-topic-synthetic-1",
+        "target_scope_id": "other-topic-synthetic-1",
+        "source_document_ids": [
+          "document-synthetic-other-1"
+        ],
+        "name": "Synthetic Other Topic",
+        "registration_number": null,
+        "confidence": "high"
+      }
+    ],
+    "global_graph_status": "connected",
+    "connected_subgraph_only": true,
+    "confidence_dimensions": {
+      "overall_confidence": "high",
+      "factual_confidence": "high",
+      "entity_factual_confidence": "high",
+      "relationship_factual_confidence": "high",
+      "relationship_endpoint_resolution_confidence": "high"
+    }
+  },
+  "quality": {
+    "confidence": "high",
+    "degraded_mode": false,
+    "degraded_reasons": [],
+    "evidence_strength": "strong",
+    "evidence_coverage": "complete",
+    "ambiguity_flags": [],
+    "confidence_dimensions": {
+      "overall_confidence": "high",
+      "factual_confidence": "high",
+      "entity_factual_confidence": "high",
+      "relationship_factual_confidence": "high"
+    },
+    "failure_categories": [],
+    "scope": "document"
+  },
+  "confidence": "high",
+  "degraded_mode": false,
+  "evidence_strength": "strong",
+  "evidence_coverage": "complete",
+  "ambiguity_flags": [],
+  "routing": {
+    "pipelines_executed": [
+      "other"
+    ],
+    "pages_by_class": {
+      "corporate": 0,
+      "identity": 0,
+      "other": 1
+    }
+  },
+  "partial": false,
+  "processing_errors": [],
+  "degraded": {
+    "upstream_failure": false,
+    "content_failure": false,
+    "minimization_starvation": false,
+    "preprocessing_failure": false,
+    "failure_categories": []
+  },
+  "result_version": "synthetic-current-contract-v1",
+  "extractor_version": "synthetic-offline-fixture-v1",
+  "response_schema_version": "current",
+  "pipeline_version": "synthetic-offline-pipeline-v1",
+  "postprocess_version": "synthetic-offline-postprocess-v1",
+  "git_sha": "2bdd3bc725cfa4367fed5668d3c0a4bcdb7428c7"
+}

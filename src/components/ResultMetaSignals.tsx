@@ -1,10 +1,15 @@
 import { AlertTriangle, Info, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { ExtractResponse } from "@/lib/types";
+import type { CanonicalGraphView } from "@/lib/extractionAdapter";
+
+export type ResultMetaSignalsData = Pick<
+  CanonicalGraphView,
+  "partial" | "processing_errors" | "evidence_strength" | "degraded_mode"
+>;
 
 interface ResultMetaSignalsProps {
-  data: ExtractResponse;
+  data: ResultMetaSignalsData;
 }
 
 /** Surfaces backend meta-signals: partial, processing_errors, evidence_strength */
@@ -36,11 +41,14 @@ export const ResultMetaSignals = ({ data }: ResultMetaSignalsProps) => {
     });
   }
 
-  // Evidence strength (only show if not strong — strong is default/expected)
+  // Evidence strength (only show an explicit non-strong backend value)
   if (data.evidence_strength && data.evidence_strength !== "strong") {
-    const strengthLabel = data.evidence_strength === "weak"
-      ? (de ? "Schwache Evidenz" : "Weak evidence")
-      : (de ? "Moderate Evidenz" : "Moderate evidence");
+    const strengthLabel =
+      data.evidence_strength === "weak"
+        ? (de ? "Schwache Evidenz" : "Weak evidence")
+        : data.evidence_strength === "moderate"
+          ? (de ? "Moderate Evidenz" : "Moderate evidence")
+          : `${de ? "Evidenz" : "Evidence"}: ${data.evidence_strength}`;
     signals.push({
       icon: Info,
       text: strengthLabel,

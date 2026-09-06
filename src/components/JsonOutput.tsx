@@ -6,10 +6,11 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { createDownloadGate } from "@/lib/downloadGate";
-import type { ExtractResponse } from "@/lib/types";
+import type { RawExtraction } from "@/lib/extractionAdapter";
 
 interface JsonOutputProps {
-  data: ExtractResponse | null;
+  /** Already validated by the Current/Legacy extraction contract boundary. */
+  data: RawExtraction | null;
   isProcessing: boolean;
 }
 

@@ -1,0 +1,23 @@
+{
+  "entities": [],
+  "graph": {
+    "graph_type": null
+  },
+  "ubo_analysis": {
+    "ubo_list": [],
+    "chains": [],
+    "notes": [],
+    "unresolved_ambiguities": [],
+    "ambiguous_entities": []
+  },
+  "quality": {
+    "confidence_dimensions": {}
+  },
+  "processing_errors": [
+    {
+      "code": "processing_error",
+      "message": "Document processing failed.",
+      "stage": "pipeline"
+    }
+  ]
+}

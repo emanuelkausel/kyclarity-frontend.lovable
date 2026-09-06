@@ -20,14 +20,6 @@ export const IdentityResultPanel = ({ identity, severity = "normal" }: IdentityR
 
   return (
     <div className={cn("space-y-4", subdued && "opacity-80")}>
-      {identity.minimized && (
-        <p className="text-xs text-muted-foreground">
-          {de
-            ? "Aus Datenschutzgründen wurden für dieses Ergebnis nur reduzierte Identitätsfelder übermittelt."
-            : "For data protection reasons this result contains a reduced set of identity fields."}
-        </p>
-      )}
-
       {/* Holders */}
       {holders.length > 0 && (
         <div>

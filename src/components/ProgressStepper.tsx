@@ -31,7 +31,7 @@ function getStepStates(status: ProcessingStatus, phase?: AnalysisPhase): StepSta
   if (status === "success") {
     return ["completed", "completed", "completed", "completed"];
   }
-  // analyzing
+  // analyzing or a non-terminal locally unknown observation state
   if (phase === "uploading") return ["active", "pending", "pending", "pending"];
   if (phase === "queued") return ["completed", "active", "pending", "pending"];
   if (phase === "processing") return ["completed", "completed", "active", "pending"];
@@ -106,7 +106,14 @@ export const ProgressStepper = ({ status, phase, message }: ProgressStepperProps
           );
         })}
       </div>
-
+      {message && (
+        <p
+          className="mt-3 text-center text-sm text-muted-foreground"
+          role={status === "status_unknown" ? "status" : undefined}
+        >
+          {message}
+        </p>
+      )}
     </motion.div>
   );
 };

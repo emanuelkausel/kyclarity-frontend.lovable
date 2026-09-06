@@ -1,0 +1,18 @@
+{
+  "company": {
+    "company_name": "Synthetic Target Company",
+    "registration_number": "SYNTHETIC-REG-0001",
+    "legal_form": "Synthetic Company Form",
+    "address": "Synthetic Company Avenue 2, Test City",
+    "seat": "Test City",
+    "status": "active",
+    "managing_directors": [
+      "Synthetic Managing Director"
+    ]
+  },
+  "lookup_registration_number": "619122z",
+  "target_entity_id": "corporate-company-synthetic-target-1",
+  "source_document_id": "document-synthetic-corporate-1",
+  "requested_target_entity_id": "corporate-company-synthetic-target-1",
+  "requested_source_document_id": "document-synthetic-corporate-1"
+}

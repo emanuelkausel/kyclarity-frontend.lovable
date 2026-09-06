@@ -11,8 +11,10 @@ export function createDownloadGate(opts: {
   language: "de" | "en";
   navigate: (path: string) => void;
 }) {
-  return function gate<T extends (...args: any[]) => any>(action: T): T {
-    return ((...args: Parameters<T>) => {
+  return function gate<Args extends unknown[], Result>(
+    action: (...args: Args) => Result,
+  ): (...args: Args) => Result | undefined {
+    return (...args: Args) => {
       if (opts.isAuthenticated || opts.isAdmin) {
         return action(...args);
       }
@@ -22,6 +24,7 @@ export function createDownloadGate(opts: {
           : "Please sign in to download"
       );
       opts.navigate(`/auth?redirect=${encodeURIComponent(window.location.pathname)}`);
-    }) as T;
+      return undefined;
+    };
   };
 }

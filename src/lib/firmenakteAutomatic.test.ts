@@ -8,8 +8,41 @@ import {
   normalizeEmbeddedRegistryCheck,
   requiresManualReviewWarning,
 } from "./firmenakte";
+import type { CurrentRegistryCheckResponse } from "./firmenakteTypes";
 
-const resolvedCheck = {
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function contradiction(overrides: Record<string, unknown> = {}) {
+  return {
+    normalized_field: "company.name",
+    observation_references: ["synthetic-observation"],
+    source_authorities: [{ source_id: "synthetic-source", authority: "derived" }],
+    comparison_type: "value_mismatch",
+    materiality: "material",
+    temporal_relationship: "unknown",
+    resolution_status: "unresolved",
+    reason_code: "synthetic_difference",
+    recommended_escalation: "manual_review_recommended",
+    ...overrides,
+  };
+}
+
+const backendValidatedRegistryCheck = (
+  JSON.parse(
+    readFileSync(
+      new URL("../../tests/fixtures/current_contract/corporate.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { registry_check: CurrentRegistryCheckResponse }
+).registry_check;
+
+// Keep every materialized RegistryCheckResult field and nested object from the
+// fixture that the offline Python gate validates with the pinned Pydantic
+// model. Individual tests change only the field relevant to their assertion.
+const resolvedCheck: CurrentRegistryCheckResponse = {
+  ...clone(backendValidatedRegistryCheck),
   overall_status: "verified",
   confidence_score: 0.98,
   registry_check_available: true,
@@ -62,14 +95,29 @@ describe("embedded automatic registry check", () => {
     expect(extractEmbeddedRegistryCheck(null)).toBeNull();
   });
 
-  it("defaults registry_check_available to true when omitted", () => {
+  it("rejects a response missing a materialized backend field", () => {
     const { registry_check_available: _omit, ...rest } = resolvedCheck;
-    expect(normalizeEmbeddedRegistryCheck(rest)?.registry_check_available).toBe(true);
+    expect(normalizeEmbeddedRegistryCheck(rest)).toBeNull();
   });
 
-  it("ignores undocumented extra keys", () => {
+  it("rejects undocumented extra keys", () => {
     const parsed = normalizeEmbeddedRegistryCheck({ ...resolvedCheck, secret_field: "x" });
-    expect(parsed && "secret_field" in parsed).toBe(false);
+    expect(parsed).toBeNull();
+  });
+
+  it("rejects an unknown resolution_reason through both public embedded paths", () => {
+    const futureContractValue = {
+      ...clone(resolvedCheck),
+      resolution_reason: "future_unknown_reason",
+    };
+
+    expect(normalizeEmbeddedRegistryCheck(futureContractValue)).toBeNull();
+    expect(extractEmbeddedRegistryCheck({
+      registry_check: futureContractValue,
+    })).toBeNull();
+    expect(extractEmbeddedRegistryCheck({
+      corporate_result: { registry_check: futureContractValue },
+    })).toBeNull();
   });
 });
 
@@ -84,6 +132,7 @@ describe("classifyAutomatic", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...resolvedCheck,
       automatic_verification_attempted: false,
+      provider_request_count: 0,
     })!;
     expect(classifyAutomatic(parsed).kind).toBe("not_attempted");
   });
@@ -109,10 +158,7 @@ describe("classifyAutomatic", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...resolvedCheck,
       source_snapshot: {
-        snapshot_id: "s1",
-        source: { source_id: "firmenakte", category: "commercial_registry_aggregator", authority: "commercial", retrieval_method: "api" },
-        subject_entity_reference: "e1",
-        retrieved_at: "2026-09-01T10:00:00Z",
+        ...resolvedCheck.source_snapshot!,
         availability: "unavailable",
         failure_classification: "timeout",
       },
@@ -174,14 +220,7 @@ describe("hasUnresolvedContradiction", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...resolvedCheck,
       contradictions: [
-        {
-          normalized_field: "company_name",
-          comparison_type: "value_mismatch",
-          materiality: "material",
-          temporal_relationship: "unknown",
-          resolution_status: "unresolved",
-          recommended_escalation: "manual_review_recommended",
-        },
+        contradiction(),
       ],
     })!;
     expect(hasUnresolvedContradiction(parsed)).toBe(true);
@@ -191,14 +230,13 @@ describe("hasUnresolvedContradiction", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...resolvedCheck,
       contradictions: [
-        {
-          normalized_field: "company_name",
+        contradiction({
           comparison_type: "agreement",
           materiality: "informational",
           temporal_relationship: "same_effective_time",
           resolution_status: "resolved_by_explicit_policy",
           recommended_escalation: "no_action_required",
-        },
+        }),
       ],
     })!;
     expect(hasUnresolvedContradiction(parsed)).toBe(false);
@@ -235,14 +273,13 @@ const productionCheck = {
     address_or_seat: "1010 Wien",
   },
   contradictions: [
-    {
-      normalized_field: "registration_number",
-      comparison_type: "value_mismatch",
+    contradiction({
+      normalized_field: "company.registration_number",
       materiality: "review",
       temporal_relationship: "same_effective_time",
       resolution_status: "resolved_by_explicit_policy",
       recommended_escalation: "no_action_required",
-    },
+    }),
   ],
 };
 
@@ -277,13 +314,12 @@ describe("manual-review warning gate", () => {
     expect(classifyAutomatic(parsed).kind).toBe("review");
   });
 
-  it("fails closed on an unstated resolution status", () => {
+  it("rejects an unstated required resolution status", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...productionCheck,
-      contradictions: [{ normalized_field: "legal_form", comparison_type: "value_mismatch" }],
-    })!;
-    expect(parsed.contradictions[0].resolution_status).toBeNull();
-    expect(requiresManualReviewWarning(parsed)).toBe(true);
+      contradictions: [{ normalized_field: "company.legal_form", comparison_type: "value_mismatch" }],
+    });
+    expect(parsed).toBeNull();
   });
 
   it("keeps the ambiguous warning state", () => {
@@ -328,14 +364,7 @@ describe("legal-form representation semantics", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...productionCheck,
       contradictions: [
-        {
-          normalized_field: "legal_form",
-          comparison_type: "value_mismatch",
-          materiality: "material",
-          temporal_relationship: "unknown",
-          resolution_status: "unresolved",
-          recommended_escalation: "manual_review_recommended",
-        },
+        contradiction({ normalized_field: "company.legal_form" }),
       ],
     })!;
     const legal = buildFactRows(parsed).find((r) => r.field === "legal_form")!;
@@ -364,46 +393,44 @@ describe("automatic card rendering surface", () => {
 });
 
 describe("fail-closed contradiction gating", () => {
-  const withStatus = (contradiction: Record<string, unknown>) =>
-    normalizeEmbeddedRegistryCheck({ ...resolvedCheck, contradictions: [contradiction] })!;
+  const withStatus = (value: Record<string, unknown>) =>
+    normalizeEmbeddedRegistryCheck({ ...resolvedCheck, contradictions: [contradiction(value)] });
 
-  const base = {
-    normalized_field: "company_name",
-    comparison_type: "value_mismatch",
-    materiality: "material",
-    temporal_relationship: "unknown",
-    recommended_escalation: "no_action_required",
-  };
+  const base = { normalized_field: "company.name", recommended_escalation: "no_action_required" };
 
   it("explicit resolved_by_explicit_policy → no warning", () => {
-    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "resolved_by_explicit_policy" }))).toBe(false);
+    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "resolved_by_explicit_policy" })!)).toBe(false);
   });
 
   it("explicit no_action_required → no warning", () => {
-    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "no_action_required" }))).toBe(false);
+    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "no_action_required" })!)).toBe(false);
   });
 
   it("explicit unresolved → warning", () => {
-    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "unresolved" }))).toBe(true);
+    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "unresolved" })!)).toBe(true);
   });
 
-  it("null status → warning", () => {
-    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: null }))).toBe(true);
+  it("null status → contract rejection", () => {
+    expect(withStatus({ ...base, resolution_status: null })).toBeNull();
   });
 
-  it("missing status → warning", () => {
-    expect(requiresManualReviewWarning(withStatus({ ...base }))).toBe(true);
+  it("missing status uses no frontend success fallback", () => {
+    const withoutStatus = contradiction(base);
+    delete withoutStatus.resolution_status;
+    expect(normalizeEmbeddedRegistryCheck({
+      ...resolvedCheck, contradictions: [withoutStatus],
+    })).toBeNull();
   });
 
-  it("unknown future status → warning", () => {
-    expect(requiresManualReviewWarning(withStatus({ ...base, resolution_status: "resolved_by_future_thing" }))).toBe(true);
+  it("unknown future status → contract rejection", () => {
+    expect(withStatus({ ...base, resolution_status: "resolved_by_future_thing" })).toBeNull();
   });
 
   it("manual_review_required always warns", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...resolvedCheck,
       manual_review_required: true,
-      contradictions: [{ ...base, resolution_status: "no_action_required" }],
+      contradictions: [contradiction({ ...base, resolution_status: "no_action_required" })],
     })!;
     expect(requiresManualReviewWarning(parsed)).toBe(true);
   });
@@ -412,8 +439,8 @@ describe("fail-closed contradiction gating", () => {
     const parsed = normalizeEmbeddedRegistryCheck({
       ...resolvedCheck,
       contradictions: [
-        { ...base, normalized_field: "registration_number", resolution_status: "resolved_by_explicit_policy" },
-        { ...base, normalized_field: "legal_form", resolution_status: "resolved_by_explicit_policy" },
+        contradiction({ ...base, normalized_field: "company.registration_number", resolution_status: "resolved_by_explicit_policy" }),
+        contradiction({ ...base, normalized_field: "company.legal_form", resolution_status: "resolved_by_explicit_policy" }),
       ],
     })!;
     expect(requiresManualReviewWarning(parsed)).toBe(false);

@@ -1,0 +1,53 @@
+{
+  "document_result_type": "other",
+  "other_result": {
+    "entities": [
+      {
+        "id": "other-metadata-target-synthetic-1",
+        "type": "organization",
+        "name": "Synthetic Metadata Target",
+        "source_document_id": "document-synthetic-ubo-metadata-1",
+        "source_file": "synthetic-ubo-metadata.txt",
+        "page": 1,
+        "evidence_text": "Synthetic Metadata Target is the subject of this offline fixture.",
+        "extraction_method": "synthetic_offline_fixture",
+        "evidence_references": [
+          {
+            "source_document_id": "document-synthetic-ubo-metadata-1",
+            "source_file": "synthetic-ubo-metadata.txt",
+            "page": 1,
+            "evidence_text": "Synthetic Metadata Target is the subject of this offline fixture.",
+            "extraction_method": "synthetic_offline_fixture"
+          }
+        ],
+        "scope": "document"
+      }
+    ],
+    "ubo_analysis": {
+      "target_entity": "Synthetic Metadata Target",
+      "target_entity_id": "other-metadata-target-synthetic-1",
+      "methodology_version": "synthetic-metadata-only-v1"
+    },
+    "graph": {
+      "target_entity_id": "other-metadata-target-synthetic-1"
+    }
+  },
+  "routing": {
+    "pipelines_executed": [
+      "other"
+    ],
+    "pages_by_class": {
+      "corporate": 0,
+      "identity": 0,
+      "other": 1
+    }
+  },
+  "partial": false,
+  "degraded": {
+    "upstream_failure": false,
+    "content_failure": false,
+    "minimization_starvation": false,
+    "preprocessing_failure": false,
+    "failure_categories": []
+  }
+}
