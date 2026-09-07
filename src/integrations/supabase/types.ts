@@ -256,6 +256,51 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_extract_job_cleanup: {
+        Args: {
+          p_limit?: number
+          p_preferred_job_id?: string
+          p_worker_id: string
+        }
+        Returns: {
+          attempt_count: number
+          job_id: string
+          job_updated_at: string
+          lease_token: string
+          ownerless: boolean
+        }[]
+      }
+      claim_extract_jobs_for_reconciliation: {
+        Args: { p_limit?: number }
+        Returns: {
+          backend_dispatched_at: string
+          backend_job_id: string
+          backend_last_checked_at: string
+          backend_terminal_at: string
+          client_request_id: string
+          created_at: string
+          error_code: string
+          error_message: string
+          id: string
+          intent_digest: string
+          next_reconcile_at: string
+          payload_scrubbed_at: string
+          result: Json
+          retry_count: number
+          status: string
+          updated_at: string
+          upload_completed_at: string
+          user_id: string
+        }[]
+      }
+      complete_extract_job_storage_cleanup: {
+        Args: {
+          p_job_id: string
+          p_job_updated_at: string
+          p_lease_token: string
+        }
+        Returns: string
+      }
       complete_extract_job_upload: {
         Args: {
           p_client_request_id: string
@@ -270,11 +315,48 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: number
       }
+      fail_extract_job_storage_cleanup: {
+        Args: { p_error_code: string; p_job_id: string; p_lease_token: string }
+        Returns: boolean
+      }
+      get_extract_job_ops_readiness_v2: {
+        Args: never
+        Returns: {
+          cleanup_backlog_bucket: string
+          cleanup_backlog_count: number
+          cleanup_last_status: string
+          cleanup_last_success_age_seconds: number
+          cron_active: boolean
+          cron_configured: boolean
+          operational_ready: boolean
+          predeploy_ready: boolean
+          protocol_version: string
+          reconcile_last_status: string
+          reconcile_last_success_age_seconds: number
+          vault_configured: boolean
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      invoke_extract_maintenance: {
+        Args: { p_action: string }
+        Returns: boolean
+      }
+      is_extract_job_payload_retained: {
+        Args: { p_job_id: string }
+        Returns: boolean
+      }
+      purge_retained_extract_jobs: {
+        Args: { p_limit?: number }
+        Returns: number
+      }
+      record_extract_job_maintenance_run_v2: {
+        Args: { p_action: string; p_status: string }
         Returns: boolean
       }
       reserve_extract_job_start: {
