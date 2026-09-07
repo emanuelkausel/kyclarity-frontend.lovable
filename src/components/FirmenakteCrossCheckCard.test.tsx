@@ -8,7 +8,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import corporateFixture from "../../tests/fixtures/current_contract/corporate.json";
 import { REGISTRY_CONTRACT_CURRENT } from "../../supabase/functions/_shared/registry_contract.ts";
-import type { RegistryCheckInput } from "@/lib/firmenakteTypes";
+import { normalizeEmbeddedRegistryCheck } from "@/lib/firmenakte";
+import type { RegistryCheckInput, RegistryCheckResponse } from "@/lib/firmenakteTypes";
 import { createFirmenakteRequestFingerprint } from "@/lib/firmenakteRequestIdentity";
 
 vi.mock("framer-motion", () => ({
@@ -32,7 +33,11 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { FirmenakteCrossCheckCard } from "./FirmenakteCrossCheckCard";
+import { AutomaticFirmenakteCard } from "./AutomaticFirmenakteCard";
 import { supabase } from "@/integrations/supabase/client";
+
+const fixtureRegistryCheck = normalizeEmbeddedRegistryCheck(corporateFixture.registry_check);
+if (!fixtureRegistryCheck) throw new Error("synthetic registry fixture is invalid");
 
 const baseTarget: RegistryCheckInput = {
   registry_contract_version: REGISTRY_CONTRACT_CURRENT,
@@ -57,10 +62,24 @@ function requestKey(target: RegistryCheckInput): string {
   });
 }
 
-function edgeSuccess(): Response {
+function registryResponseWithDistinctTimestamps(): RegistryCheckResponse {
+  if (!fixtureRegistryCheck.source_snapshot) {
+    throw new Error("synthetic registry fixture has no source snapshot");
+  }
+  return {
+    ...structuredClone(fixtureRegistryCheck),
+    source_snapshot: {
+      ...structuredClone(fixtureRegistryCheck.source_snapshot),
+      effective_at: "2031-01-02T03:04:05Z",
+      retrieved_at: "2042-01-02T03:04:05Z",
+    },
+  };
+}
+
+function edgeSuccess(response: RegistryCheckResponse = fixtureRegistryCheck): Response {
   return new Response(JSON.stringify({
     contract_version: REGISTRY_CONTRACT_CURRENT,
-    response: corporateFixture.registry_check,
+    response,
   }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
@@ -102,6 +121,11 @@ function registrationInput(renderer: ReactTestRenderer): ReactTestInstance {
     .find((input) => input.props.id === "fa-extracted-number")!;
 }
 
+function lookupInput(renderer: ReactTestRenderer): ReactTestInstance {
+  return renderer.root.findAllByType("input")
+    .find((input) => input.props.id === "fa-lookup-number")!;
+}
+
 beforeEach(() => {
   vi.mocked(supabase.auth.getSession).mockResolvedValue({
     data: { session: { access_token: "synthetic-session-token" } },
@@ -114,6 +138,43 @@ afterEach(() => {
 });
 
 describe("manual Firmenakte React lifecycle", () => {
+  it.each(["", "synthetic-invalid-fn", "123456"])(
+    "does not run with invalid or empty Austrian FN %j",
+    async (registrationNumber) => {
+      const fetchMock = vi.fn();
+      const getSessionMock = vi.mocked(supabase.auth.getSession);
+      getSessionMock.mockClear();
+      vi.stubGlobal("fetch", fetchMock);
+      const target = {
+        ...baseTarget,
+        extracted_registration_number: registrationNumber,
+        lookup_registration_number: registrationNumber,
+      };
+      let renderer!: ReactTestRenderer;
+
+      await act(async () => {
+        renderer = create(
+          <FirmenakteCrossCheckCard target={target} resetKey={requestKey(target)} />,
+        );
+      });
+
+      expect(lookupInput(renderer).props.value).toBe(registrationNumber);
+      expect(lookupInput(renderer).props["aria-invalid"]).toBe(true);
+      expect(lookupInput(renderer).props["aria-describedby"])
+        .toBe("fa-lookup-number-error");
+      expect(renderedText(renderer)).toContain(
+        "A valid Austrian registration number including its check letter is required.",
+      );
+      expect(findButton(renderer).props.disabled).toBe(true);
+      await act(async () => {
+        await findButton(renderer).props.onClick();
+      });
+      expect(getSessionMock).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+      renderer.unmount();
+    },
+  );
+
   it.each([
     {
       change: "company name",
@@ -278,6 +339,44 @@ describe("manual Firmenakte React lifecycle", () => {
 
     expect(renderedText(renderer)).toContain("Not configured.");
     expect(renderedText(renderer)).not.toContain(secretCanary);
+    renderer.unmount();
+  });
+
+  it("shows the provider effective timestamp instead of the technical retrieval time", async () => {
+    const response = registryResponseWithDistinctTimestamps();
+    vi.stubGlobal("fetch", vi.fn(async () => edgeSuccess(response)));
+    let renderer!: ReactTestRenderer;
+
+    await act(async () => {
+      renderer = create(
+        <FirmenakteCrossCheckCard target={baseTarget} resetKey={requestKey(baseTarget)} />,
+      );
+    });
+    await act(async () => {
+      await findButton(renderer).props.onClick();
+    });
+
+    expect(renderedText(renderer)).toContain("2031");
+    expect(renderedText(renderer)).not.toContain("2042");
+    renderer.unmount();
+  });
+});
+
+describe("automatic Firmenakte provenance", () => {
+  it("shows effective time and accurately describes bounded result storage", async () => {
+    const response = registryResponseWithDistinctTimestamps();
+    let renderer!: ReactTestRenderer;
+
+    await act(async () => {
+      renderer = create(<AutomaticFirmenakteCard data={response} />);
+    });
+
+    const text = renderedText(renderer);
+    expect(text).toContain("2031");
+    expect(text).not.toContain("2042");
+    expect(text).toContain(
+      "Results are stored briefly and only to provide this processing result",
+    );
     renderer.unmount();
   });
 });

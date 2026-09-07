@@ -35,6 +35,41 @@ function loadBackendValidatedCorporateFixture() {
   return adapted.model;
 }
 
+function loadAustrianCorporateFixture() {
+  const model = loadBackendValidatedCorporateFixture();
+  model.targets[0] = { ...model.targets[0], jurisdiction: "AT" };
+  return model;
+}
+
+function loadLegacyCorporateFixture(jurisdiction: string | null) {
+  const adapted = adaptExtraction({
+    entities: [{
+      id: "synthetic-legacy-company",
+      type: "company",
+      name: "Synthetic Legacy Company",
+      canonical_name: "synthetic legacy company",
+      jurisdiction,
+      registration_number: "123456a",
+      address: null,
+      source_file: null,
+      page: null,
+      evidence_text: null,
+      confidence: "high",
+    }],
+    relationships: [],
+    ubo_analysis: {
+      target_entity: "Synthetic Legacy Company",
+      target_entity_id: "synthetic-legacy-company",
+      ubo_list: [],
+      chains: [],
+      notes: [],
+      unresolved_ambiguities: [],
+    },
+  });
+  if (!adapted.ok) throw new Error("synthetic Legacy fixture rejected by frontend contract");
+  return adapted.model;
+}
+
 function requireFixtureRegistry(
   model: ReturnType<typeof loadBackendValidatedCorporateFixture>,
 ): CurrentRegistryCheckResponse {
@@ -256,7 +291,7 @@ describe("current extraction selectors", () => {
   });
 
   it("uses the active backend registry_subject with exact single-document scope", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     const subject = getFirmenakteSubject(model);
 
     const expectedInput = {
@@ -283,8 +318,29 @@ describe("current extraction selectors", () => {
     });
   });
 
+  it.each(["DE", "LI", "Germany", "Liechtenstein"])(
+    "hides the manual Firmenakte subject for explicit foreign jurisdiction %s",
+    (jurisdiction) => {
+      const model = loadAustrianCorporateFixture();
+      model.targets[0] = { ...model.targets[0], jurisdiction };
+
+      expect(getFirmenakteSubject(model)).toBeNull();
+    },
+  );
+
+  it("uses the resolved entity jurisdiction when gating a real Legacy payload", () => {
+    const austrian = loadLegacyCorporateFixture("AT");
+    const foreign = loadLegacyCorporateFixture("DE");
+
+    expect(austrian.contract).toBe("legacy");
+    expect(austrian.targets[0].jurisdiction).toBeNull();
+    expect(getFirmenakteSubject(austrian)?.input.extracted_registration_number)
+      .toBe("123456a");
+    expect(getFirmenakteSubject(foreign)).toBeNull();
+  });
+
   it("changes the Current subject fingerprint for same-scope material facts", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     const seed = model.targets[0];
     const originalSubject = seed.registrySubject!;
     const variants = [
@@ -305,20 +361,8 @@ describe("current extraction selectors", () => {
   });
 
   it("does not use a static Legacy scope key when the request subject changes", () => {
-    const model = loadBackendValidatedCorporateFixture();
-    const seed = model.targets[0];
-    const legacyTarget = {
-      ...seed,
-      contract: "legacy" as const,
-      targetScopeId: "legacy:single-target",
-      registrySubject: null,
-    };
-    const legacyModel = {
-      ...model,
-      targets: [legacyTarget],
-      activeTargetScopeId: legacyTarget.targetScopeId,
-      activeSourceDocumentId: null,
-    };
+    const legacyModel = loadLegacyCorporateFixture("AT");
+    const legacyTarget = legacyModel.targets[0];
     const baseline = getFirmenakteSubject(legacyModel)?.key;
     const renamed = getFirmenakteSubject({
       ...legacyModel,
@@ -340,22 +384,10 @@ describe("current extraction selectors", () => {
 
   it("binds the Legacy extraction branch to the explicitly configured wire contract", () => {
     vi.stubEnv("VITE_KYCLARITY_REGISTRY_CONTRACT_VERSION", REGISTRY_CONTRACT_LEGACY);
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     expect(getFirmenakteSubject(model)).toBeNull();
 
-    const seed = model.targets[0];
-    const legacyTarget = {
-      ...seed,
-      contract: "legacy" as const,
-      targetScopeId: "legacy:version-bound-target",
-      registrySubject: null,
-    };
-    const subject = getFirmenakteSubject({
-      ...model,
-      targets: [legacyTarget],
-      activeTargetScopeId: legacyTarget.targetScopeId,
-      activeSourceDocumentId: null,
-    });
+    const subject = getFirmenakteSubject(loadLegacyCorporateFixture("AT"));
     expect(subject?.input.registry_contract_version).toBe(REGISTRY_CONTRACT_LEGACY);
     expect((JSON.parse(subject!.key) as unknown[]).slice(0, 3)).toEqual([
       "firmenakte-subject-v1",
@@ -365,13 +397,13 @@ describe("current extraction selectors", () => {
   });
 
   it("does not replace a missing Current registry_subject with an arbitrary entity", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     model.targets[0] = { ...model.targets[0], registrySubject: null };
     expect(getFirmenakteSubject(model)).toBeNull();
   });
 
   it("does not invent the materialized Current managing-directors list", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     const { managing_directors: _omitted, ...incompleteSubject } =
       model.targets[0].registrySubject!;
     model.targets[0] = {
@@ -382,18 +414,16 @@ describe("current extraction selectors", () => {
   });
 
   it("does not use a Legacy display label when no target entity was resolved", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadLegacyCorporateFixture("AT");
     model.targets[0] = {
       ...model.targets[0],
-      contract: "legacy",
       targetEntityId: null,
-      registrySubject: null,
     };
     expect(getFirmenakteSubject(model)).toBeNull();
   });
 
   it("isolates same-named multi-target subjects by target_scope_id", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     const seed = model.targets[0];
     const first = {
       ...seed,
@@ -438,7 +468,7 @@ describe("current extraction selectors", () => {
   });
 
   it("omits ambiguous document scope and honors an explicit valid selection", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     const multiDocument = {
       ...model,
       targets: [{
@@ -455,7 +485,7 @@ describe("current extraction selectors", () => {
   });
 
   it("uses a collision-free reset key for null, reserved-looking and colon-containing IDs", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     const baseTarget = model.targets[0];
     const noSelection = {
       ...model,
@@ -495,7 +525,7 @@ describe("current extraction selectors", () => {
   });
 
   it("uses the adapter component decision for registry and corporate panel gates", () => {
-    const model = loadBackendValidatedCorporateFixture();
+    const model = loadAustrianCorporateFixture();
     const hidden = { ...model, components: { ...model.components, corporate: false } };
     expect(getVisibleResultComponents(hidden).corporate).toBe(false);
     expect(getActiveCorporateView(hidden)).toBeNull();

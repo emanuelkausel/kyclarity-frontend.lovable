@@ -18,6 +18,20 @@ import {
 import { createFirmenakteRequestFingerprint } from "./firmenakteRequestIdentity";
 import { resolveRegistryContractVersion } from "../../supabase/functions/registry-check/request.ts";
 
+const AUSTRIAN_REGISTRY_JURISDICTIONS = new Set([
+  "at",
+  "aut",
+  "austria",
+  "österreich",
+  "osterreich",
+  "oesterreich",
+]);
+
+function isExplicitlyNonAustrianJurisdiction(jurisdiction: string | null): boolean {
+  const normalized = jurisdiction?.trim().toLowerCase() ?? "";
+  return normalized !== "" && !AUSTRIAN_REGISTRY_JURISDICTIONS.has(normalized);
+}
+
 /** The public build-time value must mirror the Edge-side contract setting. */
 export function getManualRegistryContractVersion() {
   return resolveRegistryContractVersion(
@@ -215,6 +229,9 @@ export function getFirmenakteSubject(model: CanonicalExtraction | null) {
   // Current dossier checks use only the backend-built registry_subject. The
   // target entity is not a substitute and no first-company/name lookup exists.
   if (target.contract === "current") {
+    // Firmenakte is an Austrian register source. An absent jurisdiction remains
+    // correctable in the manual form, but an explicit foreign target is not.
+    if (isExplicitlyNonAustrianJurisdiction(target.jurisdiction)) return null;
     // Current extraction requires target/document binding, which a Legacy
     // registry response cannot prove.
     if (registryContractVersion !== REGISTRY_CONTRACT_CURRENT) return null;
@@ -259,6 +276,9 @@ export function getFirmenakteSubject(model: CanonicalExtraction | null) {
       ? target.entities.find((e) => e.id === target.targetEntityId) ?? null
       : null;
   if (!entity) return null;
+  // Legacy CanonicalTarget intentionally has no derived jurisdiction; retain
+  // the same gate using the validated entity that actually owns the subject.
+  if (isExplicitlyNonAustrianJurisdiction(entity.jurisdiction)) return null;
   const companyName = entity.display_name ?? entity.name ?? null;
   const registrationNumber = entity.registration_number ?? null;
   if (!companyName && !registrationNumber) return null;

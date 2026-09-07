@@ -57,7 +57,7 @@ const copy = {
     lookupExplainer:
       "Eine Korrektur in diesem Feld ändert nur die Suche. Der aus dem Dokument extrahierte Wert bleibt unverändert und wird mit Firmenakte verglichen.",
     numberInvalid:
-      "Die Firmenbuchnummer scheint ungültig zu sein. Bitte prüfen Sie den letzten Buchstaben (z. B. 34853f).",
+      "Eine gültige österreichische Firmenbuchnummer einschließlich Prüfbuchstaben ist erforderlich.",
     missingCompany: "Firmenname oder Firmenbuchnummer erforderlich.",
     invalidField: "Eingabe enthält ungültige Zeichen oder ist zu lang.",
     run: "Quercheck starten",
@@ -137,7 +137,7 @@ const copy = {
     lookupExplainer:
       "A correction in this field changes only the lookup. The value extracted from the document remains unchanged and is compared with Firmenakte.",
     numberInvalid:
-      "The registration number looks invalid. Please check the final letter (e.g. 34853f).",
+      "A valid Austrian registration number including its check letter is required.",
     missingCompany: "Company name or registration number required.",
     invalidField: "Input contains invalid characters or is too long.",
     run: "Run cross-check",
@@ -299,8 +299,7 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
     return () => guard.invalidate();
   }, [requestKey, targetCompanyName, targetExtractedNumber]);
 
-  const numberLooksValid =
-    lookupNumber.trim() === "" || isValidRegistrationNumber(lookupNumber);
+  const lookupNumberIsValid = isValidRegistrationNumber(lookupNumber);
 
   // A changed lookup identifier invalidates any previous result.
   const handleLookupChange = (value: string) => {
@@ -322,7 +321,9 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
   };
 
   const handleRun = async () => {
-    if (loading) return;
+    // The provider detail path is Austrian-FN-only. Keep this guard in the
+    // handler as well as on the button so no synthetic click can bypass it.
+    if (loading || !lookupNumberIsValid) return;
     const validation = validateRegistryInput({
       ...target,
       company_name: companyName,
@@ -387,7 +388,7 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
         : [],
     [companyName, extractedNumber, result, target],
   );
-  const crawledAt = formatTimestamp(result?.source_snapshot?.retrieved_at, lang);
+  const crawledAt = formatTimestamp(result?.source_snapshot?.effective_at, lang);
   const hasMismatch = rows.some((r) => rowTone(r) === "warning");
 
   return (
@@ -437,18 +438,25 @@ export function FirmenakteCrossCheckCard({ target, resetKey }: Props) {
                 maxLength={64}
                 onChange={(e) => handleLookupChange(e.target.value)}
                 autoComplete="off"
+                aria-invalid={!lookupNumberIsValid}
+                aria-describedby={!lookupNumberIsValid ? "fa-lookup-number-error" : undefined}
                 className={cn(
                   "sm:max-w-xs",
-                  !numberLooksValid && "border-amber-500 focus-visible:ring-amber-500",
+                  !lookupNumberIsValid && "border-amber-500 focus-visible:ring-amber-500",
                 )}
               />
               <p className="text-xs text-muted-foreground">{t.numberHint}</p>
+              {!lookupNumberIsValid && (
+                <p id="fa-lookup-number-error" className="text-xs text-amber-700 dark:text-amber-400">
+                  {t.numberInvalid}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">{t.lookupExplainer}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={handleRun} disabled={loading} size="sm">
+            <Button onClick={handleRun} disabled={loading || !lookupNumberIsValid} size="sm">
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

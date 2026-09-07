@@ -75,7 +75,7 @@ const copy = {
     crawl: "Datenstand der Quelle",
     crawlNote: "Zeitpunkt der Datenerhebung des Anbieters – kein rechtlich wirksamer Stichtag.",
     privacy:
-      "Ergebnisse werden nur in dieser Ansicht angezeigt – keine Speicherung, keine Überschreibung extrahierter Daten.",
+      "Ergebnisse werden kurzzeitig und ausschließlich zur Bereitstellung dieses Verarbeitungsergebnisses gespeichert; extrahierte Daten werden nicht überschrieben.",
     showEvidence: "Belegebenen anzeigen",
     hideEvidence: "Belegebenen ausblenden",
     showManual: "Manuellen Quercheck anzeigen (Fallback)",
@@ -173,7 +173,7 @@ const copy = {
     crawl: "Provider crawl timestamp",
     crawlNote: "Provider data timestamp – not a legal effective date.",
     privacy:
-      "Results are shown in this view only – no storage, no overwriting of extracted data.",
+      "Results are stored briefly and only to provide this processing result; extracted data is not overwritten.",
     showEvidence: "Show evidence layers",
     hideEvidence: "Hide evidence layers",
     showManual: "Show manual cross-check (fallback)",
@@ -306,7 +306,7 @@ export function AutomaticFirmenakteCard({ data, manualFallback }: Props) {
   const state = useMemo(() => classifyAutomatic(data), [data]);
   const rows: FactRow[] = useMemo(() => buildFactRows(data), [data]);
   const corrections = rows.filter((r) => r.corrected);
-  const crawledAt = formatTimestamp(data.source_snapshot?.retrieved_at, lang);
+  const crawledAt = formatTimestamp(data.source_snapshot?.effective_at, lang);
   const openContradiction = requiresManualReviewWarning(data);
   const showResolvedTable = state.kind === "resolved" || state.kind === "review";
 
