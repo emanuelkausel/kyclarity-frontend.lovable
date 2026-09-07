@@ -377,6 +377,10 @@ export type Database = {
           upload_lease_token: string
         }[]
       }
+      sync_extract_maintenance_vault: {
+        Args: { p_secret: string; p_url: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "user"

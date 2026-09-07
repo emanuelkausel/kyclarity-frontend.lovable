@@ -1111,4 +1111,37 @@ export const handleExtractProcess = createExtractProcessHandler(
   productionProcessDependencies(),
 );
 
-if (import.meta.main) serve(handleExtractProcess);
+/**
+ * Publishes the maintenance endpoint and the existing internal secret into
+ * Vault so the server-side cron schedules can invoke this function without the
+ * secret ever leaving the server. The value is read from the runtime
+ * environment only; it is never logged and never rotated here.
+ */
+async function syncMaintenanceVault(): Promise<void> {
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").trim();
+  const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")
+    .trim();
+  const internalSecret = (Deno.env.get("EXTRACT_INTERNAL_SECRET") ?? "").trim();
+  if (!supabaseUrl || !serviceRoleKey || !internalSecret) return;
+  try {
+    const { data, error } = await createClient<Database>(
+      supabaseUrl,
+      serviceRoleKey,
+    ).rpc("sync_extract_maintenance_vault", {
+      p_url: `${
+        supabaseUrl.replace(/\/+$/, "")
+      }/functions/v1/extract-process`,
+      p_secret: internalSecret,
+    });
+    if (error || data !== true) {
+      console.warn("Maintenance vault sync did not complete");
+    }
+  } catch {
+    console.warn("Maintenance vault sync failed");
+  }
+}
+
+if (import.meta.main) {
+  void syncMaintenanceVault();
+  serve(handleExtractProcess);
+}
