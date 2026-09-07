@@ -108,8 +108,8 @@ export type Database = {
           payload_scrubbed_at: string | null
           result: Json | null
           retry_count: number
-          status: string
           start_dispatch_claimed_at: string | null
+          status: string
           updated_at: string
           upload_completed_at: string | null
           upload_lease_expires_at: string | null
@@ -134,8 +134,8 @@ export type Database = {
           payload_scrubbed_at?: string | null
           result?: Json | null
           retry_count?: number
-          status?: string
           start_dispatch_claimed_at?: string | null
+          status?: string
           updated_at?: string
           upload_completed_at?: string | null
           upload_lease_expires_at?: string | null
@@ -160,8 +160,8 @@ export type Database = {
           payload_scrubbed_at?: string | null
           result?: Json | null
           retry_count?: number
-          status?: string
           start_dispatch_claimed_at?: string | null
+          status?: string
           updated_at?: string
           upload_completed_at?: string | null
           upload_lease_expires_at?: string | null
@@ -259,7 +259,7 @@ export type Database = {
       claim_extract_job_cleanup: {
         Args: {
           p_limit?: number
-          p_preferred_job_id?: string | null
+          p_preferred_job_id?: string
           p_worker_id: string
         }
         Returns: {
@@ -273,19 +273,19 @@ export type Database = {
       claim_extract_jobs_for_reconciliation: {
         Args: { p_limit?: number }
         Returns: {
-          backend_dispatched_at: string | null
+          backend_dispatched_at: string
           backend_job_id: string
-          backend_last_checked_at: string | null
-          backend_terminal_at: string | null
+          backend_last_checked_at: string
+          backend_terminal_at: string
           client_request_id: string
           created_at: string
-          error_code: string | null
-          error_message: string | null
+          error_code: string
+          error_message: string
           id: string
           intent_digest: string
           next_reconcile_at: string
-          payload_scrubbed_at: string | null
-          result: Json | null
+          payload_scrubbed_at: string
+          result: Json
           retry_count: number
           status: string
           updated_at: string
@@ -311,17 +311,30 @@ export type Database = {
         }
         Returns: boolean
       }
-      fail_extract_job_storage_cleanup: {
-        Args: {
-          p_error_code: string
-          p_job_id: string
-          p_lease_token: string
-        }
-        Returns: boolean
-      }
       expire_stale_extract_job_starts: {
         Args: { p_limit?: number }
         Returns: number
+      }
+      fail_extract_job_storage_cleanup: {
+        Args: { p_error_code: string; p_job_id: string; p_lease_token: string }
+        Returns: boolean
+      }
+      get_extract_job_ops_readiness_v2: {
+        Args: never
+        Returns: {
+          cleanup_backlog_bucket: string
+          cleanup_backlog_count: number
+          cleanup_last_status: string
+          cleanup_last_success_age_seconds: number
+          cron_active: boolean
+          cron_configured: boolean
+          operational_ready: boolean
+          predeploy_ready: boolean
+          protocol_version: string
+          reconcile_last_status: string
+          reconcile_last_success_age_seconds: number
+          vault_configured: boolean
+        }[]
       }
       has_role: {
         Args: {
@@ -330,30 +343,13 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_extract_job_payload_retained: {
-        Args: { p_job_id: string }
-        Returns: boolean
-      }
       invoke_extract_maintenance: {
         Args: { p_action: string }
         Returns: boolean
       }
-      get_extract_job_ops_readiness_v2: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          cleanup_backlog_bucket: string
-          cleanup_backlog_count: number
-          cleanup_last_status: string
-          cleanup_last_success_age_seconds: number | null
-          cron_active: boolean
-          cron_configured: boolean
-          operational_ready: boolean
-          predeploy_ready: boolean
-          protocol_version: string
-          reconcile_last_status: string
-          reconcile_last_success_age_seconds: number | null
-          vault_configured: boolean
-        }[]
+      is_extract_job_payload_retained: {
+        Args: { p_job_id: string }
+        Returns: boolean
       }
       purge_retained_extract_jobs: {
         Args: { p_limit?: number }
@@ -375,10 +371,10 @@ export type Database = {
           admitted: boolean
           created: boolean
           intent_matches: boolean
-          job_id: string | null
-          retry_after_seconds: number | null
+          job_id: string
+          retry_after_seconds: number
           upload_completed: boolean
-          upload_lease_token: string | null
+          upload_lease_token: string
         }[]
       }
     }
