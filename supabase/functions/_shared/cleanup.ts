@@ -469,7 +469,9 @@ export function createSupabaseCleanupGateway(
         "claim_extract_job_cleanup",
         {
           p_worker_id: workerId,
-          p_preferred_job_id: preferredJobId,
+          // The generated type omits the nullable variant; the SQL default is
+          // NULL, so an absent key and an explicit NULL are equivalent.
+          ...(preferredJobId ? { p_preferred_job_id: preferredJobId } : {}),
           p_limit: limit,
         },
       ).abortSignal(signal);

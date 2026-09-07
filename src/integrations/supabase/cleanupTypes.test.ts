@@ -78,7 +78,7 @@ type _RecordMaintenanceSignature = Assert<
 type _ReadinessSignature = Assert<
   Equal<
     Functions["get_extract_job_ops_readiness_v2"]["Args"],
-    Record<PropertyKey, never>
+    never
   >
 >;
 type _PurgeSignature = Assert<
