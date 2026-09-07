@@ -158,7 +158,11 @@ export function canonicalUploadFilename(filename: string): string {
     : "";
   const extension = /^\.[a-z0-9]{1,10}$/.test(rawExtension) ? rawExtension : "";
   const rawStem = extension ? filename.slice(0, extensionIndex) : filename;
-  const stem = rawStem
+  // Browsers may supply visually identical names in NFC or NFD. Strip only
+  // Unicode combining marks before the ASCII transport allowlist so a letter
+  // is not split into two tokens on the storage/backend path.
+  const stem = rawStem.normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
     .replace(/[^A-Za-z0-9_-]/g, "_")
     .replace(/_+/g, "_")
     .replace(/^_+|_+$/g, "") || "upload";

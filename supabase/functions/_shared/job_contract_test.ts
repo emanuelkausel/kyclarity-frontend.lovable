@@ -166,6 +166,14 @@ Deno.test("canonical upload metadata matches the pinned backend allowlist", () =
   assertEquals(canonicalUploadContentType("report.exe", ""), "");
   assertEquals(canonicalUploadFilename('quo"te.pdf'), "quo_te.pdf");
   assertEquals(
+    canonicalUploadFilename("Synthetic Errichtungserkla\u0308rung.pdf"),
+    "Synthetic_Errichtungserklarung.pdf",
+  );
+  assertEquals(
+    canonicalUploadFilename("Synthetic Errichtungserklärung.pdf"),
+    "Synthetic_Errichtungserklarung.pdf",
+  );
+  assertEquals(
     canonicalUploadFilename(`${"a".repeat(180)}.pdf`),
     `${"a".repeat(176)}.pdf`,
   );

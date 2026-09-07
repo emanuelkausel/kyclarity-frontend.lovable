@@ -25,6 +25,7 @@ const activeTarget: CanonicalTarget = {
   graph: null,
   registrySubject: null,
   registryCheck: null,
+  aiDocumentReview: null,
   quality: null,
   raw: null,
 };
@@ -66,6 +67,7 @@ const historicalDocument: CanonicalDocument = {
   targetScopeIds: ["synthetic-active-scope-1"],
   quality: null,
   processingErrors: [],
+  aiDocumentReview: null,
   raw: {
     source_document_id: "synthetic-history-document-1",
     source_file: "synthetic-formation-record.pdf",
@@ -103,6 +105,7 @@ const currentDocument: CanonicalDocument = {
   targetScopeIds: ["synthetic-active-scope-1"],
   quality: null,
   processingErrors: [],
+  aiDocumentReview: null,
   raw: {
     source_document_id: "synthetic-current-document-1",
     source_file: "synthetic-current-register.pdf",

@@ -35,47 +35,49 @@ type Lang = "en" | "de";
 
 const copy = {
   de: {
-    title: "Automatischer Firmenakte-Abgleich",
+    title: "Target-lokaler Firmenakte-Abgleich",
     source: "Firmenakte – kommerzielle externe Datenquelle",
     intro:
-      "Der Abgleich wurde automatisch als Teil der Dokumentenanalyse durchgeführt. Es werden keine weiteren Abfragen ausgelöst.",
-    resolvedTitle: "Geprüfte Firmendaten",
+      "Dieser Abgleich wurde automatisch für das ausgewählte Target als Teil der Dokumentenanalyse durchgeführt. Es werden keine weiteren Abfragen ausgelöst.",
+    resolvedTitle: "Abgeglichene Firmenstammdaten für dieses Target",
     resolvedNote:
-      "Ergebnis des automatischen Abgleichs zwischen Dokument und externer kommerzieller Quelle.",
+      "Für die unterstützten Stammdaten wurde genau ein passender Firmenakte-Eintrag ermittelt. Beteiligungen, UBOs und die Richtigkeit des Dokuments wurden nicht geprüft.",
     evidenceTitle: "Belegebenen",
     extracted: "Aus Dokument extrahiert",
     observed: "Von Firmenakte beobachtet (kommerzielle Quelle)",
-    resolved: "Geprüfter Wert",
+    resolved: "Im Abgleich verwendeter Stammdatenwert",
     fieldHeader: "Feld",
     correctionsTitle: "Automatisch korrigierte Werte",
     correctionNote:
-      "Automatisch aufgelöst durch die deterministische Identitätsregel. Der Wert aus dem Dokument bleibt als Beleg erhalten und wird nicht überschrieben.",
-    badgeConfirmed: "Bestätigt",
+      "Durch die deterministische Abgleichsregel ausgewählt. Der Wert aus dem Dokument bleibt separat als Beleg sichtbar und wird nicht überschrieben.",
+    badgeConfirmed: "Übereinstimmend",
     badgeCorrected: "Korrigiert",
     badgeNormalized: "Normalisiert",
     badgeDivergent: "Abweichung",
     badgeOneSource: "Nur eine Quelle",
     badgeOpen: "Offen",
-    notAttempted: "Für dieses Dokument wurde kein automatischer Firmenakte-Abgleich durchgeführt.",
+    notAttempted: "Für dieses Target wurde kein automatischer Firmenakte-Abgleich durchgeführt.",
     unavailableTitle: "Automatischer Abgleich nicht möglich",
     unavailableNote:
-      "Die extrahierten Dokumentdaten bleiben unverändert gültig. Es erfolgt kein automatischer erneuter Versuch.",
-    ambiguousTitle: "Unternehmen nicht eindeutig bestimmbar",
+      "Die extrahierten Dokumentdaten bleiben unverändert; dieser Abgleich trifft dazu keine zusätzliche Aussage. Es erfolgt kein automatischer erneuter Versuch.",
+    ambiguousTitle: "Kein eindeutiger Firmenakte-Eintrag",
     ambiguousNote:
-      "Es konnte kein eindeutiger Treffer bestätigt werden. Es werden keine Werte übernommen oder korrigiert.",
+      "Es konnte kein eindeutiger passender Eintrag ermittelt werden. Es werden keine Werte übernommen oder korrigiert.",
     reviewTitle: "Manuelle Prüfung empfohlen",
     reviewNote:
       "Der Abgleich hat Punkte ergeben, die eine menschliche Prüfung erfordern. Daten werden nicht überschrieben.",
-    resolvedTitleBanner: "Firmenidentität eindeutig bestätigt",
+    resolvedTitleBanner: "Eindeutiger Stammdatentreffer für dieses Target",
     contradictionNote:
       "Offene Widersprüche zwischen Dokument und externer Quelle – bitte manuell prüfen.",
-    policy: "Prüfregel",
+    policy: "Abgleichsregel",
     reasonLabel: "Begründung",
-    genericReason: "Ergebnis der automatischen Prüfung (Details liegen nicht in lesbarer Form vor).",
+    genericReason: "Ergebnis des automatischen Abgleichs (Details liegen nicht in lesbarer Form vor).",
     crawl: "Datenstand der Quelle",
     crawlNote: "Zeitpunkt der Datenerhebung des Anbieters – kein rechtlich wirksamer Stichtag.",
     privacy:
       "Ergebnisse werden kurzzeitig und ausschließlich zur Bereitstellung dieses Verarbeitungsergebnisses gespeichert; extrahierte Daten werden nicht überschrieben.",
+    scope:
+      "Prüfumfang für das ausgewählte Target: Name, Firmenbuchnummer, Rechtsform, Status und Adresse/Sitz. Keine Prüfung von Beteiligungen, UBOs oder der Richtigkeit des Dokuments.",
     showEvidence: "Belegebenen anzeigen",
     hideEvidence: "Belegebenen ausblenden",
     showManual: "Manuellen Quercheck anzeigen (Fallback)",
@@ -110,12 +112,28 @@ const copy = {
     } as Record<FailureClassification, string>,
     policies: {
       firmenakte_unique_exact_identity_v1:
-        "Eindeutige, exakte Identitätsübereinstimmung (Firmenakte)",
+        "Eindeutiger exakter Stammdatentreffer (Firmenakte)",
     } as Record<string, string>,
     reasons: {
+      automatic_check_disabled: "Der automatische Firmenakte-Abgleich ist nicht aktiviert.",
+      automatic_provider_not_selected: "Firmenakte ist nicht als automatischer Anbieter ausgewählt.",
+      provider_disabled: "Die Firmenakte-Anbindung ist deaktiviert.",
       provider_not_configured: "Die externe Quelle ist nicht konfiguriert.",
+      target_not_resolved: "Das Target wurde nicht eindeutig aufgelöst.",
+      target_id_missing: "Dem Target fehlt eine belastbare interne Zuordnung.",
+      entities_missing: "Für das Target liegen keine prüfbaren Entitäten vor.",
+      target_identity_not_unique: "Die Target-Identität ist nicht eindeutig.",
+      target_not_company: "Das Target ist kein Unternehmen.",
+      evidence_incomplete: "Die Dokumentbelege reichen für einen automatischen Abgleich nicht aus.",
+      extraction_incomplete: "Die Dokumentextraktion ist unvollständig.",
+      extraction_degraded: "Die Dokumentextraktion wurde nur eingeschränkt abgeschlossen.",
+      target_identity_ambiguous: "Die Target-Identität ist mehrdeutig.",
+      target_not_austrian: "Das Target ist kein eindeutig österreichisches Unternehmen.",
+      target_identity_weak: "Die belegte Target-Identität ist für den Abgleich zu schwach.",
+      company_identity_missing: "Es fehlen Unternehmensdaten für eine sichere Suche.",
+      company_identity_invalid: "Die Unternehmensdaten sind nicht sicher als Suchidentität verwendbar.",
       valid_fnr_identity_consistent:
-        "Gültige Firmenbuchnummer, Identität konsistent bestätigt.",
+        "Die Firmenbuchnummer bestand die konfigurierte Formatprüfung; die abgeglichenen Identitätsfelder waren konsistent.",
       direct_lookup_unavailable: "Direkte Abfrage über die Nummer war nicht verfügbar.",
       direct_lookup_identity_conflict:
         "Die direkte Abfrage ergab einen Identitätskonflikt.",
@@ -133,47 +151,49 @@ const copy = {
     } as Record<string, string>,
   },
   en: {
-    title: "Automatic Firmenakte verification",
+    title: "Target-scoped Firmenakte cross-check",
     source: "Firmenakte – commercial external data source",
     intro:
-      "This cross-check ran automatically as part of the document analysis. No further requests are triggered.",
-    resolvedTitle: "Verified company data",
+      "This cross-check ran automatically for the selected target as part of the document analysis. No further requests are triggered.",
+    resolvedTitle: "Cross-checked master data for this target",
     resolvedNote:
-      "Result of the automatic comparison between the document and the external commercial source.",
+      "One matching Firmenakte record was found for the supported master-data fields. Ownership, UBOs, and the correctness of the document were not checked.",
     evidenceTitle: "Evidence layers",
     extracted: "Extracted from document",
     observed: "Observed by Firmenakte (commercial source)",
-    resolved: "Verified value",
+    resolved: "Master-data value used by the cross-check",
     fieldHeader: "Field",
     correctionsTitle: "Automatically corrected values",
     correctionNote:
-      "Automatically resolved by the deterministic identity policy. The document value is preserved as evidence and is never overwritten.",
-    badgeConfirmed: "Confirmed",
+      "Selected by the deterministic comparison policy. The document value remains separately visible as evidence and is not overwritten.",
+    badgeConfirmed: "Matching",
     badgeCorrected: "Corrected",
     badgeNormalized: "Normalized",
     badgeDivergent: "Divergent",
     badgeOneSource: "Single source",
     badgeOpen: "Open",
-    notAttempted: "No automatic Firmenakte verification was performed for this document.",
-    unavailableTitle: "Automatic verification not possible",
+    notAttempted: "No automatic Firmenakte cross-check was performed for this target.",
+    unavailableTitle: "Automatic cross-check unavailable",
     unavailableNote:
-      "The extracted document data remains valid and unchanged. No automatic retry is performed.",
-    ambiguousTitle: "Company could not be uniquely identified",
+      "The extracted document data remains unchanged; this cross-check makes no additional claim about it. No automatic retry is performed.",
+    ambiguousTitle: "No unique Firmenakte record",
     ambiguousNote:
-      "No unique match could be confirmed. No values are adopted or corrected.",
+      "No unique matching record could be established. No values are adopted or corrected.",
     reviewTitle: "Manual review recommended",
     reviewNote:
       "The comparison raised points that require human review. Data is never overwritten.",
-    resolvedTitleBanner: "Company identity uniquely confirmed",
+    resolvedTitleBanner: "Unique master-data match for this target",
     contradictionNote:
       "Open contradictions between document and external source – please review manually.",
-    policy: "Verification policy",
+    policy: "Cross-check policy",
     reasonLabel: "Reason",
-    genericReason: "Outcome of the automatic verification (no readable detail available).",
+    genericReason: "Outcome of the automatic cross-check (no readable detail available).",
     crawl: "Provider crawl timestamp",
     crawlNote: "Provider data timestamp – not a legal effective date.",
     privacy:
       "Results are stored briefly and only to provide this processing result; extracted data is not overwritten.",
+    scope:
+      "Scope for the selected target: name, registration number, legal form, status, and address/seat. No check of ownership, UBOs, or the correctness of the document.",
     showEvidence: "Show evidence layers",
     hideEvidence: "Hide evidence layers",
     showManual: "Show manual cross-check (fallback)",
@@ -208,11 +228,28 @@ const copy = {
     } as Record<FailureClassification, string>,
     policies: {
       firmenakte_unique_exact_identity_v1:
-        "Unique exact identity match (Firmenakte)",
+        "Unique exact master-data match (Firmenakte)",
     } as Record<string, string>,
     reasons: {
+      automatic_check_disabled: "Automatic Firmenakte cross-check is not enabled.",
+      automatic_provider_not_selected: "Firmenakte is not selected as the automatic provider.",
+      provider_disabled: "The Firmenakte integration is disabled.",
       provider_not_configured: "The external source is not configured.",
-      valid_fnr_identity_consistent: "Valid registration number, identity consistently confirmed.",
+      target_not_resolved: "The target was not resolved uniquely.",
+      target_id_missing: "The target lacks a reliable internal binding.",
+      entities_missing: "No verifiable entities are available for this target.",
+      target_identity_not_unique: "The target identity is not unique.",
+      target_not_company: "The target is not a company.",
+      evidence_incomplete: "Document evidence is insufficient for an automatic check.",
+      extraction_incomplete: "Document extraction is incomplete.",
+      extraction_degraded: "Document extraction completed in degraded mode.",
+      target_identity_ambiguous: "The target identity is ambiguous.",
+      target_not_austrian: "The target is not an unambiguously Austrian company.",
+      target_identity_weak: "The documented target identity is too weak for this check.",
+      company_identity_missing: "Company data required for a safe lookup is missing.",
+      company_identity_invalid: "The company data cannot be used as a safe lookup identity.",
+      valid_fnr_identity_consistent:
+        "The registration number passed the configured format check; the compared identity fields were consistent.",
       direct_lookup_unavailable: "Direct lookup by registration number was unavailable.",
       direct_lookup_identity_conflict: "The direct lookup returned an identity conflict.",
       company_name_missing: "No company name available for the search.",
@@ -377,7 +414,7 @@ export function AutomaticFirmenakteCard({ data, manualFallback }: Props) {
             </p>
           )}
 
-          {/* Primary: resolved / verified facts */}
+          {/* Primary: cross-checked master-data fields */}
           {showResolvedTable && rows.length > 0 && (
             <div className="space-y-2">
               <h4 className="text-sm font-semibold text-foreground">{t.resolvedTitle}</h4>
@@ -516,6 +553,7 @@ export function AutomaticFirmenakteCard({ data, manualFallback }: Props) {
               </div>
             )}
             <div>{t.privacy}</div>
+            <div className="font-medium text-foreground">{t.scope}</div>
           </div>
 
           {/* Manual cross-check demoted to an explicit fallback */}

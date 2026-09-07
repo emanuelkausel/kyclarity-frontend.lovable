@@ -364,7 +364,11 @@ describe("manual Firmenakte React lifecycle", () => {
 
 describe("automatic Firmenakte provenance", () => {
   it("shows effective time and accurately describes bounded result storage", async () => {
-    const response = registryResponseWithDistinctTimestamps();
+    const response = {
+      ...registryResponseWithDistinctTimestamps(),
+      automatic_verification_attempted: true,
+      provider_request_count: 1,
+    };
     let renderer!: ReactTestRenderer;
 
     await act(async () => {
@@ -377,6 +381,15 @@ describe("automatic Firmenakte provenance", () => {
     expect(text).toContain(
       "Results are stored briefly and only to provide this processing result",
     );
+    expect(text).toContain("Target-scoped Firmenakte cross-check");
+    expect(text).toContain("for the selected target");
+    expect(text).toContain(
+      "Ownership, UBOs, and the correctness of the document were not checked",
+    );
+    expect(text).not.toContain("remains valid");
+    expect(text).not.toContain("Verified company data");
+    expect(text).not.toContain("Company identity uniquely confirmed");
+    expect(text).not.toContain("Automatic Firmenakte verification");
     renderer.unmount();
   });
 });

@@ -40,6 +40,7 @@ import type {
   RawRelationship,
   RawUboAnalysis,
   RegistryCheck,
+  AIDocumentReview,
 } from "./extractionContract";
 
 export {
@@ -117,6 +118,7 @@ export interface CanonicalTarget {
   graph: RawGraph | null;
   registrySubject: CurrentCorporateTarget["registry_subject"] | null;
   registryCheck: RegistryCheck | null;
+  aiDocumentReview: AIDocumentReview | null;
   quality: RawQuality | null;
   raw: CurrentCorporateTarget | null;
 }
@@ -138,6 +140,7 @@ export interface CanonicalDocument {
   targetScopeIds: string[];
   quality: RawQuality | null;
   processingErrors: RawProcessingError[];
+  aiDocumentReview: AIDocumentReview | null;
   raw: CurrentCorporateDocument;
 }
 
@@ -276,6 +279,7 @@ function toCanonicalTarget(
     graph: target.graph ?? null,
     registrySubject: target.registry_subject ?? null,
     registryCheck,
+    aiDocumentReview: target.ai_document_review ?? null,
     quality: target.quality ?? null,
     raw: target,
   };
@@ -299,6 +303,7 @@ function toCanonicalDocument(document: CurrentCorporateDocument): CanonicalDocum
     targetScopeIds: document.target_scope_ids ?? [],
     quality: document.quality ?? null,
     processingErrors: document.processing_errors ?? [],
+    aiDocumentReview: document.ai_document_review ?? null,
     raw: document,
   };
 }
@@ -437,7 +442,10 @@ function adaptCurrent(raw: CurrentExtraction): CanonicalExtraction {
   const other = components.other ? raw.other_result ?? null : null;
   const registryCheck = corporate?.registry_check ?? raw.registry_check ?? null;
   const targets = (corporate?.targets ?? []).map((target) =>
-    toCanonicalTarget(target, (corporate?.targets?.length ?? 0) === 1 ? registryCheck : null),
+    toCanonicalTarget(
+      target,
+      target.registry_check ?? ((corporate?.targets?.length ?? 0) === 1 ? registryCheck : null),
+    ),
   );
   const documents = (corporate?.documents ?? []).map(toCanonicalDocument);
   const dossier = toCanonicalDossier(corporate?.dossier);
@@ -520,6 +528,7 @@ function adaptLegacy(raw: LegacyExtraction): CanonicalExtraction {
       graph: corporateRaw.graph ?? null,
       registrySubject: null,
       registryCheck: corporateRaw.registry_check ?? null,
+      aiDocumentReview: null,
       quality,
       raw: null,
     } satisfies CanonicalTarget;

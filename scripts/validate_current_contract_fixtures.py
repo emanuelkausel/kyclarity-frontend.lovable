@@ -15,7 +15,7 @@ import sys
 
 # This is the reviewed, committed backend basis for the active cross-repository
 # contract and fixture validation gate.
-EXPECTED_BACKEND_BASIS_COMMIT = "7a40cfd7ac7384d8d145389faa2853b68d1166ae"
+EXPECTED_BACKEND_BASIS_COMMIT = "504be1d291fc1eaaa9e48288fcc00f7c837a1771"
 EXPECTED_FIXTURES = (
     "corporate.json",
     "identity.json",

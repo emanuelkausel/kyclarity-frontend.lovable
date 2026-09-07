@@ -20,6 +20,7 @@ import { ResultDashboard } from "@/components/ResultDashboard";
 import { ResultMetaSignals } from "@/components/ResultMetaSignals";
 import { FirmenakteCrossCheckCard } from "@/components/FirmenakteCrossCheckCard";
 import { AutomaticFirmenakteCard } from "@/components/AutomaticFirmenakteCard";
+import { AIDocumentReviewCard } from "@/components/AIDocumentReviewCard";
 
 import { ResultQualityBanner } from "@/components/ResultQualityBanner";
 import { UploadConsent } from "@/components/UploadConsent";
@@ -685,7 +686,7 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* Firmenakte verification — automatic result is the normal workflow;
+        {/* Target-scoped Firmenakte cross-check — automatic result is the normal workflow;
             the manual cross-check is only an explicit fallback. */}
         <AnimatePresence>
           {status === "success" && (automaticRegistryCheck || firmenakteTarget) && (
@@ -710,6 +711,15 @@ const Index = () => {
                   />
                 )
               )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Audit-only second pass, scoped to the selected target. */}
+        <AnimatePresence>
+          {status === "success" && activeTarget?.aiDocumentReview && (
+            <motion.div {...fadeUp} className="mb-8">
+              <AIDocumentReviewCard review={activeTarget.aiDocumentReview} />
             </motion.div>
           )}
         </AnimatePresence>

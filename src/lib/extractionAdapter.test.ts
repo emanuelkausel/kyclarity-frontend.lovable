@@ -16,13 +16,17 @@ import {
   validatedExtractionExport,
   type CanonicalExtraction,
 } from "./extractionAdapter";
-import { isSubstantiveCurrentComponent } from "./extractionContract";
+import {
+  AIDocumentReviewSchema,
+  CorporateResultSchema,
+  isSubstantiveCurrentComponent,
+} from "./extractionContract";
 
 /*
  * Every positive Current/public payload in this file comes directly from the
  * JSON fixtures above. scripts/validate_current_contract_fixtures.py proves
  * those files with ExtractionResultContract.model_validate_json at backend commit
- * 7a40cfd7ac7384d8d145389faa2853b68d1166ae.
+ * 504be1d291fc1eaaa9e48288fcc00f7c837a1771.
  *
  * Inline positive payloads below are deliberately Legacy-only. Invalid Current
  * cases are mutations of one of the backend-validated fixtures.
@@ -106,6 +110,7 @@ function correctnessV2MultiTargetFixture(): JsonRecord {
   const corporate = asRecord(payload.corporate_result);
   const firstTarget = asRecord((corporate.targets as unknown[])[0]);
   const firstDocument = asRecord((corporate.documents as unknown[])[0]);
+  firstTarget.registry_check = clone(corporate.registry_check);
   const secondTarget = replaceSyntheticFixtureValues(clone(firstTarget), [
     ["document-synthetic-corporate-1", "document-synthetic-corporate-2"],
     ["corporate-company-synthetic-target-1", "corporate-company-synthetic-target-2"],
@@ -224,6 +229,8 @@ function correctnessV2MultiTargetFixture(): JsonRecord {
     result_counts: { complete: 1, partial: 1, review: 0, failed: 0 },
     confidence_counts: { high: 1, medium: 1, low: 0, unknown: 0 },
   });
+  corporate.registry_check = null;
+  payload.registry_check = null;
 
   for (const field of [
     "entities",
@@ -657,6 +664,10 @@ describe("Current variant preservation", () => {
       targetEntityId: "corporate-company-synthetic-target-2",
       resultStatus: "partial",
     });
+    expect(model.targets[0].registryCheck).not.toBeNull();
+    expect(model.targets[1].registryCheck).not.toBeNull();
+    expect(model.registryCheck).toBeNull();
+    expect(corporate.registry_check).toBeNull();
     expect(model.targets[1].uboAnalysis).toMatchObject({
       ubo_resolution_status: "partial",
       direct_ownership_layer_complete: false,
@@ -764,6 +775,210 @@ describe("Current variant preservation", () => {
     });
     expect(registry.extracted_facts).toEqual(registry.registry_observations);
     expect(registry.resolved_verified_facts).toEqual(registry.registry_observations);
+  });
+
+  it("adapts target-local registry and AI document reviews", () => {
+    const payload = correctnessV2CorporateFixture() as unknown as CorporateFixture;
+    const corporate = asRecord(payload.corporate_result);
+    const rootTarget = asRecord((payload.targets as unknown[])[0]);
+    const corporateTarget = asRecord((corporate.targets as unknown[])[0]);
+    const rootDocument = asRecord((payload.documents as unknown[])[0]);
+    const corporateDocument = asRecord((corporate.documents as unknown[])[0]);
+    const registry = clone(corporate.registry_check);
+    const review = {
+      method: "openai_document_review_v1",
+      execution_status: "completed",
+      outcome: "attention_required",
+      sources: [{
+        source_document_id: "document-synthetic-corporate-1",
+        reviewed_pages: [1],
+      }],
+      findings: [{
+        fact_category: "registration_number",
+        review_result: "potential_missing_fact",
+        source_document_id: "document-synthetic-corporate-1",
+        page_number: 1,
+        extracted_fact_path: "entities",
+        summary: "A synthetic identifier may be missing.",
+      }],
+      reason: null,
+    };
+    for (const target of [rootTarget, corporateTarget]) {
+      target.registry_check = clone(registry);
+      target.ai_document_review = clone(review);
+    }
+    for (const document of [rootDocument, corporateDocument]) {
+      document.ai_document_review = clone(review);
+    }
+
+    const adapted = adaptExtraction(payload);
+
+    expect(adapted.ok).toBe(true);
+    if (!adapted.ok) return;
+    expect(adapted.model.targets[0].registryCheck).toEqual(registry);
+    expect(adapted.model.targets[0].aiDocumentReview).toEqual(review);
+    expect(adapted.model.documents[0].aiDocumentReview).toEqual(review);
+  });
+
+  it("rejects AI reviews outside the target source scope", () => {
+    const payload = correctnessV2CorporateFixture() as unknown as CorporateFixture;
+    const corporate = asRecord(payload.corporate_result);
+    for (const target of [
+      asRecord((payload.targets as unknown[])[0]),
+      asRecord((corporate.targets as unknown[])[0]),
+    ]) {
+      target.ai_document_review = {
+        method: "openai_document_review_v1",
+        execution_status: "completed",
+        outcome: "no_supported_discrepancy",
+        sources: [{ source_document_id: "document-outside-target", reviewed_pages: [1] }],
+        findings: [],
+        reason: null,
+      };
+    }
+
+    expect(adaptExtraction(payload)).toMatchObject({
+      ok: false,
+      code: "incompatible_result",
+    });
+  });
+
+  it("matches the backend AI document-review state matrix", () => {
+    const reviewedSource = {
+      source_document_id: "document-synthetic-corporate-1",
+      reviewed_pages: [1],
+    };
+    const completed = {
+      method: "openai_document_review_v1",
+      execution_status: "completed",
+      outcome: "no_supported_discrepancy",
+      sources: [reviewedSource],
+      findings: [],
+      reason: null,
+    };
+    const accepted = [
+      completed,
+      { ...completed, outcome: "inconclusive" },
+      {
+        ...completed,
+        execution_status: "partial",
+        outcome: "inconclusive",
+        reason: "partial_document_reviews",
+      },
+      {
+        ...completed,
+        execution_status: "not_executed",
+        outcome: "inconclusive",
+        sources: [{ ...reviewedSource, reviewed_pages: [] }],
+        reason: "disabled",
+      },
+    ];
+    for (const state of accepted) {
+      expect(AIDocumentReviewSchema.safeParse(state).success).toBe(true);
+    }
+
+    const finding = {
+      fact_category: "role",
+      review_result: "potential_missing_fact",
+      source_document_id: reviewedSource.source_document_id,
+      page_number: 1,
+      extracted_fact_path: null,
+      summary: "A synthetic role may be missing.",
+    };
+    const rejected = [
+      { ...completed, sources: [{ ...reviewedSource, source_document_id: "" }] },
+      {
+        ...completed,
+        outcome: "attention_required",
+        findings: [{ ...finding, source_document_id: "" }],
+      },
+      { ...completed, sources: [{ ...reviewedSource, reviewed_pages: [] }] },
+      {
+        ...completed,
+        execution_status: "partial",
+        outcome: "inconclusive",
+        sources: [{ ...reviewedSource, reviewed_pages: [] }],
+        reason: "partial_document_reviews",
+      },
+      {
+        ...completed,
+        execution_status: "partial",
+        reason: "partial_document_reviews",
+      },
+      {
+        ...completed,
+        execution_status: "not_executed",
+        outcome: "attention_required",
+        findings: [finding],
+        reason: "disabled",
+      },
+      {
+        ...completed,
+        outcome: "attention_required",
+        findings: [{ ...finding, page_number: 2 }],
+      },
+      {
+        ...completed,
+        outcome: "attention_required",
+        findings: [{ ...finding, extracted_fact_path: "provider.private_value" }],
+      },
+    ];
+    for (const state of rejected) {
+      expect(AIDocumentReviewSchema.safeParse(state).success).toBe(false);
+    }
+  });
+
+  it("enforces target-local registry checks for multi-target dossiers", () => {
+    const payload = correctnessV2MultiTargetFixture();
+    const corporate = asRecord(payload.corporate_result);
+    corporate.registry_check = clone(
+      asRecord((corporate.targets as unknown[])[0]).registry_check,
+    );
+
+    const result = CorporateResultSchema.safeParse(corporate);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.message)).toContain(
+        "multi-target or unresolved dossiers must keep registry checks target-scoped",
+      );
+    }
+  });
+
+  it("requires a single-target global registry check to mirror its target", () => {
+    const payload = correctnessV2CorporateFixture();
+    const corporate = asRecord(payload.corporate_result);
+    const target = asRecord((corporate.targets as unknown[])[0]);
+    target.registry_check = clone(corporate.registry_check);
+    asRecord(target.registry_check).notes = ["Synthetic target-only note"];
+
+    const result = CorporateResultSchema.safeParse(corporate);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.message)).toContain(
+        "single-target global registry_check must mirror its target registry_check",
+      );
+    }
+  });
+
+  it("forbids a global registry check when a single target has unresolved documents", () => {
+    const payload = correctnessV2CorporateFixture();
+    const corporate = asRecord(payload.corporate_result);
+    const target = asRecord((corporate.targets as unknown[])[0]);
+    target.registry_check = clone(corporate.registry_check);
+    asRecord(corporate.dossier).unresolved_source_document_ids = [
+      "document-synthetic-corporate-1",
+    ];
+
+    const result = CorporateResultSchema.safeParse(corporate);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.message)).toContain(
+        "multi-target or unresolved dossiers must keep registry checks target-scoped",
+      );
+    }
   });
 
   it("rejects a pre-materialized null in every central Registry FactLayer boundary", () => {

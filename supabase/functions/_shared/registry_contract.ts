@@ -104,7 +104,23 @@ export const RESOLUTION_POLICY_ID =
   "firmenakte_unique_exact_identity_v1" as const;
 export type ResolutionPolicyId = typeof RESOLUTION_POLICY_ID;
 export type ResolutionReason =
+  | "automatic_check_disabled"
+  | "automatic_provider_not_selected"
+  | "provider_disabled"
   | "provider_not_configured"
+  | "target_not_resolved"
+  | "target_id_missing"
+  | "entities_missing"
+  | "target_identity_not_unique"
+  | "target_not_company"
+  | "evidence_incomplete"
+  | "extraction_incomplete"
+  | "extraction_degraded"
+  | "target_identity_ambiguous"
+  | "target_not_austrian"
+  | "target_identity_weak"
+  | "company_identity_missing"
+  | "company_identity_invalid"
   | "valid_fnr_identity_consistent"
   | "direct_lookup_unavailable"
   | "direct_lookup_identity_conflict"
@@ -363,7 +379,23 @@ const ESCALATIONS = new Set<unknown>([
   "unresolved",
 ]);
 const RESOLUTION_REASONS = new Set<unknown>([
+  "automatic_check_disabled",
+  "automatic_provider_not_selected",
+  "provider_disabled",
   "provider_not_configured",
+  "target_not_resolved",
+  "target_id_missing",
+  "entities_missing",
+  "target_identity_not_unique",
+  "target_not_company",
+  "evidence_incomplete",
+  "extraction_incomplete",
+  "extraction_degraded",
+  "target_identity_ambiguous",
+  "target_not_austrian",
+  "target_identity_weak",
+  "company_identity_missing",
+  "company_identity_invalid",
   "valid_fnr_identity_consistent",
   "direct_lookup_unavailable",
   "direct_lookup_identity_conflict",

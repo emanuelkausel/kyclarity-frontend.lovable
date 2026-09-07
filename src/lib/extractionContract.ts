@@ -16,7 +16,7 @@ import {
 
 /*
  * Closed frontend representation of the public extraction DTOs in
- * kyclarity-backend@7a40cfd7ac7384d8d145389faa2853b68d1166ae.
+ * kyclarity-backend@504be1d291fc1eaaa9e48288fcc00f7c837a1771.
  *
  * Backend source of truth:
  *   api/response_schemas.py
@@ -776,6 +776,132 @@ export const RegistryCheckSchema = z.union([
   LegacyRegistryCheckSchema,
 ]);
 
+export const AIReviewFindingSchema = closed({
+  fact_category: z.enum([
+    "document_type",
+    "date_binding",
+    "person_or_shareholder",
+    "ownership_or_contribution",
+    "capital_or_payment",
+    "registration_number",
+    "role",
+  ]),
+  review_result: z.enum([
+    "potential_missing_fact",
+    "potential_mismatch",
+    "insufficient_evidence",
+  ]),
+  source_document_id: z.string().min(1).max(300),
+  page_number: z.number().int().min(1),
+  extracted_fact_path: z.enum([
+    "document_class",
+    "issued_at",
+    "as_of_date",
+    "registration_date",
+    "is_historical",
+    "freshness_status",
+    "entities",
+    "entities.name",
+    "entities.registration_number",
+    "entities.legal_form",
+    "entities.registered_seat",
+    "entities.share_capital",
+    "relationships",
+    "relationships.type",
+    "relationships.ownership_percent",
+    "relationships.ownership_amount",
+    "relationships.paid_amount",
+    "graph.target_entity_id",
+    "graph.target_resolution_status",
+    "quality.ambiguity_flags",
+  ]).nullable(),
+  summary: z.string().min(1).max(400),
+});
+
+export const AIReviewSourceSchema = closed({
+  source_document_id: z.string().min(1).max(300),
+  reviewed_pages: z.array(z.number().int().min(1)),
+});
+
+const AIDocumentReviewBaseSchema = closed({
+  method: z.literal("openai_document_review_v1"),
+  execution_status: z.enum(["completed", "partial", "not_executed", "failed"]),
+  outcome: z.enum([
+    "no_supported_discrepancy",
+    "attention_required",
+    "inconclusive",
+  ]),
+  sources: z.array(AIReviewSourceSchema),
+  findings: z.array(AIReviewFindingSchema),
+  reason: z.enum([
+    "disabled",
+    "job_review_budget_exhausted",
+    "extraction_incomplete",
+    "no_safe_relevant_text",
+    "upstream_unavailable",
+    "privacy_guard",
+    "invalid_upstream_response",
+    "partial_document_reviews",
+  ]).nullable(),
+});
+
+export const AIDocumentReviewSchema = AIDocumentReviewBaseSchema.superRefine(
+  (value, context) => {
+    const incomplete = value.execution_status !== "completed";
+    if (incomplete !== (value.reason != null)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reason"],
+        message: "AI document review status and reason must agree",
+      });
+    }
+    if (["not_executed", "failed"].includes(value.execution_status) &&
+      value.outcome !== "inconclusive") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["outcome"],
+        message: "non-executed AI document review must be inconclusive",
+      });
+    }
+    if (value.execution_status === "partial" &&
+      value.outcome === "no_supported_discrepancy") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["outcome"],
+        message: "partial AI document review cannot report no discrepancy",
+      });
+    }
+    if ((value.outcome === "attention_required") !== (value.findings.length > 0)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["findings"],
+        message: "AI document review findings and outcome must agree",
+      });
+    }
+    const pages = new Set(
+      value.sources.flatMap((source) =>
+        source.reviewed_pages.map((page) => `${source.source_document_id}\u0000${page}`)
+      ),
+    );
+    if (["completed", "partial"].includes(value.execution_status) && pages.size === 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["sources"],
+        message: "completed or partial AI document review requires a reviewed page",
+      });
+    }
+    for (const [index, finding] of value.findings.entries()) {
+      if (!pages.has(`${finding.source_document_id}\u0000${finding.page_number}`)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["findings", index, "source_document_id"],
+          message: "AI document finding must reference a reviewed source page",
+        });
+      }
+    }
+  },
+);
+
 /* -------------------------- result component DTOs ------------------------- */
 
 export const CorporateTargetAliasSchema = closed({
@@ -794,6 +920,8 @@ const CorporateTargetBaseSchema = closed({
   ubo_analysis: CurrentUboAnalysisSchema.optional(),
   quality: CurrentQualitySchema.optional(),
   registry_subject: RegistrySubjectSchema.nullable().optional(),
+  registry_check: CurrentRegistryCheckSchema.nullable().optional(),
+  ai_document_review: AIDocumentReviewSchema.nullable().optional(),
   result_status: z.enum(["complete", "partial", "review", "failed"]).nullable().optional(),
 });
 
@@ -816,6 +944,36 @@ export const CorporateTargetSchema = CorporateTargetBaseSchema.superRefine(
     const ownershipChainIncomplete = hasOwnershipBasis &&
       uboFieldSupplied("ultimate_ownership_chain_complete") &&
       ubo.ultimate_ownership_chain_complete !== true;
+    if (value.ai_document_review) {
+      const allowedSources = new Set(value.source_document_ids ?? []);
+      for (const [index, source] of value.ai_document_review.sources.entries()) {
+        if (!allowedSources.has(source.source_document_id)) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["ai_document_review", "sources", index, "source_document_id"],
+            message: "target AI review must reference a target source document",
+          });
+        }
+      }
+    }
+    if (value.registry_check) {
+      const parsed = parseRegistryCheckPayload(value.registry_check);
+      const response = parsed?.contract_version === REGISTRY_CONTRACT_CURRENT
+        ? parsed.response
+        : null;
+      const sourceIds = value.source_document_ids ?? [];
+      const expectedSource = sourceIds.length === 1 ? sourceIds[0] : null;
+      if (!value.target_scope_id || !response ||
+        response.requested_target_entity_id !== value.target_scope_id ||
+        response.requested_source_document_id !== expectedSource ||
+        response.scope_binding_status !== "server_bound") {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["registry_check"],
+          message: "target registry check must match the server-bound target scope",
+        });
+      }
+    }
     if (!(resolutionIncomplete || unresolvedUpstream || ownershipChainIncomplete)) return;
 
     if (Object.prototype.hasOwnProperty.call(value, "result_status") &&
@@ -869,11 +1027,21 @@ const CorporateDocumentBaseSchema = closed({
   target_scope_ids: z.array(z.string()).optional(),
   quality: CurrentQualitySchema.nullable().optional(),
   processing_errors: z.array(ProcessingErrorSchema).optional(),
+  ai_document_review: AIDocumentReviewSchema.nullable().optional(),
 });
 
 export const CorporateDocumentSchema = CorporateDocumentBaseSchema.superRefine(
   (value, context) => {
     const supplied = (field: string) => Object.prototype.hasOwnProperty.call(value, field);
+    for (const [index, source] of (value.ai_document_review?.sources ?? []).entries()) {
+      if (source.source_document_id !== value.source_document_id) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ai_document_review", "sources", index, "source_document_id"],
+          message: "document AI review must reference its own source document",
+        });
+      }
+    }
     const classIsFormation = value.document_class === "formation_deed";
     const kindIsFormation = value.document_kind === "formation_deed";
     if (supplied("document_class") && supplied("document_kind") &&
@@ -1533,6 +1701,30 @@ function validateCorporateResult(
       addIssue(context, [...basePath, "documents", index, "target_scope_ids"], "document target scopes must match reciprocal targets in stable order");
     }
   });
+
+  if (targets.length > 0) {
+    const unresolvedDocumentIds = corporate.dossier?.unresolved_source_document_ids ?? [];
+    const isGloballyUnambiguous = targets.length === 1 && unresolvedDocumentIds.length === 0;
+    if (!isGloballyUnambiguous && corporate.registry_check != null) {
+      addIssue(
+        context,
+        [...basePath, "registry_check"],
+        "multi-target or unresolved dossiers must keep registry checks target-scoped",
+      );
+    }
+    const targetRegistryCheck = targets[0].registry_check;
+    if (
+      isGloballyUnambiguous &&
+      targetRegistryCheck != null &&
+      !backendMirrorEqual("registry_check", corporate.registry_check, targetRegistryCheck)
+    ) {
+      addIssue(
+        context,
+        [...basePath, "registry_check"],
+        "single-target global registry_check must mirror its target registry_check",
+      );
+    }
+  }
 
   (graph.target_candidates ?? []).forEach((candidate, index) => {
     const path = [...basePath, "graph", "target_candidates", index];
@@ -2765,5 +2957,6 @@ export type CurrentCorporateResult = z.infer<typeof CorporateResultSchema>;
 export type CurrentCorporateTarget = z.infer<typeof CorporateTargetSchema>;
 export type CurrentCorporateDocument = z.infer<typeof CorporateDocumentSchema>;
 export type CurrentCorporateDossier = z.infer<typeof CorporateDossierSchema>;
+export type AIDocumentReview = z.infer<typeof AIDocumentReviewSchema>;
 export type CurrentIdentityResult = z.infer<typeof IdentityResultSchema>;
 export type CurrentOtherResult = z.infer<typeof OtherResultSchema>;
