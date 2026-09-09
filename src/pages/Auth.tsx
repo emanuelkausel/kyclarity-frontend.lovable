@@ -64,6 +64,35 @@ const Auth = () => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    try {
+      emailSchema.parse(loginEmail);
+    } catch {
+      toast.error(
+        de
+          ? "Bitte gib zuerst deine E-Mail-Adresse ein."
+          : "Please enter your email address first.",
+      );
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(loginEmail, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success(
+        de
+          ? "E-Mail zum Zurücksetzen gesendet – bitte Postfach prüfen."
+          : "Reset email sent – please check your inbox.",
+      );
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, de ? "Zurücksetzen fehlgeschlagen" : "Reset failed"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!signupConsent) {
