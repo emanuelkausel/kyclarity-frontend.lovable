@@ -40,8 +40,17 @@ function getStepStates(status: ProcessingStatus, phase?: AnalysisPhase): StepSta
 }
 
 export const ProgressStepper = ({ status, phase, message }: ProgressStepperProps) => {
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const de = language === "de";
+
+  // Phase hints are derived at render time so they always match the current UI language.
+  const phaseMessage =
+    phase === "uploading" ? t.status.uploading :
+    phase === "queued" ? t.status.queued :
+    phase === "processing" ? t.status.extracting :
+    undefined;
+  const displayMessage =
+    message ?? (status === "analyzing" || status === "status_unknown" ? phaseMessage : undefined);
 
   const steps: Step[] = [
     { id: "upload", label: de ? "Upload" : "Upload", icon: Upload },
@@ -106,12 +115,12 @@ export const ProgressStepper = ({ status, phase, message }: ProgressStepperProps
           );
         })}
       </div>
-      {message && (
+      {displayMessage && (
         <p
           className="mt-3 text-center text-sm text-muted-foreground"
           role={status === "status_unknown" ? "status" : undefined}
         >
-          {message}
+          {displayMessage}
         </p>
       )}
     </motion.div>
