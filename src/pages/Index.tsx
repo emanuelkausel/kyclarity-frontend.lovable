@@ -212,20 +212,11 @@ const Index = () => {
     });
   };
 
+  // Phase hints are derived in ProgressStepper from the current language, so
+  // this callback only tracks the phase itself and never stores text.
   const handlePhaseChange = useCallback((phase: AnalysisPhase) => {
     setCurrentPhase(phase);
-    switch (phase) {
-      case "uploading":
-        setStatusMessage(t.status.uploading);
-        break;
-      case "queued":
-        setStatusMessage(t.status.queued);
-        break;
-      case "processing":
-        setStatusMessage(t.status.extracting);
-        break;
-    }
-  }, [t.status.extracting, t.status.queued, t.status.uploading]);
+  }, []);
 
   const acceptExtractionResult = useCallback((result: Awaited<ReturnType<typeof extractDocuments>>) => {
     setModel(result.model);
@@ -261,14 +252,6 @@ const Index = () => {
   acceptExtractionResultRef.current = acceptExtractionResult;
   const acceptExtractionErrorRef = useRef(acceptExtractionError);
   acceptExtractionErrorRef.current = acceptExtractionError;
-  const resumeStatusTextRef = useRef({
-    queued: t.status.queued,
-    uploading: t.status.uploading,
-  });
-  resumeStatusTextRef.current = {
-    queued: t.status.queued,
-    uploading: t.status.uploading,
-  };
 
   // Auth is resolved before reading the account-bound reference. A reload or
   // a newly opened tab therefore resumes only the matching owner's job.
@@ -295,11 +278,6 @@ const Index = () => {
     observationControllerRef.current = controller;
     setStatus("analyzing");
     setCurrentPhase(reference.jobId ? "queued" : "uploading");
-    setStatusMessage(
-      reference.jobId
-        ? resumeStatusTextRef.current.queued
-        : resumeStatusTextRef.current.uploading,
-    );
     setError(null);
     void resumeExtractDocuments(
       (phase) => handlePhaseChangeRef.current(phase),
@@ -775,13 +753,13 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* JSON Output — validated raw contract only */}
-        <motion.div {...fadeUp}>
-          <JsonOutput
-            data={validatedRaw}
-            isProcessing={status === "analyzing" || status === "status_unknown"}
-          />
-        </motion.div>
+        {/* JSON Output — validated raw contract only; hidden while processing
+            so no decorative placeholder window is shown. */}
+        {status !== "analyzing" && status !== "status_unknown" && (
+          <motion.div {...fadeUp}>
+            <JsonOutput data={validatedRaw} isProcessing={false} />
+          </motion.div>
+        )}
 
 
         {/* Features */}
