@@ -170,6 +170,14 @@ const Auth = () => {
                 <Button type="submit" className="w-full" disabled={submitting}>
                   {submitting ? "..." : de ? "Anmelden" : "Sign in"}
                 </Button>
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={submitting}
+                  className="w-full text-center text-xs text-muted-foreground underline hover:text-foreground"
+                >
+                  {de ? "Passwort vergessen?" : "Forgot password?"}
+                </button>
               </form>
             </TabsContent>
 
