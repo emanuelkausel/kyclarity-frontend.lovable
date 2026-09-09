@@ -64,6 +64,35 @@ const Auth = () => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    try {
+      emailSchema.parse(loginEmail);
+    } catch {
+      toast.error(
+        de
+          ? "Bitte gib zuerst deine E-Mail-Adresse ein."
+          : "Please enter your email address first.",
+      );
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(loginEmail, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success(
+        de
+          ? "E-Mail zum Zurücksetzen gesendet – bitte Postfach prüfen."
+          : "Reset email sent – please check your inbox.",
+      );
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, de ? "Zurücksetzen fehlgeschlagen" : "Reset failed"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!signupConsent) {
@@ -141,6 +170,14 @@ const Auth = () => {
                 <Button type="submit" className="w-full" disabled={submitting}>
                   {submitting ? "..." : de ? "Anmelden" : "Sign in"}
                 </Button>
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={submitting}
+                  className="w-full text-center text-xs text-muted-foreground underline hover:text-foreground"
+                >
+                  {de ? "Passwort vergessen?" : "Forgot password?"}
+                </button>
               </form>
             </TabsContent>
 
