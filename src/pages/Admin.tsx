@@ -83,7 +83,15 @@ const Admin = () => {
     const lines = [header.join(",")];
     rows.forEach((r) => {
       const vals = [r.email, r.full_name || "", r.company || "", r.roles.join("|"), r.created_at];
-      lines.push(vals.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","));
+      lines.push(
+        vals
+          .map((v) => {
+            let s = String(v);
+            if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+            return `"${s.replace(/"/g, '""')}"`;
+          })
+          .join(","),
+      );
     });
     const blob = new Blob([lines.join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
