@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
 import type { CanonicalDocument, CanonicalTarget } from "@/lib/extractionAdapter";
-import { getNextSteps, resolveEvidenceSource, summarizeTarget } from "@/lib/resultSummary";
+import { describeDocument, getNextSteps, resolveEvidenceSource, summarizeTarget, targetStatus } from "@/lib/resultSummary";
+import { isSuspectAddress, localizeCountry } from "@/lib/resultLabels";
+import { ProcessedSummary } from "./ProcessedSummary";
 import { NextStepsCard, ParticipationList, TargetOverview } from "./ResultOverview";
 
 afterEach(() => {
@@ -210,5 +212,54 @@ describe("several open parent companies", () => {
     const step = getNextSteps(t, "de")[0];
     expect(step).toContain("Alpha Test GmbH");
     expect(step).toContain("Beta Test GmbH");
+  });
+});
+
+describe("company picker status", () => {
+  it("counts open ownership chains", () => {
+    expect(targetStatus(partialChain, "de")).toEqual({ label: "2 Eigentümerketten offen", tone: "open" });
+  });
+  it("flags open shares for liability-only KG partners", () => {
+    expect(targetStatus(kg, "de").label).toBe("Beteiligungsquoten offen");
+  });
+  it("says complete only when everything is evidenced and quality is normal", () => {
+    expect(targetStatus(gmbh, "de")).toEqual({ label: "Vollständig belegt", tone: "complete" });
+    const low = { ...gmbh, quality: { confidence: "low" } } as CanonicalTarget;
+    expect(targetStatus(low, "de").tone).toBe("review");
+  });
+  it("picker rows show the short status, not the long sentence", () => {
+    renderDe(<TargetOverview targets={[gmbh, partialChain]} onOpen={() => {}} />);
+    expect(screen.getAllByTestId("target-status").map((n) => n.textContent)).toEqual(["Vollständig belegt", "2 Eigentümerketten offen"]);
+    expect(document.body.textContent).not.toContain("Clarify");
+  });
+});
+
+describe("labels and addresses", () => {
+  it("localizes the English register source label in German only for display", () => {
+    const d = { sourceDocumentId: "d", sourceFile: null, sourceLabel: "Austrian commercial register excerpt", asOfDate: null } as unknown as CanonicalDocument;
+    expect(describeDocument(d, "de")).toBe("Firmenbuchauszug (Österreich)");
+    expect(describeDocument(d, "en")).toBe("Austrian commercial register excerpt");
+    expect(d.sourceLabel).toBe("Austrian commercial register excerpt");
+  });
+  it("localizes known countries and keeps unknown ones", () => {
+    expect(localizeCountry("Austria", "de")).toBe("Österreich");
+    expect(localizeCountry("Narnia", "de")).toBe("Narnia");
+  });
+  it("flags a leading fragment like 'T, Schreibergasse' without changing it", () => {
+    expect(isSuspectAddress("T, Schreibergasse, 1/2/3 1230 Wien")).toBe(true);
+    expect(isSuspectAddress("Lorettostraße 26, 6060 Hall in Tirol")).toBe(false);
+  });
+});
+
+describe("processed summary", () => {
+  it("shows the true upload count with file list and new analysis", () => {
+    const files = Array.from({ length: 5 }, (_, i) => new File(["x"], `doc-${i}.pdf`, { type: "application/pdf" }));
+    const onNew = vi.fn();
+    renderDe(<ProcessedSummary files={files} documentCount={7} imported={false} onNewAnalysis={onNew} />);
+    expect(screen.getByText("5 Dokumente verarbeitet")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Dateien/ }));
+    expect(screen.getByText("doc-4.pdf")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Neue Analyse/ }));
+    expect(onNew).toHaveBeenCalled();
   });
 });

@@ -13,9 +13,10 @@ interface UploadEntryProps {
   isProcessing: boolean;
   estimatedSeconds: number;
   onFilesSelected: (files: File[]) => void;
+  compact?: boolean;
 }
 
-export function UploadEntry({ authenticated, loading, isProcessing, estimatedSeconds, onFilesSelected }: UploadEntryProps) {
+export function UploadEntry({ authenticated, loading, isProcessing, estimatedSeconds, onFilesSelected, compact = false }: UploadEntryProps) {
   const { language } = useLanguage();
   const de = language === "de";
   const locked = loading || !authenticated;
@@ -62,6 +63,7 @@ export function UploadEntry({ authenticated, loading, isProcessing, estimatedSec
           isProcessing={isProcessing}
           disabled={isProcessing}
           estimatedSeconds={estimatedSeconds}
+          compact={compact}
         />
       )}
     </section>

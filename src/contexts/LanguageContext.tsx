@@ -31,6 +31,7 @@ interface Translations {
     dragHint: string;
     processingHint: string;
     almostDone: string;
+    addMore: string;
   };
   output: {
     placeholder: string;
@@ -120,6 +121,7 @@ const translations: Record<Language, Translations> = {
       dragHint: "Drag files here or click to select",
       processingHint: "Please wait while the documents are being analyzed",
       almostDone: "almost done…",
+      addMore: "Add more documents",
     },
     output: {
       placeholder: "Extracted data will appear here",
@@ -216,6 +218,7 @@ const translations: Record<Language, Translations> = {
       dragHint: "Dateien hierher ziehen oder klicken zum Auswählen",
       processingHint: "Bitte warten Sie, während die Dokumente analysiert werden",
       almostDone: "fast fertig…",
+      addMore: "Weitere Dokumente hinzufügen",
     },
     output: {
       placeholder: "Extrahierte Daten erscheinen hier",

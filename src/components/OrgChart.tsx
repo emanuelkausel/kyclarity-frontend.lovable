@@ -26,6 +26,7 @@ import {
   mergeOrgChartRelationships,
 } from "@/lib/orgChartRelationships";
 import { UncertaintyWarning } from "@/components/UncertaintyWarning";
+import { isSuspectAddress, localizeCountry } from "@/lib/resultLabels";
 
 // Internal entity type aligned with backend contract
 interface Entity {
@@ -49,6 +50,9 @@ const getEntityInfo = (entity: Entity) => {
   return {
     name: entity.display_name || entity.name || "",
     jurisdiction: entity.jurisdiction || undefined,
+    // Company seat comes only from the explicit registered seat field; the
+    // jurisdiction (country) is never presented as a seat or residence.
+    seat: typeof entity.registered_seat === "string" && entity.registered_seat ? entity.registered_seat : undefined,
     registrationNumber: entity.registration_number || undefined,
     address: typeof entity.address === "string" ? entity.address : undefined,
   };
@@ -740,6 +744,7 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
           if (eIsPerson) {
             if (info.address) lineCount++;
           } else {
+            if (info.seat) lineCount++;
             if (info.jurisdiction) lineCount++;
             if (info.registrationNumber) lineCount++;
             if (info.address) lineCount++;
@@ -866,7 +871,8 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
           if (isPerson) {
             if (info.address) addInfoLine("Adresse", info.address);
           } else {
-            if (info.jurisdiction) addInfoLine("Sitz", info.jurisdiction);
+            if (info.seat) addInfoLine("Sitz", info.seat);
+            if (info.jurisdiction) addInfoLine("Rechtsordnung", info.jurisdiction);
             if (info.registrationNumber) addInfoLine("Reg.", info.registrationNumber);
             if (info.address) addInfoLine("Adresse", info.address);
           }
@@ -1325,14 +1331,28 @@ export const OrgChart = ({ data, severity = "normal" }: OrgChartProps) => {
             </div>
 
             <div className="space-y-1 text-muted-foreground" style={{ fontSize: '0.85em' }}>
-              {info.jurisdiction && (
-                <p><span className="text-foreground/60">{de ? "Sitz" : "Jurisdiction"}:</span> {info.jurisdiction}</p>
+              {!isPerson && info.seat && (
+                <p><span className="text-foreground/60">{de ? "Sitz" : "Registered seat"}:</span> {info.seat}</p>
+              )}
+              {!isPerson && info.jurisdiction && (
+                <p><span className="text-foreground/60">{de ? "Rechtsordnung" : "Jurisdiction"}:</span> {localizeCountry(info.jurisdiction, de ? "de" : "en")}</p>
               )}
               {!isPerson && info.registrationNumber && (
                 <p><span className="text-foreground/60">{de ? "Reg.-Nr." : "Reg. No."}:</span> {info.registrationNumber}</p>
               )}
               {info.address && (
-                <p><span className="text-foreground/60">{de ? "Adresse" : "Address"}:</span> {info.address}</p>
+                <p>
+                  <span className="text-foreground/60">{de ? "Adresse" : "Address"}:</span> {info.address}
+                  {isSuspectAddress(info.address) && (
+                    <span
+                      data-testid="suspect-address"
+                      className="ml-1 inline-block rounded bg-warning-muted px-1 text-warning-foreground"
+                      title={de ? "Adresse wirkt unvollständig – bitte mit dem Originaldokument abgleichen" : "Address looks incomplete – please check against the source document"}
+                    >
+                      {de ? "mit Quelle prüfen" : "check against source"}
+                    </span>
+                  )}
+                </p>
               )}
 
               {/* Person: roles in other entities — REMOVED per request */}

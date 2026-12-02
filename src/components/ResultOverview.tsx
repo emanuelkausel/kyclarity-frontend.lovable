@@ -13,6 +13,7 @@ import {
   describeDocument,
   formatPercent,
   summarizeTarget,
+  targetStatus,
   type EvidenceRef,
   type ParticipationFact,
 } from "@/lib/resultSummary";
@@ -43,6 +44,7 @@ export const TargetOverview = ({
       <ul className="divide-y divide-border border-t border-border">
         {targets.map((target) => {
           const s = summarizeTarget(target, lang);
+          const st = targetStatus(target, lang);
           return (
             <li key={target.targetScopeId}>
               <button
@@ -52,11 +54,11 @@ export const TargetOverview = ({
               >
                 <span
                   aria-hidden="true"
-                  className={cn("w-2 h-2 rounded-full shrink-0", s.openPoint ? "bg-warning" : "bg-primary")}
+                  className={cn("w-2 h-2 rounded-full shrink-0", st.tone === "complete" ? "bg-primary" : "bg-warning")}
                 />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-foreground break-words">{s.name}</span>
-                  <span className="block text-xs text-muted-foreground break-words">{s.sentence}</span>
+                <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                  <span className="block text-sm font-medium text-foreground break-words sm:flex-1">{s.name}</span>
+                  <span data-testid="target-status" className="block text-xs text-muted-foreground sm:text-right sm:shrink-0">{st.label}</span>
                 </span>
                 <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
               </button>

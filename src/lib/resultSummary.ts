@@ -3,6 +3,8 @@
 // normalised, invented or written back. Missing evidence stays missing.
 
 import type { CanonicalDocument, CanonicalTarget } from "./extractionAdapter";
+import { localizeSourceLabel } from "./resultLabels";
+import { deriveSeverity, extractQuality } from "./quality";
 
 type Lang = "de" | "en";
 type Loose = Record<string, unknown>;
@@ -235,6 +237,40 @@ export function getNextSteps(target: CanonicalTarget, lang: Lang): string[] {
   return steps;
 }
 
+export type TargetStatusTone = "complete" | "open" | "review";
+export interface TargetStatus { label: string; tone: TargetStatusTone }
+
+/** Count of open upstream ownership chains reported by the backend. */
+export function openChainCount(target: CanonicalTarget): number {
+  const ubo = target.uboAnalysis as Loose | null;
+  const upstream = Array.isArray(ubo?.unresolved_upstream_entities) ? (ubo!.unresolved_upstream_entities as unknown[]) : [];
+  return new Set(upstream.filter((u) => typeof u === "string")).size;
+}
+
+/**
+ * Short status for the company picker. "Complete" only when every shareholding
+ * has an evidenced share, nothing is open and quality signals are normal.
+ */
+export function targetStatus(target: CanonicalTarget, lang: Lang): TargetStatus {
+  const de = lang === "de";
+  const facts = getParticipations(target);
+  const parts: string[] = [];
+  const chains = openChainCount(target);
+  if (chains > 0) {
+    parts.push(de ? `${chains} ${chains === 1 ? "Eigentümerkette" : "Eigentümerketten"} offen` : `${chains} ownership ${chains === 1 ? "chain" : "chains"} open`);
+  }
+  const pairKey = (f: ParticipationFact) => `${f.holderName}\u0000${f.ownedName}`;
+  const evidenced = new Set(facts.filter((f) => f.percent !== null).map(pairKey));
+  const shareOpen = facts.some((f) => f.percent === null && !evidenced.has(pairKey(f)));
+  if (shareOpen) parts.push(de ? "Beteiligungsquoten offen" : "Ownership shares open");
+  if (parts.length === 0 && chainIncomplete(target)) parts.push(de ? "Eigentümerkette offen" : "Ownership chain open");
+  if (parts.length > 0) return { label: parts.join(" · "), tone: "open" };
+  if (facts.length === 0) return { label: de ? "Keine Beteiligungen belegt" : "No shareholdings evidenced", tone: "review" };
+  const severity = deriveSeverity(extractQuality(target.quality as Record<string, unknown> | null));
+  if (severity !== "normal") return { label: de ? "Prüfung empfohlen" : "Review recommended", tone: "review" };
+  return { label: de ? "Vollständig belegt" : "Fully evidenced", tone: "complete" };
+}
+
 export function summarizeTarget(target: CanonicalTarget, lang: Lang): TargetSummary {
   const de = lang === "de";
   const name = targetName(target) ?? (de ? "Unbenannte Gesellschaft" : "Unnamed company");
@@ -312,7 +348,7 @@ export function resolveEvidenceSource(
 /** Human description of a document without its (possibly withheld) file name. */
 export function describeDocument(doc: CanonicalDocument | undefined, lang: Lang): string | null {
   if (!doc) return null;
-  const parts = [doc.sourceLabel && !isPlaceholder(doc.sourceLabel) ? doc.sourceLabel : null];
+  const parts = [doc.sourceLabel && !isPlaceholder(doc.sourceLabel) ? localizeSourceLabel(doc.sourceLabel, lang) : null];
   if (doc.asOfDate) {
     const d = new Date(doc.asOfDate);
     if (!Number.isNaN(d.getTime())) {

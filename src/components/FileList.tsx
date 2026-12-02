@@ -6,7 +6,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 interface FileListProps {
   files: File[];
-  onRemove: (index: number) => void;
+  /** Omit for a read-only list (e.g. files of a finished analysis). */
+  onRemove?: (index: number) => void;
 }
 
 const FILE_ICONS: Record<string, React.ElementType> = {
@@ -59,7 +60,7 @@ export const FileList = ({ files, onRemove }: FileListProps) => {
                   {error}
                 </span>
               )}
-              <Button
+              {onRemove && (<Button
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6 shrink-0"
@@ -69,7 +70,7 @@ export const FileList = ({ files, onRemove }: FileListProps) => {
                 }}
               >
                 <X className="w-3.5 h-3.5" />
-              </Button>
+              </Button>)}
             </div>
           );
         })}

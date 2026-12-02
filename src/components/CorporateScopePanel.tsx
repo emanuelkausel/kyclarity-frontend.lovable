@@ -1,6 +1,7 @@
 import { AlertTriangle, Building2, FileText, History } from "lucide-react";
 
 import { useLanguage } from "@/contexts/LanguageContext";
+import { localizeSourceLabel } from "@/lib/resultLabels";
 import type {
   CanonicalDocument,
   CanonicalDossier,
@@ -179,7 +180,7 @@ export const CorporateScopePanel = ({
                             <FileText aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
                           )}
                           <span className="break-all">
-                            {document.sourceLabel ?? document.sourceFile ?? document.sourceDocumentId}
+                            {localizeSourceLabel(document.sourceLabel, de ? "de" : "en") ?? document.sourceFile ?? document.sourceDocumentId}
                           </span>
                         </p>
                         {(document.sourceLabel || document.sourceFile) && (

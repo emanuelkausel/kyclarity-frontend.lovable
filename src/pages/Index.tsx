@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Header } from "@/components/Header";
 import { UploadEntry } from "@/components/UploadEntry";
 import { FileList } from "@/components/FileList";
+import { ProcessedSummary } from "@/components/ProcessedSummary";
 import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
 import { UboAnalysisPanel, hasUboAnalysisContent } from "@/components/UboAnalysisPanel";
@@ -90,6 +91,7 @@ const Index = () => {
   selectedFilesRef.current = selectedFiles;
   // Original uploads of THIS analysis only; empty for JSON imports and resumes.
   const [resultFiles, setResultFiles] = useState<File[]>([]);
+  const [resultImported, setResultImported] = useState(false);
   const [model, setModel] = useState<CanonicalExtraction | null>(null);
   const [error, setError] = useState<ExtractError | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
@@ -235,6 +237,7 @@ const Index = () => {
     // Several targets: always start at the compact overview.
     setModel(hasMultipleTargets(result.model) ? clearTargetSelection(result.model) : result.model);
     setResultFiles(selectedFilesRef.current);
+    setResultImported(false);
     setStatus("success");
     setCurrentPhase("completed");
     setStatusMessage(t.status.extractionSuccess);
@@ -478,6 +481,7 @@ const Index = () => {
 
       setModel(hasMultipleTargets(canonical) ? clearTargetSelection(canonical) : canonical);
       setResultFiles([]);
+      setResultImported(true);
       setStatus("success");
       setStatusMessage(t.jsonImport.success);
       toast.success(t.jsonImport.successToast);
@@ -501,8 +505,8 @@ const Index = () => {
       <Header />
 
       <main className="container mx-auto px-6 py-12 max-w-4xl">
-        {/* Hero Section */}
-        <div className="relative mb-12">
+        {/* Hero Section — hidden once results are shown, so they come first. */}
+        {status !== "success" && <div className="relative mb-12">
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -517,27 +521,41 @@ const Index = () => {
               {t.hero.description}
             </p>
           </motion.div>
-        </div>
+        </div>}
 
         {/* Progress Stepper (replaces StatusBadge) */}
-        <div className="mb-8">
-          <ProgressStepper status={status} phase={currentPhase} message={statusMessage || undefined} />
-        </div>
+        {status !== "success" && (
+          <div className="mb-8">
+            <ProgressStepper status={status} phase={currentPhase} message={statusMessage || undefined} />
+          </div>
+        )}
+
+        {status === "success" && model && (
+          <div className="mb-6">
+            <ProcessedSummary
+              files={resultFiles}
+              documentCount={model.documents.length}
+              imported={resultImported}
+              onNewAnalysis={handleReset}
+            />
+          </div>
+        )}
 
         {/* Drop Zone */}
-        <motion.div {...fadeUp} className="mb-6">
+        {status !== "success" && <motion.div {...fadeUp} className="mb-6">
           <UploadEntry
+            compact={selectedFiles.length > 0}
             authenticated={hasAuthenticatedSession}
             loading={authLoading || !authReady}
             onFilesSelected={handleFilesSelected}
             isProcessing={status === "analyzing"}
             estimatedSeconds={getEstimatedSeconds(selectedFiles)}
           />
-        </motion.div>
+        </motion.div>}
 
         {/* File List */}
         <AnimatePresence>
-          {selectedFiles.length > 0 && status !== "analyzing" && (
+          {selectedFiles.length > 0 && status !== "analyzing" && status !== "success" && (
             <motion.div {...fadeUp} className="mb-6">
               <FileList files={selectedFiles} onRemove={handleRemoveFile} />
             </motion.div>
@@ -559,7 +577,7 @@ const Index = () => {
         </AnimatePresence>
 
         {/* Action Buttons */}
-        <motion.div {...fadeUp} className="flex justify-center gap-3 mb-8">
+        {status !== "success" && <motion.div {...fadeUp} className="flex justify-center gap-3 mb-8">
           {(status === "files_selected" || (status === "error" && selectedFiles.length > 0)) && (
             <Button
               onClick={handleAnalyze}
@@ -576,7 +594,7 @@ const Index = () => {
             </Button>
           )}
 
-          {(status === "success" || status === "error") && (
+          {status === "error" && (
             <Button variant="outline" onClick={handleReset} size="lg" className="gap-2">
               <RotateCcw className="w-4 h-4" />
               {t.actions.reset}
@@ -597,7 +615,7 @@ const Index = () => {
             </Button>
           )}
 
-          {status !== "analyzing" && status !== "status_unknown" && (
+          {status !== "analyzing" && status !== "status_unknown" && status !== "success" && (
             <>
               <input
                 ref={jsonInputRef}
@@ -612,7 +630,7 @@ const Index = () => {
               </Button>
             </>
           )}
-        </motion.div>
+        </motion.div>}
 
         {/* Error Display */}
         <AnimatePresence>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShieldCheck, ShieldAlert, AlertTriangle, ChevronDown, ChevronUp, Info } from "lucide-react";
+import { localizeConfidence } from "@/lib/resultLabels";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { QualityInfo, Severity } from "@/lib/quality";
@@ -94,14 +95,14 @@ export const ResultQualityBanner = ({ quality, className }: ResultQualityBannerP
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={cn("text-sm font-semibold", styles.icon)}>{headline}</span>
-            {quality.confidence && (
+            {quality.confidence && headline !== labels.highConfidence && (
               <span className={cn("text-[10px] px-2 py-0.5 rounded-full font-medium uppercase tracking-wide", styles.badge)}>
-                {quality.confidence}
+                {(language === "de" ? "Konfidenz " : "Confidence ") + localizeConfidence(quality.confidence, language === "de" ? "de" : "en")}
               </span>
             )}
             {quality.degraded_mode && (
               <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-destructive/10 text-destructive uppercase tracking-wide">
-                degraded
+                {language === "de" ? "eingeschränkt" : "degraded"}
               </span>
             )}
           </div>

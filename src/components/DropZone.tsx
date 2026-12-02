@@ -9,9 +9,11 @@ interface DropZoneProps {
   isProcessing: boolean;
   disabled?: boolean;
   estimatedSeconds?: number;
+  /** Slim single-row variant once files are selected. */
+  compact?: boolean;
 }
 
-export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSeconds = 45 }: DropZoneProps) => {
+export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSeconds = 45, compact = false }: DropZoneProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -73,6 +75,32 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
   };
 
   const acceptStr = ALLOWED_EXTENSIONS.join(",");
+
+  if (compact && !isProcessing) {
+    return (
+      <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        data-testid="dropzone-compact"
+        onClick={handleClick}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleClick(); } }}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={cn(
+          "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-2 text-sm transition-colors",
+          "bg-card hover:bg-accent/50",
+          isDragOver ? "border-primary" : "border-border hover:border-primary/50",
+          disabled && "pointer-events-none opacity-70",
+        )}
+      >
+        <input ref={fileInputRef} type="file" multiple disabled={disabled} className="hidden" onChange={handleFileChange} accept={acceptStr} />
+        <Upload className="h-4 w-4 shrink-0 text-primary" />
+        <span className="font-medium text-foreground">{t.dropzone.addMore}</span>
+        <span className="hidden text-muted-foreground sm:inline">{t.dropzone.dragHint}</span>
+      </div>
+    );
+  }
 
   return (
     <div
