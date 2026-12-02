@@ -1,0 +1,6 @@
+# Project rules
+
+- Results page: several targets start at a compact overview (`TargetOverview`); a single target opens its org chart directly. Why: users must pick one company before seeing target facts.
+- Primary result UI shows at most one next step, below the chart; UBO analysis, audit logs, registry checks and JSON live in the collapsed Details section. Why: keep IDs and technical data out of the main view.
+- Evidence file names and "open original PDF" links resolve only via `resolveEvidenceSource` against the active target's documents and the current analysis' uploads (never JSON imports). Why: never leak file names across targets.
+- KG liability amounts (Haftsumme) are never shown or counted as ownership shares. Why: liability is not a share.

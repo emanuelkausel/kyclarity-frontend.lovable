@@ -49,7 +49,11 @@ import {
   getVisibleResultComponents,
   hasMultipleTargets,
   selectTarget,
+  clearTargetSelection,
 } from "@/lib/extractionSelectors";
+import { TargetOverview, BackToOverview, NextStepsCard, ParticipationList } from "@/components/ResultOverview";
+import { targetName } from "@/lib/resultSummary";
+import { ChevronDown } from "lucide-react";
 import type { ProcessingStatus } from "@/lib/types";
 import { extractEmbeddedRegistryCheck } from "@/lib/firmenakte";
 
@@ -83,6 +87,10 @@ const stagger = {
 const Index = () => {
   const [status, setStatus] = useState<ProcessingStatus>("idle");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const selectedFilesRef = useRef<File[]>([]);
+  selectedFilesRef.current = selectedFiles;
+  // Original uploads of THIS analysis only; empty for JSON imports and resumes.
+  const [resultFiles, setResultFiles] = useState<File[]>([]);
   const [model, setModel] = useState<CanonicalExtraction | null>(null);
   const [error, setError] = useState<ExtractError | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
@@ -193,6 +201,10 @@ const Index = () => {
 
   const handleSelectTarget = (targetScopeId: string) => {
     setModel((prev) => (prev ? selectTarget(prev, targetScopeId) : prev));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const handleBackToOverview = () => {
+    setModel((prev) => (prev ? clearTargetSelection(prev) : prev));
   };
 
   const hasValidFiles = selectedFiles.length > 0 && selectedFiles.every((f) => validateFile(f) === null);
@@ -219,7 +231,9 @@ const Index = () => {
   }, []);
 
   const acceptExtractionResult = useCallback((result: Awaited<ReturnType<typeof extractDocuments>>) => {
-    setModel(result.model);
+    // Several targets: always start at the compact overview.
+    setModel(hasMultipleTargets(result.model) ? clearTargetSelection(result.model) : result.model);
+    setResultFiles(selectedFilesRef.current);
     setStatus("success");
     setCurrentPhase("completed");
     setStatusMessage(t.status.extractionSuccess);
@@ -460,7 +474,8 @@ const Index = () => {
       // JSON import uses the exact same adapter as the API path.
       const canonical = validateExtraction(parsed);
 
-      setModel(canonical);
+      setModel(hasMultipleTargets(canonical) ? clearTargetSelection(canonical) : canonical);
+      setResultFiles([]);
       setStatus("success");
       setStatusMessage(t.jsonImport.success);
       toast.success(t.jsonImport.successToast);
@@ -605,103 +620,46 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* Target selection — mandatory whenever the dossier has several targets */}
+        {/* Step 1 (several targets): compact overview, nothing else. */}
+        {model && status === "success" && showCorporate && showTargetSelector && !activeTarget && (
+          <motion.div {...fadeUp} className="mb-8">
+            <TargetOverview targets={model.targets} onOpen={handleSelectTarget} />
+          </motion.div>
+        )}
+
+        {model && status === "success" && showCorporate && showTargetSelector && activeTarget && (
+          <div className="mb-6 space-y-3">
+            <BackToOverview onBack={handleBackToOverview} name={targetName(activeTarget)} />
+            <TargetSelector
+              options={targetOptions}
+              activeTargetScopeId={model.activeTargetScopeId}
+              onSelect={handleSelectTarget}
+            />
+          </div>
+        )}
+
+        {/* Uncertainty guard stays visible above the chart. */}
+        {model && status === "success" && quality && (!showTargetSelector || activeTarget || !showCorporate) && (
+          <motion.div {...fadeUp} className="mb-6">
+            <ResultQualityBanner quality={quality} />
+          </motion.div>
+        )}
+
+        {/* Step 2: org chart first — active target only */}
         <AnimatePresence>
-          {model && status === "success" && showTargetSelector && (
+          {showCorporate && corporateView && corporateView.entities.length > 0 && (
             <motion.div {...fadeUp} className="mb-6">
-              <TargetSelector
-                options={targetOptions}
-                activeTargetScopeId={model.activeTargetScopeId}
-                onSelect={handleSelectTarget}
-              />
+              <OrgChart data={corporateView} severity={severity} />
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Dossier aggregate and exact source scope of the selected target. */}
-        <AnimatePresence>
-          {model && status === "success" && showCorporate && (model.dossier || activeTarget) && (
-            <motion.div {...fadeUp} className="mb-6">
-              <CorporateScopePanel
-                dossier={model.dossier}
-                target={activeTarget}
-                documents={activeTargetDocuments}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Result quality and warnings are scoped to the selected target. */}
-        <AnimatePresence>
-          {model && status === "success" && quality && (
-            <motion.div {...fadeUp} className="mb-6">
-              <ResultQualityBanner quality={quality} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {model && status === "success" && resultMetaSignals && (
-            <motion.div {...fadeUp} className="mb-6">
-              <ResultMetaSignals data={resultMetaSignals} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {model && status === "success" && showCorporate && activeTarget && (
-            <motion.div {...fadeUp} className="mb-8">
-              <ResultDashboard metrics={dashboardMetrics} severity={severity} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {model && status === "success" && showCorporatePresence && !model.dossier && (
-            <motion.div {...fadeUp} className="mb-8">
-              <CorporateResultPresence dossier={model.dossier} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Target-scoped Firmenakte cross-check — automatic result is the normal workflow;
-            the manual cross-check is only an explicit fallback. */}
-        <AnimatePresence>
-          {status === "success" && (automaticRegistryCheck || firmenakteTarget) && (
-            <motion.div {...fadeUp} className="mb-8">
-              {automaticRegistryCheck ? (
-                <AutomaticFirmenakteCard
-                  data={automaticRegistryCheck}
-                  manualFallback={
-                    firmenakteTarget ? (
-                      <FirmenakteCrossCheckCard
-                        target={firmenakteTarget.input}
-                        resetKey={firmenakteTarget.key}
-                      />
-                    ) : undefined
-                  }
-                />
-              ) : (
-                firmenakteTarget && (
-                  <FirmenakteCrossCheckCard
-                    target={firmenakteTarget.input}
-                    resetKey={firmenakteTarget.key}
-                  />
-                )
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Audit-only second pass, scoped to the selected target. */}
-        <AnimatePresence>
-          {status === "success" && activeTarget?.aiDocumentReview && (
-            <motion.div {...fadeUp} className="mb-8">
-              <AIDocumentReviewCard review={activeTarget.aiDocumentReview} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
+        {status === "success" && showCorporate && activeTarget && (
+          <div className="mb-8 space-y-4">
+            <NextStepsCard target={activeTarget} />
+            <ParticipationList target={activeTarget} files={resultFiles} documents={activeTargetDocuments} />
+          </div>
+        )}
 
         {/* Identity Result */}
         <AnimatePresence>
@@ -721,46 +679,57 @@ const Index = () => {
           )}
         </AnimatePresence>
 
-        {/* Multiple targets without an explicit selection */}
-        {model && status === "success" && showCorporate && showTargetSelector && !activeTarget && (
-          <p className="mb-8 text-sm text-muted-foreground text-center">
-            {language === "de"
-              ? "Bitte oben ein Zielunternehmen auswählen, um Beteiligungen, UBOs und Organigramm anzuzeigen."
-              : "Please select a target company above to display ownership, UBOs and the org chart."}
-          </p>
-        )}
-
-        {/* UBO Analysis — active target only */}
-        <AnimatePresence>
-          {showCorporate && corporateView?.ubo_analysis &&
-            hasUboAnalysisContent(corporateView.ubo_analysis, corporateView.contract) && (
-              <motion.div {...fadeUp} className="mb-8">
-                <UboAnalysisPanel
-                  analysis={corporateView.ubo_analysis}
-                  contract={corporateView.contract}
-                  severity={severity}
+        {/* Technical details — collapsed by default. */}
+        {model && status === "success" && (!showCorporate || !showTargetSelector || activeTarget) && (
+          <details className="group mb-8 rounded-xl border border-border bg-card" data-testid="technical-details">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-foreground">
+              {language === "de" ? "Details: UBO-Analyse, Prüfprotokolle, Registerabgleich und JSON" : "Details: UBO analysis, audit logs, registry check and JSON"}
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-6 border-t border-border p-4">
+              {resultMetaSignals && <ResultMetaSignals data={resultMetaSignals} />}
+              {showCorporate && corporateView?.ubo_analysis &&
+                hasUboAnalysisContent(corporateView.ubo_analysis, corporateView.contract) && (
+                  <UboAnalysisPanel
+                    analysis={corporateView.ubo_analysis}
+                    contract={corporateView.contract}
+                    severity={severity}
+                  />
+                )}
+              {showCorporate && activeTarget && (
+                <ResultDashboard metrics={dashboardMetrics} severity={severity} />
+              )}
+              {showCorporate && (model.dossier || activeTarget) && (
+                <CorporateScopePanel
+                  dossier={model.dossier}
+                  target={activeTarget}
+                  documents={activeTargetDocuments}
                 />
-              </motion.div>
-            )}
-        </AnimatePresence>
-
-        {/* Org Chart — active target only */}
-        <AnimatePresence>
-          {showCorporate && corporateView && corporateView.entities.length > 0 && (
-            <motion.div {...fadeUp} className="mb-8">
-              <OrgChart data={corporateView} severity={severity} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* JSON Output — validated raw contract only; hidden while processing
-            so no decorative placeholder window is shown. */}
-        {status !== "analyzing" && status !== "status_unknown" && (
-          <motion.div {...fadeUp}>
-            <JsonOutput data={validatedRaw} isProcessing={false} />
-          </motion.div>
+              )}
+              {showCorporatePresence && !model.dossier && (
+                <CorporateResultPresence dossier={model.dossier} />
+              )}
+              {automaticRegistryCheck ? (
+                <AutomaticFirmenakteCard
+                  data={automaticRegistryCheck}
+                  manualFallback={
+                    firmenakteTarget ? (
+                      <FirmenakteCrossCheckCard target={firmenakteTarget.input} resetKey={firmenakteTarget.key} />
+                    ) : undefined
+                  }
+                />
+              ) : (
+                firmenakteTarget && (
+                  <FirmenakteCrossCheckCard target={firmenakteTarget.input} resetKey={firmenakteTarget.key} />
+                )
+              )}
+              {activeTarget?.aiDocumentReview && (
+                <AIDocumentReviewCard review={activeTarget.aiDocumentReview} />
+              )}
+              <JsonOutput data={validatedRaw} isProcessing={false} />
+            </div>
+          </details>
         )}
-
 
         {/* Features */}
         <motion.div

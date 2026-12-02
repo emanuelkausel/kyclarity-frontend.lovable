@@ -3,12 +3,13 @@ import { ArrowLeft, ArrowRight, Building2, ChevronDown, ExternalLink, FileText, 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { CanonicalTarget } from "@/lib/extractionAdapter";
+import type { CanonicalDocument, CanonicalTarget } from "@/lib/extractionAdapter";
 import { formatOrgChartRelationshipLabel } from "@/lib/orgChartRelationships";
 import {
   formatAmount,
   getNextSteps,
   getParticipations,
+  resolveEvidenceSource,
   summarizeTarget,
   type EvidenceRef,
   type ParticipationFact,
@@ -81,19 +82,18 @@ export const BackToOverview = ({ onBack, name }: { onBack: () => void; name: str
 /** Shown below the org chart only when something concrete is open. */
 export const NextStepsCard = ({ target }: { target: CanonicalTarget }) => {
   const lang = useLang();
-  const steps = getNextSteps(target, lang);
-  if (steps.length === 0) return null;
+  // Exactly one actionable step: the most specific open point first.
+  const step = getNextSteps(target, lang)[0];
+  if (!step) return null;
   return (
     <section className="rounded-xl border border-warning/40 bg-warning-muted p-4" aria-label={lang === "de" ? "Nächster Schritt" : "Next step"}>
       <div className="flex items-center gap-2 mb-2">
         <ListChecks className="w-4 h-4 text-warning-foreground" />
         <h3 className="text-sm font-semibold text-foreground">
-          {lang === "de" ? (steps.length === 1 ? "Nächster Schritt" : "Nächste Schritte") : steps.length === 1 ? "Next step" : "Next steps"}
+          {lang === "de" ? "Nächster Schritt" : "Next step"}
         </h3>
       </div>
-      <ul className="space-y-1.5 text-sm text-foreground list-disc pl-5">
-        {steps.map((s) => <li key={s}>{s}</li>)}
-      </ul>
+      <p className="text-sm text-foreground">{step}</p>
     </section>
   );
 };
@@ -136,16 +136,14 @@ function openPdf(file: File, page: number | null) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-const EvidenceItem = ({ ev, files }: { ev: EvidenceRef; files: File[] }) => {
+const EvidenceItem = ({ ev, files, documents }: { ev: EvidenceRef; files: File[]; documents: CanonicalDocument[] }) => {
   const de = useLang() === "de";
-  const file = ev.sourceFile
-    ? files.find((f) => f.name === ev.sourceFile && (f.type === "application/pdf" || /\.pdf$/i.test(f.name)))
-    : undefined;
+  const { label, file } = resolveEvidenceSource(ev, documents, files);
   return (
     <li className="rounded-lg border border-border bg-background p-3 space-y-1">
       <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
         <FileText className="w-3.5 h-3.5" />
-        <span className="break-all">{ev.sourceFile ?? (de ? "Dokument nicht angegeben" : "Document not stated")}</span>
+        <span className="break-all">{label ?? (de ? "Dokument nicht angegeben" : "Document not stated")}</span>
         <span>· {ev.page ? `${de ? "Seite" : "Page"} ${ev.page}` : de ? "Seite nicht angegeben" : "Page not stated"}</span>
       </div>
       {ev.text && <p className="text-sm text-foreground italic">„{ev.text}“</p>}
@@ -160,7 +158,16 @@ const EvidenceItem = ({ ev, files }: { ev: EvidenceRef; files: File[] }) => {
 };
 
 /** Clickable shareholdings with amounts, basis and source pages. */
-export const ParticipationList = ({ target, files }: { target: CanonicalTarget; files: File[] }) => {
+export const ParticipationList = ({
+  target,
+  files,
+  documents,
+}: {
+  target: CanonicalTarget;
+  files: File[];
+  /** Documents of THIS target only. */
+  documents: CanonicalDocument[];
+}) => {
   const lang = useLang();
   const de = lang === "de";
   const facts = getParticipations(target);
@@ -203,7 +210,7 @@ export const ParticipationList = ({ target, files }: { target: CanonicalTarget; 
                   </dl>
                   {f.evidence.length > 0 ? (
                     <ul className="space-y-2">
-                      {f.evidence.map((ev, i) => <EvidenceItem key={i} ev={ev} files={files} />)}
+                      {f.evidence.map((ev, i) => <EvidenceItem key={i} ev={ev} files={files} documents={documents} />)}
                     </ul>
                   ) : (
                     <p className="text-sm text-warning-foreground">

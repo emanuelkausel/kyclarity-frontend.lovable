@@ -2,12 +2,16 @@
 // Everything is computed from ONE backend target (target-scoped); nothing is
 // normalised, invented or written back. Missing evidence stays missing.
 
-import type { CanonicalTarget } from "./extractionAdapter";
+import type { CanonicalDocument, CanonicalTarget } from "./extractionAdapter";
 
 type Lang = "de" | "en";
 type Loose = Record<string, unknown>;
 
-const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
+/** Redaction/anonymisation markers must never reach the primary UI. */
+const PLACEHOLDER = /redact|anonymi[sz]|\[[^\]]*\]|^<[^>]*>$|\*{3,}|█|^x{3,}$/i;
+export const isPlaceholder = (v: string): boolean => PLACEHOLDER.test(v.trim());
+const str = (v: unknown): string | null =>
+  typeof v === "string" && v.trim() !== "" && !isPlaceholder(v) ? v : null;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 const OWNERSHIP_TYPES = new Set([
@@ -23,6 +27,7 @@ const OWNERSHIP_TYPES = new Set([
 export type AmountRole = "liability" | "capital" | "other";
 
 export interface EvidenceRef {
+  sourceDocumentId: string | null;
   sourceFile: string | null;
   page: number | null;
   text: string | null;
@@ -88,14 +93,14 @@ function collectEvidence(rel: Loose): EvidenceRef[] {
   const out: EvidenceRef[] = [];
   const seen = new Set<string>();
   const push = (r: EvidenceRef) => {
-    if (!r.sourceFile && r.page === null && !r.text) return;
+    if (!r.sourceDocumentId && !r.sourceFile && r.page === null && !r.text) return;
     const k = JSON.stringify(r);
     if (seen.has(k)) return;
     seen.add(k);
     out.push(r);
   };
-  refs.forEach((r) => push({ sourceFile: str(r.source_file), page: num(r.page), text: str(r.evidence_text) }));
-  push({ sourceFile: str(rel.source_file), page: num(rel.page), text: str(rel.evidence_text) });
+  refs.forEach((r) => push({ sourceDocumentId: str(r.source_document_id), sourceFile: str(r.source_file), page: num(r.page), text: str(r.evidence_text) }));
+  push({ sourceDocumentId: str(rel.source_document_id), sourceFile: str(rel.source_file), page: num(rel.page), text: str(rel.evidence_text) });
   return out;
 }
 
@@ -203,7 +208,13 @@ export function getNextSteps(target: CanonicalTarget, lang: Lang): string[] {
         : `Review the partnership agreement of ${name}: for ${list(holders, lang)} only the liability amount is evidenced, not the ownership share.`,
     );
   }
-  const unknownShare = facts.filter((f) => f.percent === null && f.amountRole !== "liability");
+  // A role-only duplicate (e.g. "shareholder") of a pair whose share is
+  // evidenced elsewhere is not an open point.
+  const pairKey = (f: ParticipationFact) => `${f.holderName}\u0000${f.ownedName}`;
+  const evidencedPairs = new Set(facts.filter((f) => f.percent !== null).map(pairKey));
+  const unknownShare = facts.filter(
+    (f) => f.percent === null && f.amountRole !== "liability" && !evidencedPairs.has(pairKey(f)),
+  );
   if (unknownShare.length > 0) {
     const holders = [...new Set(unknownShare.map((f) => f.holderName))];
     steps.push(
@@ -250,4 +261,39 @@ export function summarizeTarget(target: CanonicalTarget, lang: Lang): TargetSumm
 export function formatAmount(amount: number, currency: string | null, lang: Lang): string {
   const n = new Intl.NumberFormat(lang === "de" ? "de-AT" : "en-GB", { maximumFractionDigits: 2 }).format(amount);
   return currency ? `${n} ${currency}` : n;
+}
+
+export interface ResolvedEvidenceSource {
+  /** File name of a document belonging to THIS target, or null. */
+  label: string | null;
+  /** Original session upload, only when correspondence is unambiguous. */
+  file: File | null;
+}
+
+/**
+ * Resolve an evidence reference to a document of the given target and, only if
+ * the correspondence is verified, to the original file of this session.
+ * References to documents outside the target never expose a file name.
+ */
+export function resolveEvidenceSource(
+  ev: EvidenceRef,
+  targetDocuments: CanonicalDocument[],
+  sessionFiles: File[],
+): ResolvedEvidenceSource {
+  const none = { label: null, file: null };
+  let doc: CanonicalDocument | undefined;
+  if (ev.sourceDocumentId) {
+    doc = targetDocuments.find((d) => d.sourceDocumentId === ev.sourceDocumentId);
+  } else if (ev.sourceFile) {
+    const byName = targetDocuments.filter((d) => d.sourceFile === ev.sourceFile);
+    doc = byName.length === 1 ? byName[0] : undefined;
+  }
+  if (!doc) return none;
+  const docFile = doc.sourceFile && !isPlaceholder(doc.sourceFile) ? doc.sourceFile : null;
+  if (ev.sourceFile && docFile && ev.sourceFile !== docFile) return none;
+  if (!docFile) return none;
+  const matches = sessionFiles.filter(
+    (f) => f.name === docFile && (f.type === "application/pdf" || /\.pdf$/i.test(f.name)),
+  );
+  return { label: docFile, file: matches.length === 1 ? matches[0] : null };
 }
