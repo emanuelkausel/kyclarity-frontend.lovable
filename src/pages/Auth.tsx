@@ -145,7 +145,7 @@ const Auth = () => {
           <div>
             <h1 className="text-lg font-semibold">{de ? "Konto" : "Account"}</h1>
             <p className="text-xs text-muted-foreground">
-              {de ? "Anmeldung erforderlich für Downloads" : "Sign-in required for downloads"}
+              {de ? "Anmeldung erforderlich für Dokumentupload und Analyse" : "Sign-in required for document upload and analysis"}
             </p>
           </div>
         </div>

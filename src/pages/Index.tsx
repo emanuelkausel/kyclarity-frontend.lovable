@@ -2,7 +2,7 @@ import { shouldResetForAccountChange } from "@/lib/accountReset";
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Header } from "@/components/Header";
-import { DropZone } from "@/components/DropZone";
+import { UploadEntry } from "@/components/UploadEntry";
 import { FileList } from "@/components/FileList";
 import { JsonOutput } from "@/components/JsonOutput";
 import { OrgChart } from "@/components/OrgChart";
@@ -211,6 +211,7 @@ const Index = () => {
 
 
   const handleFilesSelected = (files: File[]) => {
+    if (authLoading || !hasAuthenticatedSession || status === "analyzing") return;
     setSelectedFiles((prev) => [...prev, ...files]);
     setStatus("files_selected");
     setError(null);
@@ -525,10 +526,11 @@ const Index = () => {
 
         {/* Drop Zone */}
         <motion.div {...fadeUp} className="mb-6">
-          <DropZone
+          <UploadEntry
+            authenticated={hasAuthenticatedSession}
+            loading={authLoading || !authReady}
             onFilesSelected={handleFilesSelected}
             isProcessing={status === "analyzing"}
-            disabled={status === "analyzing"}
             estimatedSeconds={getEstimatedSeconds(selectedFiles)}
           />
         </motion.div>
@@ -562,7 +564,7 @@ const Index = () => {
             <Button
               onClick={handleAnalyze}
               disabled={
-                !hasValidFiles ||
+                authLoading || !hasAuthenticatedSession || !hasValidFiles ||
                 !uploadConsent.dataResponsibility ||
                 !uploadConsent.aiAcknowledgement
               }

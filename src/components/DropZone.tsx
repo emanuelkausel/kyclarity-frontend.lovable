@@ -65,7 +65,7 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    if (files.length > 0) {
+    if (!disabled && !isProcessing && files.length > 0) {
       onFilesSelected(files);
     }
     // Reset so same file can be re-selected
@@ -93,6 +93,7 @@ export const DropZone = ({ onFilesSelected, isProcessing, disabled, estimatedSec
         ref={fileInputRef}
         type="file"
         multiple
+        disabled={disabled || isProcessing}
         className="hidden"
         onChange={handleFileChange}
         accept={acceptStr}

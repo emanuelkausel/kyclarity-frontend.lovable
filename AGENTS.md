@@ -6,3 +6,5 @@
 - KG liability amounts (Haftsumme) are never shown or counted as ownership shares. Why: liability is not a share.
 - When backend withholds file names, an evidence item links the original PDF only if the upload had exactly one file and the result exactly one document; never map by document order. Why: order is not a verified correspondence.
 - Page state is wiped only on a real account switch or sign-out, not on the first sign-in resolution (`shouldResetForAccountChange`). Why: early JSON imports were lost.
+- Gate document selection through `UploadEntry` using the verified homepage session; block global file drops while locked and return authentication to `/#uploader`. Why: local documents must not be selected or opened before sign-in, while JSON import remains independent.
+- Keep generated preview storage/client signature compatibility in a separate declaration overload, never by editing generated auth files. Why: the broker ignores the optional client URL and regeneration must not repeatedly break compilation.
