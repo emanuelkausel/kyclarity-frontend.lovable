@@ -307,3 +307,9 @@ export function getFirmenakteSubject(model: CanonicalExtraction | null) {
     input,
   };
 }
+
+/** Return to the target overview without touching any backend data. */
+export function clearTargetSelection(model: CanonicalExtraction): CanonicalExtraction {
+  if (model.targets.length < 2) return model;
+  return { ...model, activeTargetScopeId: null, activeSourceDocumentId: null };
+}
