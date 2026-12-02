@@ -615,7 +615,7 @@ const Index = () => {
             </Button>
           )}
 
-          {status !== "analyzing" && status !== "status_unknown" && status !== "success" && (
+          {status !== "analyzing" && status !== "status_unknown" && (
             <>
               <input
                 ref={jsonInputRef}
