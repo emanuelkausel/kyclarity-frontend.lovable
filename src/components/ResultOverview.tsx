@@ -10,6 +10,8 @@ import {
   getNextSteps,
   getParticipations,
   resolveEvidenceSource,
+  describeDocument,
+  formatPercent,
   summarizeTarget,
   type EvidenceRef,
   type ParticipationFact,
@@ -102,7 +104,7 @@ function roleLines(f: ParticipationFact, lang: "de" | "en"): { label: string; va
   const de = lang === "de";
   const lines: { label: string; value: string }[] = [];
   if (f.percent !== null) {
-    lines.push({ label: de ? "Eigentum" : "Ownership", value: `${f.percent} %` });
+    lines.push({ label: de ? "Eigentum" : "Ownership", value: formatPercent(f.percent, lang) });
   } else {
     lines.push({
       label: de ? "Beteiligungsquote" : "Ownership share",
@@ -122,10 +124,15 @@ function roleLines(f: ParticipationFact, lang: "de" | "en"): { label: string; va
   if (f.paidAmount !== null) {
     lines.push({ label: de ? "davon eingezahlt" : "of which paid in", value: formatAmount(f.paidAmount, f.currency, lang) });
   }
-  const basis = f.basis === "direct" ? (de ? "direkt" : "direct") : f.basis === "indirect" ? (de ? "indirekt" : "indirect") : f.basis;
+  const basis = f.basis === "direct" ? (de ? "direkt" : "direct") : f.basis === "indirect" ? (de ? "indirekt" : "indirect") : null;
+  const kind = f.amountKind === "subscribed_capital"
+    ? de ? "aus Stammeinlage am Stammkapital" : "from capital contribution vs. share capital"
+    : f.amountKind === "liability_amount"
+      ? de ? "nur Haftsumme – keine Quotenberechnung möglich" : "liability amount only – no share can be calculated"
+      : null;
   lines.push({
     label: de ? "Berechnungsbasis" : "Calculation basis",
-    value: [basis, f.amountKind].filter(Boolean).join(" · ") || (de ? "nicht angegeben" : "not stated"),
+    value: [basis, kind].filter(Boolean).join(" · ") || (de ? "nicht angegeben" : "not stated"),
   });
   return lines;
 }
@@ -136,9 +143,12 @@ function openPdf(file: File, page: number | null) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-const EvidenceItem = ({ ev, files, documents }: { ev: EvidenceRef; files: File[]; documents: CanonicalDocument[] }) => {
-  const de = useLang() === "de";
-  const { label, file } = resolveEvidenceSource(ev, documents, files);
+const EvidenceItem = ({ ev, files, documents, dossierDocumentCount }: { ev: EvidenceRef; files: File[]; documents: CanonicalDocument[]; dossierDocumentCount: number }) => {
+  const lang = useLang();
+  const de = lang === "de";
+  const resolved = resolveEvidenceSource(ev, documents, files, dossierDocumentCount);
+  const file = resolved.file;
+  const label = resolved.label ?? describeDocument(documents.find((d) => d.sourceDocumentId === ev.sourceDocumentId), lang);
   return (
     <li className="rounded-lg border border-border bg-background p-3 space-y-1">
       <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -162,11 +172,14 @@ export const ParticipationList = ({
   target,
   files,
   documents,
+  dossierDocumentCount = 0,
 }: {
   target: CanonicalTarget;
   files: File[];
   /** Documents of THIS target only. */
   documents: CanonicalDocument[];
+  /** Documents in the whole result (all targets). */
+  dossierDocumentCount?: number;
 }) => {
   const lang = useLang();
   const de = lang === "de";
@@ -193,7 +206,7 @@ export const ParticipationList = ({
                   <span className="text-muted-foreground"> → </span>
                   {f.ownedName}
                   <span className="block text-xs text-muted-foreground">
-                    {[role, f.percent !== null ? `${f.percent} %` : de ? "Quote offen" : "share open"].filter(Boolean).join(" · ")}
+                    {[role, f.percent !== null ? formatPercent(f.percent, de ? "de" : "en") : de ? "Quote offen" : "share open"].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <ChevronDown className={cn("w-4 h-4 text-muted-foreground shrink-0 transition-transform", expanded && "rotate-180")} />
@@ -210,7 +223,7 @@ export const ParticipationList = ({
                   </dl>
                   {f.evidence.length > 0 ? (
                     <ul className="space-y-2">
-                      {f.evidence.map((ev, i) => <EvidenceItem key={i} ev={ev} files={files} documents={documents} />)}
+                      {f.evidence.map((ev, i) => <EvidenceItem key={i} ev={ev} files={files} documents={documents} dossierDocumentCount={dossierDocumentCount} />)}
                     </ul>
                   ) : (
                     <p className="text-sm text-warning-foreground">

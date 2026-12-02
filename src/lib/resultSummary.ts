@@ -183,11 +183,13 @@ export function getNextSteps(target: CanonicalTarget, lang: Lang): string[] {
   const named = [...new Set(resolved.filter((n): n is string => !!n))];
   const unnamedCount = resolved.filter((n) => !n).length;
 
-  for (const n of named) {
+  if (named.length > 0) {
+    const who = list(named, lang);
+    const plural = named.length > 1;
     steps.push(
       de
-        ? `Eigentümer von ${n} klären: aktuellen Firmenbuchauszug oder Gesellschafterliste von ${n} hochladen.`
-        : `Clarify who owns ${n}: upload a current register extract or shareholder list of ${n}.`,
+        ? `Eigentümer von ${who} klären: ${plural ? "je einen" : "einen"} aktuellen Firmenbuchauszug oder ${plural ? "die Gesellschafterlisten" : "die Gesellschafterliste"} hochladen.`
+        : `Clarify who owns ${who}: upload a current register extract or shareholder list for ${plural ? "each" : "it"}.`,
     );
   }
   if (unnamedCount > 0) {
@@ -279,21 +281,48 @@ export function resolveEvidenceSource(
   ev: EvidenceRef,
   targetDocuments: CanonicalDocument[],
   sessionFiles: File[],
+  /** Number of documents in the whole result; enables the single-upload match. */
+  dossierDocumentCount = 0,
 ): ResolvedEvidenceSource {
   const none = { label: null, file: null };
   let doc: CanonicalDocument | undefined;
   if (ev.sourceDocumentId) {
     doc = targetDocuments.find((d) => d.sourceDocumentId === ev.sourceDocumentId);
-  } else if (ev.sourceFile) {
+  } else if (ev.sourceFile && !isPlaceholder(ev.sourceFile)) {
     const byName = targetDocuments.filter((d) => d.sourceFile === ev.sourceFile);
     doc = byName.length === 1 ? byName[0] : undefined;
+  } else if (targetDocuments.length === 1 && dossierDocumentCount === 1) {
+    doc = targetDocuments[0];
   }
   if (!doc) return none;
+  const pdfs = sessionFiles.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
   const docFile = doc.sourceFile && !isPlaceholder(doc.sourceFile) ? doc.sourceFile : null;
-  if (ev.sourceFile && docFile && ev.sourceFile !== docFile) return none;
-  if (!docFile) return none;
-  const matches = sessionFiles.filter(
-    (f) => f.name === docFile && (f.type === "application/pdf" || /\.pdf$/i.test(f.name)),
-  );
+  if (ev.sourceFile && !isPlaceholder(ev.sourceFile) && docFile && ev.sourceFile !== docFile) return none;
+  if (!docFile) {
+    // File name withheld (retention policy). Correspondence is verified only
+    // when this upload had exactly one file and the result exactly one
+    // document; never inferred from document order.
+    const verified = dossierDocumentCount === 1 && targetDocuments.length === 1 && sessionFiles.length === 1 && pdfs.length === 1;
+    return verified ? { label: pdfs[0].name, file: pdfs[0] } : none;
+  }
+  const matches = pdfs.filter((f) => f.name === docFile);
   return { label: docFile, file: matches.length === 1 ? matches[0] : null };
+}
+
+/** Human description of a document without its (possibly withheld) file name. */
+export function describeDocument(doc: CanonicalDocument | undefined, lang: Lang): string | null {
+  if (!doc) return null;
+  const parts = [doc.sourceLabel && !isPlaceholder(doc.sourceLabel) ? doc.sourceLabel : null];
+  if (doc.asOfDate) {
+    const d = new Date(doc.asOfDate);
+    if (!Number.isNaN(d.getTime())) {
+      parts.push(`${lang === "de" ? "Stand" : "as of"} ${d.toLocaleDateString(lang === "de" ? "de-AT" : "en-GB", { timeZone: "UTC" })}`);
+    }
+  }
+  const out = parts.filter(Boolean).join(" · ");
+  return out || null;
+}
+
+export function formatPercent(v: number, lang: Lang): string {
+  return `${v.toLocaleString(lang === "de" ? "de-AT" : "en-GB", { maximumFractionDigits: 2 })} %`;
 }

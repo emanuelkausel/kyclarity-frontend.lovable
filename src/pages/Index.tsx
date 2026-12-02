@@ -1,3 +1,4 @@
+import { shouldResetForAccountChange } from "@/lib/accountReset";
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Header } from "@/components/Header";
@@ -12,7 +13,6 @@ import {
   CorporateResultPresence,
   shouldShowCorporateResultPresence,
 } from "@/components/CorporateResultPresence";
-import { TargetSelector } from "@/components/TargetSelector";
 import { CorporateScopePanel } from "@/components/CorporateScopePanel";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { ProgressStepper } from "@/components/ProgressStepper";
@@ -45,7 +45,6 @@ import {
   getActiveTargetDocuments,
   getDashboardMetrics,
   getFirmenakteSubject,
-  getTargetOptions,
   getVisibleResultComponents,
   hasMultipleTargets,
   selectTarget,
@@ -117,7 +116,8 @@ const Index = () => {
   userIdRef.current = user?.id ?? null;
   const sessionVerifiedRef = useRef(sessionVerified);
   sessionVerifiedRef.current = sessionVerified;
-  const activeAccountRef = useRef<string | null>(null);
+  // undefined = account not yet resolved; see shouldResetForAccountChange.
+  const activeAccountRef = useRef<string | null | undefined>(undefined);
   const observationControllerRef = useRef<AbortController | null>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const [uploadConsent, setUploadConsent] = useState({
@@ -138,7 +138,7 @@ const Index = () => {
   const activeTarget = useMemo(() => getActiveTarget(model), [model]);
   const activeTargetDocuments = useMemo(() => getActiveTargetDocuments(model), [model]);
   const corporateView = useMemo(() => getActiveCorporateView(model), [model]);
-  const targetOptions = useMemo(() => getTargetOptions(model), [model]);
+
   const showTargetSelector = hasMultipleTargets(model);
   const dashboardMetrics = useMemo(() => getDashboardMetrics(model), [model]);
   const validatedRaw: RawExtraction | null = useMemo(() => {
@@ -274,8 +274,9 @@ const Index = () => {
     observationControllerRef.current = null;
     if (authLoading || !authReady) return;
     const accountId = authenticatedUserId;
-    if (activeAccountRef.current !== accountId) {
-      activeAccountRef.current = accountId;
+    const previousAccount = activeAccountRef.current;
+    activeAccountRef.current = accountId;
+    if (shouldResetForAccountChange(previousAccount, accountId)) {
       setStatus("idle");
       setSelectedFiles([]);
       setModel(null);
@@ -630,11 +631,6 @@ const Index = () => {
         {model && status === "success" && showCorporate && showTargetSelector && activeTarget && (
           <div className="mb-6 space-y-3">
             <BackToOverview onBack={handleBackToOverview} name={targetName(activeTarget)} />
-            <TargetSelector
-              options={targetOptions}
-              activeTargetScopeId={model.activeTargetScopeId}
-              onSelect={handleSelectTarget}
-            />
           </div>
         )}
 
@@ -657,7 +653,7 @@ const Index = () => {
         {status === "success" && showCorporate && activeTarget && (
           <div className="mb-8 space-y-4">
             <NextStepsCard target={activeTarget} />
-            <ParticipationList target={activeTarget} files={resultFiles} documents={activeTargetDocuments} />
+            <ParticipationList target={activeTarget} files={resultFiles} documents={activeTargetDocuments} dossierDocumentCount={model?.documents.length ?? 0} />
           </div>
         )}
 

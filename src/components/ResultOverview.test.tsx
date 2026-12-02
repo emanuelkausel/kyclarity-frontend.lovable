@@ -189,3 +189,26 @@ describe("role duplicates", () => {
     expect(getNextSteps(dup, "en")).toEqual([]);
   });
 });
+
+describe("withheld file names", () => {
+  const withheld = "[source file withheld by retention policy]";
+  const ev = { sourceDocumentId: "doc-a", sourceFile: withheld, page: 2, text: null };
+  const only = new File(["x"], "upload.pdf", { type: "application/pdf" });
+  const second = new File(["y"], "second.pdf", { type: "application/pdf" });
+  it("links the original only for a single-file upload with a single result document", () => {
+    expect(resolveEvidenceSource(ev, [doc("doc-a", withheld)], [only], 1)).toEqual({ label: "upload.pdf", file: only });
+  });
+  it("never guesses by order when several files were uploaded", () => {
+    expect(resolveEvidenceSource(ev, [doc("doc-a", withheld)], [only, second], 3)).toEqual({ label: null, file: null });
+    expect(resolveEvidenceSource(ev, [doc("doc-a", withheld)], [only], 2)).toEqual({ label: null, file: null });
+  });
+});
+
+describe("several open parent companies", () => {
+  it("names every unresolved parent in the one next step", () => {
+    const t = target({ ...partialChain, uboAnalysis: { unresolved_upstream_entities: ["Alpha Test GmbH", "Beta Test GmbH"] } } as never);
+    const step = getNextSteps(t, "de")[0];
+    expect(step).toContain("Alpha Test GmbH");
+    expect(step).toContain("Beta Test GmbH");
+  });
+});
