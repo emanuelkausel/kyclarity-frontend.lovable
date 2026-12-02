@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.1"
   }
   public: {
     Tables: {
@@ -32,6 +32,7 @@ export type Database = {
           tombstone_purge_after: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           job_id: string
@@ -75,6 +76,7 @@ export type Database = {
           last_status: string
           last_success_at: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           last_attempt_at: string
@@ -116,6 +118,7 @@ export type Database = {
           upload_lease_token: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           backend_dispatched_at?: string | null
           backend_job_id?: string | null
@@ -179,6 +182,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company?: string | null
           created_at?: string
@@ -208,6 +212,7 @@ export type Database = {
           user_id: string
           version: string
         }
+        ComputedFields: never
         Insert: {
           accepted?: boolean
           accepted_at?: string
@@ -237,6 +242,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -320,7 +326,7 @@ export type Database = {
         Returns: boolean
       }
       get_extract_job_ops_readiness_v2: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           cleanup_backlog_bucket: string
           cleanup_backlog_count: number
